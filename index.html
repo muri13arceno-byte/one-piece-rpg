@@ -468,7 +468,8 @@ const DEFAULT_DOSSIE = () => ({
   },
   danzai: { grau: 'Ō Wazamono', tamanho: '1,55m', peso: '85kg', estado: 'Intacto' },
   recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
-  cronica: { mortos: [], alteracoes: [], vinculos: [] }
+  cronica: { mortos: [], alteracoes: [], vinculos: [] },
+  conhecidos: []
 });
 
 const newState = () => ({
@@ -509,6 +510,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 13. APARÊNCIA FIEL: descreva personagens canônicos com a aparência oficial da época (veja "Aparência" na Enciclopédia). Nunca troque nem invente cores de olhos, cabelo ou pele; na dúvida, não mencione o detalhe. Exemplo: Nami tem cabelo laranja e olhos CASTANHOS.
 14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
 15. IDIOMA: português do Brasil correto, sem palavras em inglês nem termos inventados.
+16. PERSPECTIVA DE MURILO: a narração (e as 4 ações) só usa o NOME de quem está em "NOMES QUE MURILO CONHECE". Os demais são descritos pela aparência ou função ("a garota de cabelo laranja", "o capitão com cara de rato", "o homem-peixe de nariz serrilhado"), mesmo que você saiba quem são. Murilo aprende um nome quando alguém o diz em cena, quando a pessoa se apresenta ou quando ele o lê (cartaz de procurado, jornal, placa); nesse turno, coloque o nome em "novosNomes". Títulos e cargos também só aparecem quando ditos ou visíveis. Isso vale também para o bloco "estado" (mortos e vínculos são descritos sem nome até Murilo conhecê-lo).
 
 ## MURILO VANCE (padrão — a Ficha Completa, se enviada, tem prioridade)
 17 anos. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. Carrega nas costas o pesado machado negro DANZAI (Ō Wazamono, 1,55m, 85kg). Seu corpo foi modificado por um cientista recluso e desconhecido (NÃO é Vegapunk), que Murilo matou: exoesqueleto flexível, densidade extrema e cura acelerada, sem Akuma no Mi. Ninguém no mundo sabe dessa origem. Haki: os três tipos começam ADORMECIDOS.
@@ -539,7 +541,8 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
     },
     "novosMortos": ["quem morreu NESTE turno e como (ex.: 'Capitão Nezumi — pescoço quebrado por Murilo')"],
     "novasAlteracoes": ["mudanças no roteiro canônico causadas NESTE turno"],
-    "novosVinculos": ["vínculos e aliados formados ou alterados NESTE turno"]
+    "novosVinculos": ["vínculos e aliados formados ou alterados NESTE turno"],
+    "novosNomes": ["nomes que Murilo aprendeu NESTE turno (ex.: 'Nami')"]
   },
   "mar": "nome do mar (ex.: East Blue)",
   "ilha": "ilha ou local principal (ex.: Ilhas Conomi)",
@@ -564,7 +567,8 @@ Ano 1522 da Era dos Piratas — Dia 1 — East Blue, Ilhas Conomi, arredores da 
 Murilo Vance (17 anos, viajante solitário e totalmente desconhecido, sem patente, sem cargo, sem tripulação, com o pesado machado negro Danzai nas costas e o corpo modificado por um cientista desconhecido) acabou de desembarcar de seu pequeno barco e caminha pela trilha do pomar de tangerinas.
 Bem diante dele, o corrupto Capitão Nezumi (16ª Filial da Marinha) e seus marinheiros armados extorquem apenas Nami, confiscando violentamente os sacos de Berries enterrados no pomar sob a desculpa de "dinheiro roubado por piratas", enquanto ela tenta impedi-los sozinha.
 Os soldados de Nezumi percebem Murilo e o ameaçam por ser um desconhecido armado. Murilo encara o Capitão da Marinha com desprezo glacial e o chama diretamente de "verme" diante de todos — sem nenhum cargo para protegê-lo.
-Termine o capítulo no instante de tensão logo após a palavra "verme", com a reação imediata de Nezumi e dos soldados, e ofereça 4 ações.`;
+Termine o capítulo no instante de tensão logo após a palavra "verme", com a reação imediata de Nezumi e dos soldados, e ofereça 4 ações.
+Regra 16: Murilo ainda não sabe o nome de ninguém. Na narração, Nami é "a garota de cabelo laranja" e Nezumi é "o capitão da Marinha" até que alguém diga seus nomes em cena.`;
 
 /* =========================================================
    ESTADO
@@ -683,6 +687,7 @@ function mergeDossie(prev, inc, loading=false){
     if (inc.recursos.suprimentos) d.recursos.suprimentos = String(inc.recursos.suprimentos);
     if (inc.recursos.embarcacao) d.recursos.embarcacao = String(inc.recursos.embarcacao);
   }
+  if (Array.isArray(inc.conhecidos)) d.conhecidos = uniq([...(d.conhecidos || []), ...inc.conhecidos]);
   if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
     const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
     d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
@@ -826,6 +831,7 @@ function renderDossie(){
       <div class="sub-h">Mortos</div>${listHTML(d.cronica.mortos, 'Ninguém, por enquanto.')}
       <div class="sub-h">Alterações no Roteiro</div>${listHTML(d.cronica.alteracoes, 'O destino segue intacto.')}
       <div class="sub-h">Vínculos e Aliados</div>${listHTML(d.cronica.vinculos, 'Nenhum vínculo.')}
+      <div class="sub-h">Nomes conhecidos</div>${listHTML(d.conhecidos, 'Murilo não conhece ninguém.')}
     </div>
     <div class="sec" style="font-size:12px;color:var(--paper-faint);text-align:center;font-family:var(--cond);letter-spacing:.2em">
       TURNO ${state.turno} ${state.resumo ? '· MEMÓRIA COMPRIMIDA' : ''}
@@ -1065,6 +1071,8 @@ function buildSystem(){
   if (settings.ctxEnciclo.trim()) s += `\n\n## ENCICLOPÉDIA PSICOLÓGICA DE ONE PIECE (use para a psicologia e as vozes dos personagens)\n${settings.ctxEnciclo.trim()}`;
   if (state.resumo) s += `\n\n## MEMÓRIA DA JORNADA (resumo dos capítulos antigos — fatos permanentes)\n${state.resumo}`;
   s += `\n\n## ESTADO ATUAL DO DOSSIÊ (antes da ação do jogador)\n${JSON.stringify(state.dossie)}`;
+  const nomes = state.dossie.conhecidos || [];
+  s += `\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda — Murilo não sabe o nome de ninguém)'}`;
   return s;
 }
 function compactModelText(obj){
@@ -1176,6 +1184,7 @@ function estadoParaDossie(e){
   for (const k of ['berries','suprimentos','embarcacao']) if (e[k] !== undefined) rec[k] = e[k];
   if (Object.keys(rec).length) out.recursos = rec;
   out.cronica = { mortos: lista(e.novosMortos), alteracoes: lista(e.novasAlteracoes), vinculos: lista(e.novosVinculos) };
+  out.conhecidos = lista(e.novosNomes);
   return out;
 }
 
