@@ -866,7 +866,24 @@ function hasKey(){
   const p = settings.provider;
   return !!(p === 'gemini' ? settings.geminiKey : p === 'openrouter' ? settings.openrouterKey : settings.anthropicKey);
 }
-class ApiError extends Error {}
+class ApiError extends Error {
+  constructor(msg, detail = ''){ super(msg); this.detail = detail; }
+}
+// Espera curta que o botão Parar consegue interromper.
+function waitMs(ms, signal){
+  return new Promise((resolve, reject) => {
+    const abortErr = () => { const e = new Error('Turno interrompido.'); e.name = 'AbortError'; return e; };
+    if (signal?.aborted) return reject(abortErr());
+    const onAbort = () => { clearTimeout(t); reject(abortErr()); };
+    const t = setTimeout(() => { signal?.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+// 429 do dia (cota diária) × 429 por minuto (passa sozinho em segundos).
+const isDailyLimit = t => /per ?day|PerDay|daily|RPD/i.test(t) || (/quota/i.test(t) && !/per ?minute|PerMinute|RPM|TPM/i.test(t));
+// Erros passageiros: vale repetir o mesmo modelo depois de uma espera curta.
+const isTransient = (status, text) => status === 503 || status === 500 || (status === 429 && !isDailyLimit(text));
+const RETRY_DELAYS = [2000, 5000];
 
 async function readSSE(resp, onData){
   const reader = resp.body.getReader();
@@ -891,22 +908,27 @@ async function readSSE(resp, onData){
   if (buf) handle(buf);
 }
 async function httpError(resp){
-  let msg = `HTTP ${resp.status}`;
+  const s = resp.status;
+  let tech = `HTTP ${s}`, raw = '';
   try {
-    const t = await resp.text();
-    try { const j = JSON.parse(t); msg += ' — ' + (j.error?.message || j.message || t); }
-    catch { msg += ' — ' + t.slice(0, 300); }
+    raw = await resp.text();
+    try { const j = JSON.parse(raw); tech += ' — ' + (j.error?.message || j.message || raw); }
+    catch { tech += ' — ' + raw.slice(0, 300); }
   } catch {}
-  if (resp.status === 401 || resp.status === 403) msg += '\nConfira a API Key em Configurações.';
-  if (resp.status === 429) msg += '\nLimite de uso atingido. Espere um pouco e tente de novo.';
-  return new ApiError(msg);
+  let msg = '';
+  if (s === 503 || s === 500 || s === 502 || s === 504) msg = `Os servidores ${settings.provider === 'gemini' ? 'do Google' : 'da IA'} estão sobrecarregados agora. Espere alguns minutos e clique em Tentar novamente.`;
+  else if (s === 429) msg = isDailyLimit(raw)
+    ? 'Limite do dia atingido. Ele volta sozinho às 5h (horário de Brasília) — 4h entre março e novembro.'
+    : 'Muitos turnos seguidos. Espere 1 minuto e clique em Tentar novamente.';
+  else if (s === 401 || s === 403) msg = 'Confira a API Key em Configurações.';
+  return msg ? new ApiError(msg, tech) : new ApiError(tech);
 }
 
 /**
  * Chama a IA com streaming.
  * messages: [{role:'user'|'model', text}]  ·  onText(acumulado)
  */
-async function callAI({ system, messages, json = true, onText = () => {}, signal }){
+async function callAI({ system, messages, json = true, onText = () => {}, onRetry = () => {}, signal }){
   const p = settings.provider;
   let full = '';
   const push = t => { if (t) { full += t; onText(full); } };
@@ -937,18 +959,40 @@ async function callAI({ system, messages, json = true, onText = () => {}, signal
       headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
       body: makeBody(model, withThinking)
     });
-    let resp = null, used = chosen;
+    const sendModel = async model => {
+      let r = await send(model, true);
+      if (r.status === 400) {
+        const t = await r.clone().text().catch(() => '');
+        if (/thinking/i.test(t)) r = await send(model, false);   // modelo não aceita esse nível de raciocínio
+      }
+      return r;
+    };
+    // 404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
+    // 503/500/429 por minuto → repete o mesmo modelo (2 s, 5 s); se o Google seguir sobrecarregado (503/500),
+    // tenta os modelos reserva só neste turno, sem salvá-los.
+    let resp = null, used = chosen, overloaded = false, failResp = null;
     for (const model of candidates) {
-      resp = await send(model, true);
-      if (resp.status === 400) {
-        const t = await resp.clone().text().catch(() => '');
-        if (/thinking/i.test(t)) resp = await send(model, false);   // modelo não aceita esse nível de raciocínio
+      for (let attempt = 0; ; attempt++) {
+        resp = await sendModel(model);
+        if (resp.ok || attempt >= (overloaded ? 0 : RETRY_DELAYS.length)) break;   // reservas: uma tentativa só
+        const t = resp.status === 429 ? await resp.clone().text().catch(() => '') : '';
+        if (!isTransient(resp.status, t)) break;
+        onRetry({ model, attempt: attempt + 1, status: resp.status });
+        await waitMs(RETRY_DELAYS[attempt], signal);
       }
       used = model;
-      if (resp.status !== 404) break;
+      if (resp.ok) break;
+      if (resp.status === 404) continue;
+      if (resp.status === 503 || resp.status === 500) {
+        overloaded = true;
+        if (!failResp) failResp = resp;
+        onRetry({ model, status: resp.status, switching: true });
+        continue;
+      }
+      break;
     }
-    if (!resp.ok) throw await httpError(resp);
-    if (used !== chosen) {
+    if (!resp.ok) throw await httpError(failResp && ![401, 403, 429].includes(resp.status) ? failResp : resp);
+    if (used !== chosen && !overloaded) {
       settings.geminiModel = used; settings.atualizadoEm = Date.now();
       saveSettings(); cloudPushSettings();
       toast(`Modelo atualizado para ${used}.`);
@@ -1149,7 +1193,8 @@ async function runTurn(userMsg, displayText){
     const messages = [...state.historico, { role: 'user', text: userMsg }];
     const full = await callAI({
       system: buildSystem(), messages, json: true, signal: controller.signal,
-      onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); }
+      onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
+      onRetry: () => { if (!lastBuf) chEl.innerHTML = `<div class="loading">O mar está agitado… tentando de novo <i>…</i></div>`; }
     });
     if (raf) cancelAnimationFrame(raf);
 
@@ -1236,7 +1281,8 @@ function showError(e){
   const el = document.createElement('div');
   el.className = 'err';
   const msg = e instanceof ApiError ? e.message : (e && /fetch/i.test(e.message) ? 'Falha de conexão com a API. Verifique a internet e a chave.' : String(e && e.message || e));
-  el.innerHTML = `<b>O mar não respondeu</b><div style="white-space:pre-wrap">${esc(msg)}</div>
+  const detail = e instanceof ApiError && e.detail ? `<div style="white-space:pre-wrap;font-size:11px;opacity:.6;margin-top:6px;word-break:break-word">${esc(e.detail)}</div>` : '';
+  el.innerHTML = `<b>O mar não respondeu</b><div style="white-space:pre-wrap">${esc(msg)}</div>${detail}
     <button class="tbtn red">Tentar novamente</button> <button class="tbtn">Configurações</button>`;
   const [retry, cfg] = el.querySelectorAll('button');
   retry.onclick = () => { if (pendingAction) runTurn(pendingAction.userMsg, pendingAction.displayText); };
