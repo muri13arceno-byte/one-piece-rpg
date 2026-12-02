@@ -341,7 +341,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
       <div class="field">
         <label for="geminiModel">Modelo</label>
         <input type="text" id="geminiModel" list="geminiModels">
-        <datalist id="geminiModels"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"><option value="gemini-2.5-flash-lite"></datalist>
+        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"></datalist>
       </div>
     </div>
 
@@ -435,9 +435,13 @@ const SAVE_VERSION = 1;
 const KEEP_TURNS_AFTER_COMPRESS = 4;   // turnos recentes mantidos na íntegra
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
+const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
+const GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// Modelos que o Google já aposentou para contas novas: trocados pelo padrão atual.
+const migrateSettings = s => { if (/^gemini-(1|2)\./i.test(String(s.geminiModel || ''))) s.geminiModel = DEFAULT_GEMINI_MODEL; return s; };
 const DEFAULT_SETTINGS = {
   provider: 'gemini',
-  geminiKey: '', geminiModel: 'gemini-2.5-flash',
+  geminiKey: '', geminiModel: DEFAULT_GEMINI_MODEL,
   openrouterKey: '', openrouterModel: 'google/gemini-2.5-flash',
   anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
   ctxFicha: '', ctxEnciclo: '',
@@ -567,7 +571,7 @@ let controller = null;
 let pendingAction = null;
 
 function loadSettings(){
-  try { return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}')); }
+  try { return migrateSettings(Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}'))); }
   catch { return Object.assign({}, DEFAULT_SETTINGS); }
 }
 function saveSettings(){
@@ -883,26 +887,46 @@ async function callAI({ system, messages, json = true, onText = () => {}, signal
 
   if (p === 'gemini') {
     if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
-    const model = (settings.geminiModel || 'gemini-2.5-flash').trim();
-    const gen = { temperature: 0.95, maxOutputTokens: 8192 };
-    if (json) gen.responseMimeType = 'application/json';
-    if (/flash/i.test(model)) gen.thinkingConfig = { thinkingBudget: 0 };
-    const body = {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
-      generationConfig: gen,
-      safetySettings: [
-        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
-      ]
+    // Modelo escolhido primeiro; se o Google o aposentar (404), tenta os atuais e guarda o que funcionar.
+    const chosen = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim();
+    const candidates = [...new Set([chosen, ...GEMINI_FALLBACKS])];
+    const makeBody = (model, withThinking) => {
+      const gen = { temperature: 0.95, maxOutputTokens: 8192 };
+      if (json) gen.responseMimeType = 'application/json';
+      // A análise oculta já faz o raciocínio; pensar pouco deixa o texto começar mais rápido.
+      if (withThinking && /^gemini-[3-9]/i.test(model)) gen.thinkingConfig = { thinkingLevel: /flash/i.test(model) ? 'minimal' : 'low' };
+      return JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
+        generationConfig: gen,
+        safetySettings: [
+          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+        ]
+      });
     };
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+    const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
       method: 'POST', signal,
       headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
-      body: JSON.stringify(body)
+      body: makeBody(model, withThinking)
     });
+    let resp = null, used = chosen;
+    for (const model of candidates) {
+      resp = await send(model, true);
+      if (resp.status === 400) {
+        const t = await resp.clone().text().catch(() => '');
+        if (/thinking/i.test(t)) resp = await send(model, false);   // modelo não aceita esse nível de raciocínio
+      }
+      used = model;
+      if (resp.status !== 404) break;
+    }
     if (!resp.ok) throw await httpError(resp);
+    if (used !== chosen) {
+      settings.geminiModel = used; settings.atualizadoEm = Date.now();
+      saveSettings(); cloudPushSettings();
+      toast(`Modelo atualizado para ${used}.`);
+    }
     let blocked = null;
     await readSSE(resp, d => {
       if (d.error) blocked = d.error.message || 'Erro da API.';
@@ -1478,7 +1502,7 @@ async function cloudPull(initial){
     if (sSnap.exists()) {
       const d = sSnap.data();
       if ((d.atualizadoEm || 0) > (settings.atualizadoEm || 0)) {
-        settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(d.json));
+        settings = migrateSettings(Object.assign({}, DEFAULT_SETTINGS, JSON.parse(d.json)));
         saveSettings();
         renderDossie();
         if (initial) toast('Configurações carregadas da sua conta.');
