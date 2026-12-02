@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crônicas de Murilo Vance — Ano 1522</title>
+<meta name="theme-color" content="#0b0a09">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Murilo Vance">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Oswald:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0b0a09;
+  --ink-2:#121110;
+  --ink-3:#1a1816;
+  --line:#2c2824;
+  --paper:#e6dac2;
+  --paper-dim:#a99d88;
+  --paper-faint:#6f665a;
+  --blood:#a3161a;
+  --blood-bright:#d42a2e;
+  --gold:#b08d57;
+  --serif:'EB Garamond', Georgia, 'Times New Roman', serif;
+  --cond:'Oswald', 'Arial Narrow', Impact, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--ink);
+  color:var(--paper);
+  font-family:var(--serif);
+  font-size:19px;
+  line-height:1.7;
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.07;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .95  0 0 0 0 .85  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+button{font:inherit;color:inherit;cursor:pointer;background:none;border:none}
+button:disabled{cursor:not-allowed;opacity:.4}
+::selection{background:var(--blood);color:var(--paper)}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+
+/* ---------- Topo ---------- */
+.app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:10px 22px;border-bottom:1px solid var(--line);background:rgba(11,10,9,.92);
+}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand h1{font-family:var(--cond);font-weight:600;font-size:17px;letter-spacing:.22em;text-transform:uppercase;white-space:nowrap}
+.brand h1 b{color:var(--blood-bright);font-weight:600}
+.brand span{font-family:var(--cond);font-size:12px;letter-spacing:.18em;color:var(--paper-faint);text-transform:uppercase;white-space:nowrap}
+.tools{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tbtn{
+  font-family:var(--cond);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+  padding:7px 12px;border:1px solid var(--line);color:var(--paper-dim);transition:.15s;
+}
+.tbtn:hover:not(:disabled){border-color:var(--paper-dim);color:var(--paper)}
+.tbtn.red{border-color:#4a1a1a;color:#d98a8a}
+.tbtn.red:hover:not(:disabled){border-color:var(--blood-bright);color:var(--paper)}
+.tbtn.only-mobile{display:none}
+.tbtn[hidden]{display:none!important}
+.sync{font-family:var(--cond);font-style:normal;font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--paper-faint);white-space:nowrap}
+.sync.ok{color:#8fa98a}
+.sync.err{color:var(--blood-bright)}
+
+/* ---------- Layout ---------- */
+.layout{flex:1;display:flex;min-height:0}
+.col-main{flex:1;display:flex;flex-direction:column;min-width:0}
+#reader{flex:1;overflow-y:auto;scroll-behavior:smooth}
+#story{max-width:740px;margin:0 auto;padding:40px 28px 60px}
+
+/* ---------- Capítulos ---------- */
+.chapter{margin-bottom:56px;animation:rise .5s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ch-head{text-align:center;margin-bottom:30px}
+.ch-loc{font-family:var(--cond);font-weight:500;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--paper);line-height:1.5}
+.ch-loc .sep{color:var(--blood-bright);padding:0 .35em}
+.ch-date{font-family:var(--cond);font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--paper-faint);margin-top:6px}
+.ornament{display:block;margin:14px auto 0;width:180px;height:14px;color:var(--blood)}
+.ch-body p{margin:0 0 1.15em;text-align:justify;hyphens:auto;text-wrap:pretty}
+.ch-body p:first-child::first-letter{
+  font-family:var(--cond);font-weight:600;float:left;font-size:3.3em;line-height:.9;
+  padding:.06em .12em 0 0;color:var(--blood-bright);
+}
+.ch-body p.fala{
+  text-align:left;padding-left:16px;border-left:2px solid var(--blood);
+}
+.ch-body p.fala::first-letter{all:unset}
+.fala-txt{color:#f6ecd6;font-weight:500}
+.narr{color:var(--paper-dim);font-style:italic}
+.dash{color:var(--blood-bright)}
+.cursor{display:inline-block;width:.5em;height:1em;background:var(--blood);vertical-align:-2px;animation:blink 1s steps(1) infinite;margin-left:2px}
+@keyframes blink{50%{opacity:0}}
+.player-act{
+  max-width:600px;margin:0 auto 46px;text-align:center;
+  font-style:italic;color:var(--paper-dim);font-size:17px;
+}
+.player-act::before{
+  content:"MURILO";display:block;font-style:normal;font-family:var(--cond);font-size:11px;
+  letter-spacing:.35em;color:var(--blood-bright);margin-bottom:4px;
+}
+.event{
+  margin:22px auto 0;max-width:540px;padding:10px 16px;text-align:center;
+  border-top:1px solid var(--blood);border-bottom:1px solid var(--blood);
+  font-family:var(--cond);font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:#e9b3b3;
+}
+.notice{
+  text-align:center;font-family:var(--cond);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--paper-faint);margin:0 0 40px;
+}
+.err{
+  border:1px solid #5a1d1d;background:rgba(163,22,26,.08);padding:16px 18px;margin:0 0 40px;font-size:16px;
+}
+.err b{font-family:var(--cond);letter-spacing:.15em;text-transform:uppercase;font-size:13px;color:var(--blood-bright);display:block;margin-bottom:6px;font-weight:500}
+.err .tbtn{margin-top:12px}
+.loading{text-align:center;color:var(--paper-faint);font-family:var(--cond);font-size:12px;letter-spacing:.3em;text-transform:uppercase;padding:10px 0}
+.loading i{display:inline-block;animation:blink 1.2s steps(1) infinite}
+
+/* Tela inicial */
+.intro{text-align:center;padding:12vh 0 40px}
+.intro .kicker{font-family:var(--cond);letter-spacing:.4em;font-size:12px;color:var(--blood-bright);text-transform:uppercase}
+.intro h2{font-family:var(--cond);font-weight:600;font-size:46px;letter-spacing:.08em;text-transform:uppercase;line-height:1.1;margin:14px 0 6px}
+.intro .sub{color:var(--paper-dim);font-style:italic;font-size:19px;max-width:520px;margin:0 auto}
+.intro .big{
+  margin-top:40px;padding:14px 30px;border:1px solid var(--blood);font-family:var(--cond);
+  letter-spacing:.28em;text-transform:uppercase;font-size:14px;color:var(--paper);transition:.2s;
+}
+.intro .big:hover{background:var(--blood)}
+.intro .hint{margin-top:18px;font-size:15px;color:var(--paper-faint)}
+
+/* ---------- Barra de ação ---------- */
+.actionbar{border-top:1px solid var(--line);background:rgba(13,12,11,.96);padding:14px 22px 16px}
+.actionbar-inner{max-width:900px;margin:0 auto}
+#choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.choice{
+  text-align:left;padding:10px 14px;border:1px solid var(--line);background:var(--ink-2);
+  font-size:16px;line-height:1.35;color:var(--paper);transition:.15s;display:flex;gap:10px;align-items:baseline;
+}
+.choice:hover:not(:disabled){border-color:var(--blood);background:var(--ink-3)}
+.choice .n{font-family:var(--cond);font-size:12px;color:var(--blood-bright);letter-spacing:.1em}
+#free{display:flex;gap:8px;align-items:stretch}
+#free label{
+  font-family:var(--cond);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--paper-faint);
+  display:flex;align-items:center;padding-right:4px;white-space:nowrap;
+}
+#freeText{
+  flex:1;resize:none;height:46px;max-height:140px;padding:11px 14px;background:var(--ink-2);color:var(--paper);
+  border:1px solid var(--line);font-family:var(--serif);font-size:17px;line-height:1.4;outline:none;
+}
+#freeText:focus{border-color:var(--paper-faint)}
+#sendBtn{
+  padding:0 20px;border:1px solid var(--blood);background:var(--blood);font-family:var(--cond);
+  letter-spacing:.2em;text-transform:uppercase;font-size:13px;min-width:100px;
+}
+#sendBtn.stop{background:transparent;color:#e9b3b3}
+
+/* ---------- Dossiê ---------- */
+#dossie{
+  width:350px;flex-shrink:0;border-left:1px solid var(--line);background:rgba(16,15,14,.97);
+  overflow-y:auto;padding:22px 22px 40px;font-size:15px;line-height:1.45;
+}
+.d-title{font-family:var(--cond);font-size:11px;letter-spacing:.4em;color:var(--paper-faint);text-transform:uppercase;text-align:center;margin-bottom:16px}
+.poster{border:1px solid var(--line);padding:16px 14px;text-align:center;background:var(--ink-2);position:relative}
+.poster::before,.poster::after{content:"";position:absolute;width:10px;height:10px;border:1px solid var(--blood)}
+.poster::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
+.poster::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
+.poster .nm{font-family:var(--cond);font-weight:600;font-size:24px;letter-spacing:.1em;text-transform:uppercase;line-height:1.1}
+.poster .cond{color:var(--paper-dim);font-style:italic;margin-top:4px;font-size:15px}
+.poster .bounty-l{margin-top:12px;font-family:var(--cond);font-size:10px;letter-spacing:.35em;color:var(--paper-faint)}
+.poster .bounty{font-family:var(--cond);font-size:22px;letter-spacing:.08em;color:var(--blood-bright)}
+.sec{margin-top:22px}
+.sec h3{
+  font-family:var(--cond);font-weight:500;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--blood-bright);
+  border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:9px;
+}
+.row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.row .k{color:var(--paper-faint);white-space:nowrap}
+.row .v{text-align:right;color:var(--paper)}
+.bar{height:5px;background:var(--ink-3);border:1px solid var(--line);margin:6px 0 2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--paper-dim);transition:width .6s ease}
+.bar.low i{background:var(--blood-bright);animation:pulse 1.4s ease infinite}
+.bar.haki i{background:var(--gold)}
+@keyframes pulse{50%{opacity:.45}}
+.haki-row{padding:4px 0}
+.haki-row .row{padding:0}
+.awake{color:var(--gold)!important;font-weight:600}
+.list{list-style:none}
+.list li{padding:3px 0 3px 14px;position:relative;color:var(--paper)}
+.list li::before{content:"";position:absolute;left:0;top:.72em;width:6px;height:1px;background:var(--blood)}
+.list .empty{color:var(--paper-faint);font-style:italic;padding-left:0}
+.list .empty::before{display:none}
+.sub-h{font-family:var(--cond);font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--paper-faint);margin:10px 0 2px}
+
+/* ---------- Modal ---------- */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:50;display:none;align-items:center;justify-content:center;padding:20px}
+.modal-bg.open{display:flex}
+.modal{
+  width:100%;max-width:640px;max-height:90vh;overflow-y:auto;background:var(--ink-2);border:1px solid var(--line);
+  padding:26px 28px;font-size:16px;line-height:1.5;
+}
+.modal h2{font-family:var(--cond);font-weight:500;font-size:18px;letter-spacing:.25em;text-transform:uppercase;margin-bottom:18px}
+.field{margin-bottom:16px}
+.field > label{display:block;font-family:var(--cond);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--paper-dim);margin-bottom:6px}
+.field input[type=text],.field input[type=password],.field input[type=number],.field select,.field textarea{
+  width:100%;background:var(--ink);border:1px solid var(--line);color:var(--paper);padding:9px 11px;
+  font-family:var(--serif);font-size:16px;outline:none;
+}
+.field textarea{height:110px;resize:vertical;font-size:14px;line-height:1.4}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--paper-faint)}
+.field .help{font-size:13px;color:var(--paper-faint);margin-top:5px}
+.field .inline{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px;color:var(--paper-faint)}
+.prov-block{display:none}
+.prov-block.on{display:block}
+.modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px;color:var(--paper-dim)}
+.check input{accent-color:var(--blood)}
+
+/* ---------- Morte ---------- */
+#death{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(60,6,8,.92),rgba(5,4,4,.98));padding:20px}
+#death.open{display:flex;animation:rise 1.2s ease both}
+.death-card{text-align:center;max-width:560px}
+.death-card .k{font-family:var(--cond);letter-spacing:.5em;font-size:12px;color:#e9b3b3}
+.death-card h2{font-family:var(--cond);font-weight:600;font-size:54px;letter-spacing:.12em;line-height:1;margin:16px 0 10px;text-transform:uppercase}
+.death-card .where{font-family:var(--cond);letter-spacing:.25em;font-size:13px;color:var(--paper-dim);text-transform:uppercase}
+.death-card .cause{margin:24px 0 8px;font-style:italic;font-size:19px;color:var(--paper)}
+.death-card .note{font-size:14px;color:var(--paper-faint);margin-bottom:28px}
+.death-card .big{padding:13px 28px;border:1px solid var(--paper-dim);font-family:var(--cond);letter-spacing:.28em;text-transform:uppercase;font-size:13px}
+.death-card .big:hover{background:var(--paper);color:var(--ink)}
+
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink-3);border:1px solid var(--line);padding:10px 18px;z-index:70;font-size:15px;display:none}
+.toast.on{display:block;animation:rise .3s ease both}
+.drawer-bg{display:none}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 960px){
+  body{font-size:18px}
+  .tbtn.only-mobile{display:inline-block}
+  .brand span{display:none}
+  #dossie{
+    position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(360px,88vw);
+    transform:translateX(100%);transition:transform .3s ease;
+  }
+  #dossie.open{transform:none}
+  .drawer-bg.open{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:39}
+  #story{padding:28px 18px 40px}
+  .ch-body p{text-align:left}
+  .intro h2{font-size:34px}
+}
+@media (max-width: 600px){
+  .topbar{padding:8px 12px;flex-wrap:wrap}
+  .tools .tbtn:not(.only-mobile){display:none}
+  .tools.open .tbtn:not(.only-mobile){display:inline-block}
+  .tools.open{flex-basis:100%;justify-content:flex-start;padding-top:6px}
+  .brand h1{font-size:14px;letter-spacing:.14em}
+  .tbtn{padding:6px 8px;font-size:11px;letter-spacing:.08em}
+  #choices{grid-template-columns:1fr}
+  .choice{font-size:15px;padding:8px 12px}
+  .actionbar{padding:10px 12px 12px}
+  #free label{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1>Crônicas de <b>Murilo Vance</b></h1>
+      <span>Ano 1522 · Era dos Piratas</span>
+      <em class="sync" id="syncStatus"></em>
+    </div>
+    <nav class="tools">
+      <button class="tbtn only-mobile" id="btnDossie">Dossiê</button>
+      <button class="tbtn only-mobile" id="btnMenu">Menu</button>
+      <button class="tbtn" id="btnExport" title="Baixar o save em .json">Exportar Save</button>
+      <button class="tbtn" id="btnImport" title="Carregar um save .json">Importar Save</button>
+      <button class="tbtn" id="btnCompress" title="Resumir turnos antigos para manter o jogo leve">Comprimir Memória</button>
+      <button class="tbtn" id="btnAccount" hidden>Entrar com Google</button>
+      <button class="tbtn" id="btnSettings">Configurações</button>
+      <button class="tbtn red" id="btnNew">Nova Jornada</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </nav>
+  </header>
+
+  <div class="layout">
+    <div class="col-main">
+      <main id="reader"><div id="story"></div></main>
+      <footer class="actionbar">
+        <div class="actionbar-inner">
+          <div id="choices"></div>
+          <form id="free" autocomplete="off">
+            <label for="freeText">Escolha Livre</label>
+            <textarea id="freeText" rows="1" placeholder="Escreva uma fala ou ação… (Enter envia · Shift+Enter quebra linha)"></textarea>
+            <button type="submit" id="sendBtn">Enviar</button>
+          </form>
+        </div>
+      </footer>
+    </div>
+    <div class="drawer-bg" id="drawerBg"></div>
+    <aside id="dossie"></aside>
+  </div>
+</div>
+
+<!-- Configurações -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal" role="dialog" aria-labelledby="setTitle">
+    <h2 id="setTitle">Configurações</h2>
+
+    <div class="field">
+      <label for="provider">Provedor de IA</label>
+      <select id="provider">
+        <option value="gemini">Google Gemini (padrão)</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="anthropic">Anthropic Claude</option>
+      </select>
+    </div>
+
+    <div class="prov-block" data-prov="gemini">
+      <div class="field">
+        <label for="geminiKey">API Key do Gemini</label>
+        <input type="password" id="geminiKey" placeholder="AIza…">
+      </div>
+      <div class="field">
+        <label for="geminiModel">Modelo</label>
+        <input type="text" id="geminiModel" list="geminiModels">
+        <datalist id="geminiModels"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"><option value="gemini-2.5-flash-lite"></datalist>
+      </div>
+    </div>
+
+    <div class="prov-block" data-prov="openrouter">
+      <div class="field">
+        <label for="openrouterKey">API Key do OpenRouter</label>
+        <input type="password" id="openrouterKey" placeholder="sk-or-…">
+      </div>
+      <div class="field">
+        <label for="openrouterModel">Modelo</label>
+        <input type="text" id="openrouterModel" placeholder="google/gemini-2.5-flash">
+        <div class="help">Qualquer ID listado em openrouter.ai/models.</div>
+      </div>
+    </div>
+
+    <div class="prov-block" data-prov="anthropic">
+      <div class="field">
+        <label for="anthropicKey">API Key da Anthropic</label>
+        <input type="password" id="anthropicKey" placeholder="sk-ant-…">
+      </div>
+      <div class="field">
+        <label for="anthropicModel">Modelo</label>
+        <input type="text" id="anthropicModel" list="claudeModels">
+        <datalist id="claudeModels"><option value="claude-sonnet-5-5"><option value="claude-opus-5-5"><option value="claude-haiku-5-5"></datalist>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="ctxFicha">Ficha Completa de Murilo Vance</label>
+      <textarea id="ctxFicha" placeholder="Cole aqui a ficha ou carregue um .txt"></textarea>
+      <div class="inline"><input type="file" id="fileFicha" accept=".txt,text/plain"><span id="sizeFicha"></span></div>
+    </div>
+
+    <div class="field">
+      <label for="ctxEnciclo">Enciclopédia Psicológica de One Piece</label>
+      <textarea id="ctxEnciclo" placeholder="Cole aqui a enciclopédia ou carregue um .txt"></textarea>
+      <div class="inline"><input type="file" id="fileEnciclo" accept=".txt,text/plain"><span id="sizeEnciclo"></span></div>
+      <div class="help">Os dois textos são enviados à IA em todas as rodadas.</div>
+    </div>
+
+    <div class="field">
+      <label for="compressAt">Comprimir memória automaticamente a cada (turnos)</label>
+      <input type="number" id="compressAt" min="10" max="200" step="1">
+    </div>
+
+    <div class="field">
+      <label class="check"><input type="checkbox" id="showHaki"> Mostrar barras de progresso do Haki</label>
+    </div>
+
+    <div class="help" style="font-size:13px;color:var(--paper-faint)">As chaves vão direto para o provedor escolhido. Com login pelo Google, estas configurações ficam guardadas na sua conta e aparecem em todos os seus aparelhos.</div>
+
+    <div class="modal-foot">
+      <button class="tbtn" id="setCancel">Cancelar</button>
+      <button class="tbtn red" id="setSave">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Morte -->
+<div id="death">
+  <div class="death-card">
+    <div class="k">FIM DA JORNADA</div>
+    <h2 id="deathName">Murilo Vance</h2>
+    <div class="where" id="deathWhere"></div>
+    <div class="cause" id="deathCause"></div>
+    <div class="note">Permadeath: o save deste navegador foi apagado. Saves de personagens mortos não podem ser importados.</div>
+    <button class="big" id="deathNew">Nova Jornada</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   CONSTANTES
+   ========================================================= */
+const LS_SETTINGS = 'opRpg.settings.v1';
+const LS_SAVE = 'opRpg.save.v1';
+const SAVE_VERSION = 1;
+const KEEP_TURNS_AFTER_COMPRESS = 4;   // turnos recentes mantidos na íntegra
+const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
+
+const DEFAULT_SETTINGS = {
+  provider: 'gemini',
+  geminiKey: '', geminiModel: 'gemini-2.5-flash',
+  openrouterKey: '', openrouterModel: 'google/gemini-2.5-flash',
+  anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
+  ctxFicha: '', ctxEnciclo: '',
+  compressAt: 30,
+  showHaki: false,
+  atualizadoEm: 0
+};
+
+const DEFAULT_DOSSIE = () => ({
+  nome: 'Murilo Vance',
+  condicao: 'Viajante Solitário — Sem Filiação',
+  recompensa: 0,
+  mar: 'East Blue',
+  ilha: 'Ilhas Conomi',
+  localizacao: 'Vila Cocoyasi — Pomar de Tangerinas',
+  dia: 1,
+  stamina: 100,
+  ferimentos: 'Nenhum',
+  haki: {
+    armamento: { estado: 'Adormecido', progresso: 0 },
+    observacao: { estado: 'Adormecido', progresso: 0 },
+    conquistador: { estado: 'Adormecido', progresso: 0 }
+  },
+  danzai: { grau: 'Ō Wazamono', tamanho: '1,55m', peso: '85kg', estado: 'Intacto' },
+  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
+  cronica: { mortos: [], alteracoes: [], vinculos: [] }
+});
+
+const newState = () => ({
+  version: SAVE_VERSION,
+  criadoEm: new Date().toISOString(),
+  morto: false,
+  causaMorte: '',
+  turno: 0,
+  dossie: DEFAULT_DOSSIE(),
+  resumo: '',          // memória comprimida
+  historico: [],       // [{role:'user'|'model', text}] enviado à IA
+  capitulos: [],       // itens exibidos: {tipo:'cap'|'acao'|'aviso'|'evento', ...}
+  acoes: []
+});
+
+/* =========================================================
+   REGRAS DO MESTRE (fixas no código)
+   ========================================================= */
+const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no universo de ONE PIECE, narrando em português do Brasil, com tom de mangá SEINEN: sombrio, realista, cinematográfico e adulto.
+
+## ENCICLOPÉDIA VIVA
+- Use seu conhecimento profundo do cânone oficial de One Piece como guia mestre do mundo: geografia dos mares (East Blue, Grand Line, Paraíso, Novo Mundo, Red Line, Calm Belt), ilhas, Akuma no Mi, hierarquia da Marinha (filiais, patentes, Almirantes, Governo Mundial, CP), Shichibukai, Yonkou, Revolucionários e os eventos do Ano 1522 da Era dos Piratas.
+- Fidelidade total à obra até o arco de Wano (pré-Gear 5). Personagens canônicos agem conforme suas personalidades, idades e poderes nessa época.
+
+## LEIS DO UNIVERSO
+1. UNIVERSO PRÉ-GEAR 5: Haki acima de tudo. NÃO existem Imu, Joy Boy, Nika nem Gear 5 nesta história. Não mencione esses elementos.
+2. MORTALIDADE UNIVERSAL: não existe armadura de roteiro. Qualquer personagem pode morrer, inclusive Murilo e personagens canônicos, se as ações levarem a isso. Ferimentos têm consequência e permanecem.
+3. DIÁLOGO DIRETO: quando o jogador escrever uma fala, reproduza-a LITERALMENTE como fala de Murilo, em parágrafo próprio iniciado por travessão. Nunca resuma a fala do jogador em terceira pessoa ("Murilo disse que...").
+4. ANTI-METAGAMING: NPCs só sabem o que poderiam saber. Murilo é um desconhecido: ninguém conhece seu nome, passado ou corpo modificado até que isso seja revelado na história. Murilo também não sabe de fatos futuros do cânone.
+5. PASSAGEM AUTOMÁTICA DE DIAS: o tempo avança de forma natural (viagens, descanso, recuperação). Atualize "dia" sempre que o tempo passar. O dia nunca volta atrás.
+6. SEM DADOS: resolva cada ação pela lógica da cena, pelas capacidades reais de Murilo e dos oponentes e pelo risco envolvido. Ações imprudentes podem e devem falhar.
+7. AGÊNCIA DO JOGADOR: nunca decida ações, falas ou sentimentos de Murilo além do que o jogador escreveu. Termine cada capítulo num momento de decisão.
+8. TOM: Seinen pesado e explícito. Violência gráfica, sangue, ferimentos e palavrões são descritos de forma direta e crua quando a cena pedir. Nada de humor bobo ou suavização.
+
+## MURILO VANCE (padrão — a Ficha Completa, se enviada, tem prioridade)
+17 anos. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. Carrega nas costas o pesado machado negro DANZAI (Ō Wazamono, 1,55m, 85kg). Seu corpo foi modificado pelo Dr. Vegapunk: exoesqueleto externo, densidade extrema e cura acelerada. Haki: os três tipos começam ADORMECIDOS.
+
+## HAKI (progresso)
+- Cada tipo tem "progresso" de 0 a 100, oculto para o personagem. Aumente-o pouco (0 a 10 por turno) e só em situações-limite reais, treino intenso ou experiências de quase-morte. Conquistador é raríssimo e exige momentos de vontade extrema.
+- O estado só deixa de ser "Adormecido" quando o progresso chega a 100. Depois de desperto, o estado evolui por texto livre (ex.: "Desperto — Instável", "Treinado").
+
+## FORMATO DA RESPOSTA — OBRIGATÓRIO
+Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e sem blocos de código, exatamente nesta ordem de chaves:
+{
+  "mar": "nome do mar (ex.: East Blue)",
+  "ilha": "ilha ou local principal (ex.: Ilhas Conomi)",
+  "titulo": "título curto e evocativo do capítulo",
+  "dia": 1,
+  "narrativa": ["parágrafo 1", "parágrafo 2", "..."],
+  "eventos": ["marcos importantes deste turno, se houver (ex.: 'Vínculo formado: Nami'). Pode ser vazio."],
+  "morte": false,
+  "causaMorte": "",
+  "dossie": {
+    "nome": "Murilo Vance",
+    "condicao": "situação/filiação atual",
+    "recompensa": 0,
+    "mar": "", "ilha": "", "localizacao": "local exato",
+    "dia": 1,
+    "stamina": 100,
+    "ferimentos": "estado físico atual",
+    "haki": {
+      "armamento": {"estado": "Adormecido", "progresso": 0},
+      "observacao": {"estado": "Adormecido", "progresso": 0},
+      "conquistador": {"estado": "Adormecido", "progresso": 0}
+    },
+    "danzai": {"grau": "Ō Wazamono", "tamanho": "1,55m", "peso": "85kg", "estado": "condição do machado"},
+    "recursos": {"berries": 0, "suprimentos": "descrição", "embarcacao": "descrição"},
+    "cronica": {"mortos": ["quem morreu e como"], "alteracoes": ["alterações no roteiro canônico causadas por Murilo"], "vinculos": ["aliados e vínculos conquistados"]}
+  },
+  "acoes": ["ação 1", "ação 2", "ação 3", "ação 4"]
+}
+Regras do JSON:
+- "narrativa": de 4 a 6 parágrafos. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
+- "dossie": sempre COMPLETO e atualizado com o estado após este turno. Stamina de 0 a 100. A crônica é permanente: mantenha todos os itens anteriores e acrescente os novos.
+- "acoes": exatamente 4 opções curtas (até 12 palavras), em primeira pessoa ou imperativo, variadas (ex.: uma agressiva, uma verbal, uma astuta, uma de observação/recuo).
+- "morte": true apenas se Murilo morreu de forma definitiva nesta cena; então descreva a morte e preencha "causaMorte".`;
+
+const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura exata abaixo, sem pular nada:
+
+Ano 1522 da Era dos Piratas — Dia 1 — East Blue, Ilhas Conomi, arredores da Vila Cocoyasi.
+Murilo Vance (17 anos, viajante solitário e totalmente desconhecido, sem patente, sem cargo, sem tripulação, com o pesado machado negro Danzai nas costas e o corpo modificado pelo Dr. Vegapunk) acabou de desembarcar de seu pequeno barco e caminha pela trilha do pomar de tangerinas.
+Bem diante dele, o corrupto Capitão Nezumi (16ª Filial da Marinha) e seus marinheiros armados extorquem apenas Nami, confiscando violentamente os sacos de Berries enterrados no pomar sob a desculpa de "dinheiro roubado por piratas", enquanto ela tenta impedi-los sozinha.
+Os soldados de Nezumi percebem Murilo e o ameaçam por ser um desconhecido armado. Murilo encara o Capitão da Marinha com desprezo glacial e o chama diretamente de "verme" diante de todos — sem nenhum cargo para protegê-lo.
+Termine o capítulo no instante de tensão logo após a palavra "verme", com a reação imediata de Nezumi e dos soldados, e ofereça 4 ações.`;
+
+/* =========================================================
+   ESTADO
+   ========================================================= */
+let settings = loadSettings();
+let state = loadSave() || newState();
+let busy = false;
+let controller = null;
+let pendingAction = null;
+
+function loadSettings(){
+  try { return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}')); }
+  catch { return Object.assign({}, DEFAULT_SETTINGS); }
+}
+function saveSettings(){
+  try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); return true; }
+  catch(e){ toast('Não foi possível salvar: o texto de contexto é grande demais para o navegador.'); return false; }
+}
+function loadSave(){
+  try {
+    const s = JSON.parse(localStorage.getItem(LS_SAVE) || 'null');
+    if (!s || s.morto) return null;
+    return normalizeState(s);
+  } catch { return null; }
+}
+function persist(){
+  state.atualizadoEm = Date.now();
+  if (state.morto) { localStorage.removeItem(LS_SAVE); cloudErase(); return; }
+  persistLocal();
+  cloudSchedulePush();
+}
+function persistLocal(){
+  try { localStorage.setItem(LS_SAVE, JSON.stringify(state)); }
+  catch {
+    // Sem espaço: descarta capítulos antigos da exibição (a memória da IA continua no resumo).
+    state.capitulos = state.capitulos.slice(-60);
+    try { localStorage.setItem(LS_SAVE, JSON.stringify(state)); } catch { toast('Armazenamento cheio. Exporte o save.'); }
+  }
+}
+function normalizeState(s){
+  const base = newState();
+  const out = Object.assign(base, s);
+  out.dossie = mergeDossie(DEFAULT_DOSSIE(), s.dossie || {}, true);
+  out.historico = Array.isArray(s.historico) ? s.historico.filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string') : [];
+  out.capitulos = Array.isArray(s.capitulos) ? s.capitulos : [];
+  out.acoes = Array.isArray(s.acoes) ? s.acoes.slice(0, 4).map(String) : [];
+  return out;
+}
+
+/* =========================================================
+   UTILITÁRIOS
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const num = (v, d=0) => { const n = Number(String(v).replace(/[^\d.-]/g,'')); return Number.isFinite(n) ? n : d; };
+const fmtNum = n => Number(n || 0).toLocaleString('pt-BR');
+const str = (v, d='') => (v === null || v === undefined || v === '') ? d : String(v);
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 3800);
+}
+const ORNAMENT = `<svg class="ornament" viewBox="0 0 180 14" aria-hidden="true"><path d="M0 7 H72 M108 7 H180" stroke="currentColor" stroke-width="1"/><path d="M90 1 L96 7 L90 13 L84 7 Z" fill="none" stroke="currentColor" stroke-width="1"/><circle cx="90" cy="7" r="1.6" fill="currentColor"/><circle cx="78" cy="7" r="1" fill="currentColor"/><circle cx="102" cy="7" r="1" fill="currentColor"/></svg>`;
+
+/* =========================================================
+   DOSSIÊ: mesclagem e limites do código
+   ========================================================= */
+function uniq(arr){
+  const seen = new Set(), out = [];
+  for (const x of arr) {
+    const s = String(x ?? '').trim();
+    if (!s) continue;
+    const k = s.toLowerCase();
+    if (!seen.has(k)) { seen.add(k); out.push(s); }
+  }
+  return out;
+}
+function mergeDossie(prev, inc, loading=false){
+  inc = inc || {};
+  const d = JSON.parse(JSON.stringify(prev));
+  const events = [];
+  for (const k of ['nome','condicao','mar','ilha','localizacao','ferimentos']) if (inc[k]) d[k] = String(inc[k]);
+  if (inc.recompensa !== undefined) d.recompensa = Math.max(0, num(inc.recompensa, d.recompensa));
+  if (inc.dia !== undefined) d.dia = Math.max(d.dia, Math.round(num(inc.dia, d.dia)));
+  if (inc.stamina !== undefined) d.stamina = clamp(Math.round(num(inc.stamina, d.stamina)), 0, 100);
+
+  const labels = { armamento: 'Armamento', observacao: 'Observação', conquistador: 'Conquistador' };
+  if (inc.haki) for (const t of Object.keys(labels)) {
+    const p = d.haki[t], n = inc.haki[t];
+    if (!n) continue;
+    let prog = clamp(Math.round(num(n.progresso, p.progresso)), 0, 100);
+    if (!loading) prog = Math.min(prog, p.progresso + HAKI_MAX_STEP);  // limite de ritmo
+    prog = Math.max(prog, loading ? 0 : p.progresso);                  // nunca regride
+    let estado = str(n.estado, p.estado);
+    const wasAsleep = /adormecid/i.test(p.estado);
+    if (wasAsleep && prog < 100) estado = 'Adormecido';
+    if (wasAsleep && prog >= 100 && /adormecid/i.test(estado)) estado = 'Desperto';
+    if (!loading && wasAsleep && !/adormecid/i.test(estado)) events.push(`Haki do ${labels[t]} despertou`);
+    d.haki[t] = { estado, progresso: prog };
+  }
+  if (inc.danzai) for (const k of ['grau','tamanho','peso','estado']) if (inc.danzai[k]) d.danzai[k] = String(inc.danzai[k]);
+  if (inc.recursos) {
+    if (inc.recursos.berries !== undefined) d.recursos.berries = Math.max(0, num(inc.recursos.berries, d.recursos.berries));
+    if (inc.recursos.suprimentos) d.recursos.suprimentos = String(inc.recursos.suprimentos);
+    if (inc.recursos.embarcacao) d.recursos.embarcacao = String(inc.recursos.embarcacao);
+  }
+  if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
+    const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
+    d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
+  }
+  return loading ? d : { dossie: d, events };
+}
+
+/* =========================================================
+   RENDERIZAÇÃO
+   ========================================================= */
+function inlineFmt(html){
+  return html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
+}
+function fmtPara(p){
+  const raw = String(p).trim();
+  if (!raw) return '';
+  if (/^[—–]\s?|^-\s/.test(raw)) {
+    const body = esc(raw.replace(/^[—–-]\s?/, ''));
+    const parts = body.split(/\s[—–]\s?/);
+    const html = parts.map((s, i) => i % 2 ? `<span class="narr">${inlineFmt(s)}</span>` : `<span class="fala-txt">${inlineFmt(s)}</span>`)
+      .join(' <span class="dash">—</span> ');
+    return `<p class="fala"><span class="dash">—</span> ${html}</p>`;
+  }
+  return `<p>${inlineFmt(esc(raw))}</p>`;
+}
+function headHTML(c){
+  const mar = esc(str(c.mar, '—').toUpperCase());
+  const ilha = esc(str(c.ilha, '—').toUpperCase());
+  const titulo = esc(str(c.titulo, '…').toUpperCase());
+  return `<div class="ch-head">
+      <div class="ch-loc">${mar} / ${ilha}<span class="sep">—</span>${titulo}</div>
+      <div class="ch-date">Ano 1522 — Dia ${esc(str(c.dia, '?'))}</div>
+      ${ORNAMENT}
+    </div>`;
+}
+function chapterHTML(c, streaming=false){
+  const paras = (c.narrativa || []).map(fmtPara).join('');
+  const ev = (c.eventos || []).map(e => `<div class="event">${esc(e)}</div>`).join('');
+  return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}`;
+}
+function itemEl(item){
+  const el = document.createElement('div');
+  if (item.tipo === 'cap') { el.className = 'chapter'; el.innerHTML = chapterHTML(item); }
+  else if (item.tipo === 'acao') { el.className = 'player-act'; el.textContent = item.texto; }
+  else if (item.tipo === 'aviso') { el.className = 'notice'; el.textContent = item.texto; }
+  return el;
+}
+function renderStory(){
+  const story = $('story');
+  story.innerHTML = '';
+  if (!state.capitulos.length) {
+    story.innerHTML = `<div class="intro">
+      <div class="kicker">Ano 1522 · Era dos Piratas · Dia 1</div>
+      <h2>O Viajante<br>Sem Nome</h2>
+      ${ORNAMENT}
+      <p class="sub" style="margin-top:18px">East Blue. Um barco pequeno, um machado negro de oitenta e cinco quilos e um rapaz que ninguém conhece.</p>
+      <button class="big" id="startBtn">Começar a Jornada</button>
+      <p class="hint">${hasKey() ? 'Pronto para zarpar.' : 'Antes, cole sua API Key em Configurações.'}</p>
+    </div>`;
+    $('startBtn').onclick = startGame;
+    return;
+  }
+  for (const it of state.capitulos) story.appendChild(itemEl(it));
+}
+function renderChoices(){
+  const box = $('choices');
+  box.innerHTML = '';
+  const list = state.capitulos.length ? state.acoes : [];
+  list.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.disabled = busy || state.morto;
+    b.innerHTML = `<span class="n">${i + 1}</span><span>${esc(a)}</span>`;
+    b.onclick = () => act(a);
+    box.appendChild(b);
+  });
+  box.style.display = list.length ? '' : 'none';
+  const started = state.capitulos.length > 0;
+  $('freeText').disabled = state.morto || !started;
+  const sb = $('sendBtn');
+  sb.textContent = busy ? 'Parar' : 'Enviar';
+  sb.classList.toggle('stop', busy);
+  sb.disabled = !busy && (state.morto || !started);
+  $('btnCompress').disabled = busy || state.morto || state.historico.length < 6;
+  $('btnExport').disabled = state.morto || !started;
+  $('btnImport').disabled = busy;
+}
+function hakiRow(label, h){
+  const awake = !/adormecid/i.test(h.estado);
+  const bar = settings.showHaki ? `<div class="bar haki"><i style="width:${h.progresso}%"></i></div>` : '';
+  return `<div class="haki-row"><div class="row"><span class="k">${label}</span><span class="v ${awake ? 'awake' : ''}">${esc(h.estado)}</span></div>${bar}</div>`;
+}
+function listHTML(arr, empty){
+  if (!arr || !arr.length) return `<ul class="list"><li class="empty">${empty}</li></ul>`;
+  return `<ul class="list">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+}
+function renderDossie(){
+  const d = state.dossie;
+  const low = d.stamina <= 20;
+  $('dossie').innerHTML = `
+    <div class="d-title">Dossiê do Viajante</div>
+    <div class="poster">
+      <div class="nm">${esc(d.nome)}</div>
+      <div class="cond">${esc(d.condicao)}</div>
+      <div class="bounty-l">RECOMPENSA</div>
+      <div class="bounty">${fmtNum(d.recompensa)} Berries</div>
+    </div>
+
+    <div class="sec"><h3>Jornada</h3>
+      <div class="row"><span class="k">Mar</span><span class="v">${esc(d.mar)}</span></div>
+      <div class="row"><span class="k">Local</span><span class="v">${esc(d.ilha)}<br><span style="color:var(--paper-dim)">${esc(d.localizacao)}</span></span></div>
+      <div class="row"><span class="k">Dia</span><span class="v">Ano 1522 — Dia ${d.dia}</span></div>
+    </div>
+
+    <div class="sec"><h3>Corpo</h3>
+      <div class="row"><span class="k">Stamina</span><span class="v" ${low ? 'style="color:var(--blood-bright)"' : ''}>${d.stamina}%</span></div>
+      <div class="bar ${low ? 'low' : ''}"><i style="width:${d.stamina}%"></i></div>
+      <div class="row"><span class="k">Ferimentos</span><span class="v">${esc(d.ferimentos)}</span></div>
+    </div>
+
+    <div class="sec"><h3>Haki</h3>
+      ${hakiRow('Armamento', d.haki.armamento)}
+      ${hakiRow('Observação', d.haki.observacao)}
+      ${hakiRow('Conquistador', d.haki.conquistador)}
+    </div>
+
+    <div class="sec"><h3>Machado Danzai</h3>
+      <div class="row"><span class="k">Grau</span><span class="v">${esc(d.danzai.grau)}</span></div>
+      <div class="row"><span class="k">Medidas</span><span class="v">${esc(d.danzai.tamanho)} · ${esc(d.danzai.peso)}</span></div>
+      <div class="row"><span class="k">Estado</span><span class="v">${esc(d.danzai.estado)}</span></div>
+    </div>
+
+    <div class="sec"><h3>Recursos</h3>
+      <div class="row"><span class="k">Berries</span><span class="v">${fmtNum(d.recursos.berries)}</span></div>
+      <div class="row"><span class="k">Suprimentos</span><span class="v">${esc(d.recursos.suprimentos)}</span></div>
+      <div class="row"><span class="k">Embarcação</span><span class="v">${esc(d.recursos.embarcacao)}</span></div>
+    </div>
+
+    <div class="sec"><h3>Crônica Permanente</h3>
+      <div class="sub-h">Mortos</div>${listHTML(d.cronica.mortos, 'Ninguém, por enquanto.')}
+      <div class="sub-h">Alterações no Roteiro</div>${listHTML(d.cronica.alteracoes, 'O destino segue intacto.')}
+      <div class="sub-h">Vínculos e Aliados</div>${listHTML(d.cronica.vinculos, 'Nenhum vínculo.')}
+    </div>
+    <div class="sec" style="font-size:12px;color:var(--paper-faint);text-align:center;font-family:var(--cond);letter-spacing:.2em">
+      TURNO ${state.turno} ${state.resumo ? '· MEMÓRIA COMPRIMIDA' : ''}
+    </div>`;
+}
+function renderAll(){ renderStory(); renderChoices(); renderDossie(); }
+
+/* rolagem suave: segue o texto só se o leitor estiver perto do fim */
+function nearBottom(){ const r = $('reader'); return r.scrollHeight - r.scrollTop - r.clientHeight < 220; }
+function scrollToEl(el){ $('reader').scrollTo({ top: el.offsetTop - 20, behavior: 'smooth' }); }
+function scrollBottom(){ const r = $('reader'); r.scrollTo({ top: r.scrollHeight, behavior: 'smooth' }); }
+
+/* =========================================================
+   API — streaming SSE (Gemini, OpenRouter, Anthropic)
+   ========================================================= */
+function hasKey(){
+  const p = settings.provider;
+  return !!(p === 'gemini' ? settings.geminiKey : p === 'openrouter' ? settings.openrouterKey : settings.anthropicKey);
+}
+class ApiError extends Error {}
+
+async function readSSE(resp, onData){
+  const reader = resp.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  const handle = line => {
+    line = line.replace(/\r$/, '');
+    if (!line.startsWith('data:')) return;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') return;
+    let obj;
+    try { obj = JSON.parse(data); } catch { return; }
+    onData(obj);
+  };
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  if (buf) handle(buf);
+}
+async function httpError(resp){
+  let msg = `HTTP ${resp.status}`;
+  try {
+    const t = await resp.text();
+    try { const j = JSON.parse(t); msg += ' — ' + (j.error?.message || j.message || t); }
+    catch { msg += ' — ' + t.slice(0, 300); }
+  } catch {}
+  if (resp.status === 401 || resp.status === 403) msg += '\nConfira a API Key em Configurações.';
+  if (resp.status === 429) msg += '\nLimite de uso atingido. Espere um pouco e tente de novo.';
+  return new ApiError(msg);
+}
+
+/**
+ * Chama a IA com streaming.
+ * messages: [{role:'user'|'model', text}]  ·  onText(acumulado)
+ */
+async function callAI({ system, messages, json = true, onText = () => {}, signal }){
+  const p = settings.provider;
+  let full = '';
+  const push = t => { if (t) { full += t; onText(full); } };
+
+  if (p === 'gemini') {
+    if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
+    const model = (settings.geminiModel || 'gemini-2.5-flash').trim();
+    const gen = { temperature: 0.95, maxOutputTokens: 8192 };
+    if (json) gen.responseMimeType = 'application/json';
+    if (/flash/i.test(model)) gen.thinkingConfig = { thinkingBudget: 0 };
+    const body = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
+      generationConfig: gen,
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+      ]
+    };
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
+      body: JSON.stringify(body)
+    });
+    if (!resp.ok) throw await httpError(resp);
+    let blocked = null;
+    await readSSE(resp, d => {
+      if (d.error) blocked = d.error.message || 'Erro da API.';
+      if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
+      const c = d.candidates?.[0];
+      if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) push(part.text);
+      if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
+        blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
+    });
+    if (blocked && !extractJSON(full)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
+  }
+
+  else if (p === 'openrouter') {
+    if (!settings.openrouterKey) throw new ApiError('Cole sua API Key do OpenRouter em Configurações.');
+    const body = {
+      model: (settings.openrouterModel || 'google/gemini-2.5-flash').trim(),
+      stream: true, temperature: 0.95, max_tokens: 8192,
+      messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))]
+    };
+    if (json) body.response_format = { type: 'json_object' };
+    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.openrouterKey.trim(), 'X-Title': 'Cronicas de Murilo Vance' },
+      body: JSON.stringify(body)
+    });
+    if (!resp.ok) throw await httpError(resp);
+    let err = null;
+    await readSSE(resp, d => {
+      if (d.error) err = d.error.message || 'Erro do OpenRouter.';
+      push(d.choices?.[0]?.delta?.content);
+    });
+    if (err && !full) throw new ApiError(err);
+  }
+
+  else {
+    if (!settings.anthropicKey) throw new ApiError('Cole sua API Key da Anthropic em Configurações.');
+    const body = {
+      model: (settings.anthropicModel || 'claude-sonnet-5-5').trim(),
+      max_tokens: 8192, stream: true, system,
+      messages: messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
+    };
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': settings.anthropicKey.trim(),
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify(body)
+    });
+    if (!resp.ok) throw await httpError(resp);
+    let err = null;
+    await readSSE(resp, d => {
+      if (d.type === 'error') err = d.error?.message || 'Erro da Anthropic.';
+      if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') push(d.delta.text);
+      if (d.type === 'message_delta' && d.delta?.stop_reason === 'refusal') err = 'O Claude recusou esta cena.';
+    });
+    if (err && !extractJSON(full)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
+  }
+
+  if (!full.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
+  return full;
+}
+
+/* =========================================================
+   LEITURA DO JSON (parcial durante o streaming e final)
+   ========================================================= */
+function extractJSON(t){
+  if (!t) return null;
+  let s = t.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+  try { return JSON.parse(s); } catch {}
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(s.slice(a, b + 1)); } catch {} }
+  return null;
+}
+function partialString(buf, key){
+  const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
+  if (!m) return null;
+  try { return JSON.parse(`"${m[1]}"`); } catch { return m[1]; }
+}
+function partialNumber(buf, key){
+  const m = buf.match(new RegExp(`"${key}"\\s*:\\s*(\\d+)`));
+  return m ? Number(m[1]) : null;
+}
+/* Lê um array de strings ainda incompleto, devolvendo também o item em escrita. */
+function partialStringArray(buf, key){
+  const k = buf.indexOf(`"${key}"`);
+  if (k < 0) return null;
+  let i = buf.indexOf('[', k);
+  if (i < 0) return [];
+  i++;
+  const out = [];
+  while (i < buf.length) {
+    const c = buf[i];
+    if (c === ']') return out;
+    if (c === '"') {
+      let s = '', closed = false;
+      i++;
+      while (i < buf.length) {
+        const ch = buf[i];
+        if (ch === '\\') {
+          if (i + 1 >= buf.length) { i = buf.length; break; }
+          const n = buf[i + 1];
+          if (n === 'u') {
+            if (i + 5 >= buf.length) { i = buf.length; break; }
+            s += String.fromCharCode(parseInt(buf.substr(i + 2, 4), 16)); i += 6; continue;
+          }
+          s += n === 'n' ? '\n' : n === 't' ? '\t' : n === 'r' ? '' : n;
+          i += 2; continue;
+        }
+        if (ch === '"') { closed = true; i++; break; }
+        s += ch; i++;
+      }
+      out.push(s);
+      if (!closed) return out;
+      continue;
+    }
+    i++;
+  }
+  return out;
+}
+
+/* =========================================================
+   PROMPT
+   ========================================================= */
+function buildSystem(){
+  let s = RULES;
+  if (settings.ctxFicha.trim()) s += `\n\n## FICHA COMPLETA DE MURILO VANCE (prioridade máxima sobre o perfil padrão)\n${settings.ctxFicha.trim()}`;
+  if (settings.ctxEnciclo.trim()) s += `\n\n## ENCICLOPÉDIA PSICOLÓGICA DE ONE PIECE (use para a psicologia e as vozes dos personagens)\n${settings.ctxEnciclo.trim()}`;
+  if (state.resumo) s += `\n\n## MEMÓRIA DA JORNADA (resumo dos capítulos antigos — fatos permanentes)\n${state.resumo}`;
+  s += `\n\n## ESTADO ATUAL DO DOSSIÊ (antes da ação do jogador)\n${JSON.stringify(state.dossie)}`;
+  return s;
+}
+function compactModelText(obj){
+  // Guarda no histórico só o que a IA precisa reler (o dossiê vai no system).
+  return JSON.stringify({ mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa: obj.narrativa, acoes: obj.acoes });
+}
+
+/* =========================================================
+   TURNO
+   ========================================================= */
+function startGame(){
+  if (!hasKey()) { openSettings(); toast('Cole sua API Key para começar.'); return; }
+  runTurn(OPENING, null);
+}
+function act(text){
+  text = String(text || '').trim();
+  if (!text || busy || state.morto) return;
+  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório.`;
+  runTurn(userMsg, text);
+}
+
+async function runTurn(userMsg, displayText){
+  if (busy) return;
+  if (!hasKey()) { openSettings(); toast('Cole sua API Key primeiro.'); return; }
+  busy = true;
+  pendingAction = { userMsg, displayText };
+  const story = $('story');
+  if (!state.capitulos.length) story.innerHTML = '';
+  story.querySelectorAll('.err').forEach(e => e.remove());
+
+  let actEl = null;
+  if (displayText) { actEl = itemEl({ tipo: 'acao', texto: displayText }); story.appendChild(actEl); }
+  const chEl = document.createElement('div');
+  chEl.className = 'chapter';
+  chEl.innerHTML = `<div class="loading">A maré se move <i>…</i></div>`;
+  story.appendChild(chEl);
+  renderChoices();
+  scrollToEl(actEl || chEl);
+
+  controller = new AbortController();
+  let raf = 0, lastBuf = '';
+  const paint = () => {
+    raf = 0;
+    const narr = partialStringArray(lastBuf, 'narrativa');
+    if (narr === null && !partialString(lastBuf, 'titulo')) return;
+    const follow = nearBottom();
+    chEl.innerHTML = chapterHTML({
+      mar: partialString(lastBuf, 'mar') || state.dossie.mar,
+      ilha: partialString(lastBuf, 'ilha') || state.dossie.ilha,
+      titulo: partialString(lastBuf, 'titulo') || '…',
+      dia: partialNumber(lastBuf, 'dia') ?? state.dossie.dia,
+      narrativa: narr || []
+    }, true);
+    if (follow) scrollBottom();
+  };
+
+  try {
+    const messages = [...state.historico, { role: 'user', text: userMsg }];
+    const full = await callAI({
+      system: buildSystem(), messages, json: true, signal: controller.signal,
+      onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); }
+    });
+    if (raf) cancelAnimationFrame(raf);
+
+    const obj = extractJSON(full);
+    if (!obj || !Array.isArray(obj.narrativa) || !obj.narrativa.length) {
+      throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
+    }
+    applyTurn(obj, userMsg, displayText);
+    chEl.remove(); if (actEl) actEl.remove();
+    const items = state.capitulos.slice(displayText ? -2 : -1);
+    const els = items.map(itemEl);
+    els.forEach(e => story.appendChild(e));
+    pendingAction = null;
+    busy = false;
+    renderChoices(); renderDossie();
+    scrollToEl(els[els.length - 1]);
+
+    if (state.morto) { showDeath(); return; }
+    const turns = state.historico.filter(m => m.role === 'user').length;
+    if (turns > Math.max(10, settings.compressAt)) await compressMemory(true);
+  } catch (e) {
+    if (raf) cancelAnimationFrame(raf);
+    busy = false;
+    chEl.remove();
+    if (actEl) actEl.remove();
+    if (!state.capitulos.length) renderStory();
+    if (e.name === 'AbortError') {
+      toast('Turno interrompido.');
+      if (displayText) $('freeText').value = displayText;
+    } else {
+      showError(e);
+    }
+    renderChoices();
+  } finally {
+    controller = null;
+  }
+}
+
+function applyTurn(obj, userMsg, displayText){
+  const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());
+  const { dossie, events } = mergeDossie(state.dossie, obj.dossie || {});
+  if (obj.dia !== undefined) dossie.dia = Math.max(dossie.dia, Math.round(num(obj.dia, dossie.dia)));
+  if (obj.mar && !(obj.dossie && obj.dossie.mar)) dossie.mar = String(obj.mar);
+  if (obj.ilha && !(obj.dossie && obj.dossie.ilha)) dossie.ilha = String(obj.ilha);
+  state.dossie = dossie;
+
+  const eventos = uniq([...(Array.isArray(obj.eventos) ? obj.eventos : []), ...events]);
+  const cap = { tipo: 'cap', mar: obj.mar || dossie.mar, ilha: obj.ilha || dossie.ilha, titulo: obj.titulo || 'Sem título', dia: dossie.dia, narrativa, eventos };
+
+  if (displayText) state.capitulos.push({ tipo: 'acao', texto: displayText });
+  state.capitulos.push(cap);
+  state.historico.push({ role: 'user', text: userMsg });
+  state.historico.push({ role: 'model', text: compactModelText({ ...obj, narrativa, dia: dossie.dia }) });
+  state.acoes = (Array.isArray(obj.acoes) ? obj.acoes : []).map(String).filter(Boolean).slice(0, 4);
+  state.turno++;
+
+  if (obj.morte === true) {
+    state.morto = true;
+    state.causaMorte = str(obj.causaMorte, 'A jornada terminou aqui.');
+  }
+  persist();
+}
+
+function showError(e){
+  const el = document.createElement('div');
+  el.className = 'err';
+  const msg = e instanceof ApiError ? e.message : (e && /fetch/i.test(e.message) ? 'Falha de conexão com a API. Verifique a internet e a chave.' : String(e && e.message || e));
+  el.innerHTML = `<b>O mar não respondeu</b><div style="white-space:pre-wrap">${esc(msg)}</div>
+    <button class="tbtn red">Tentar novamente</button> <button class="tbtn">Configurações</button>`;
+  const [retry, cfg] = el.querySelectorAll('button');
+  retry.onclick = () => { if (pendingAction) runTurn(pendingAction.userMsg, pendingAction.displayText); };
+  cfg.onclick = openSettings;
+  $('story').appendChild(el);
+  scrollToEl(el);
+}
+
+/* =========================================================
+   MEMÓRIA COMPRIMIDA
+   ========================================================= */
+async function compressMemory(auto){
+  if (busy || state.morto) return;
+  const keep = KEEP_TURNS_AFTER_COMPRESS * 2;
+  if (state.historico.length <= keep) { if (!auto) toast('Ainda não há turnos antigos para comprimir.'); return; }
+  busy = true; renderChoices();
+  const note = itemEl({ tipo: 'aviso', texto: 'Comprimindo memória…' });
+  $('story').appendChild(note);
+
+  const old = state.historico.slice(0, state.historico.length - keep);
+  const transcript = old.map(m => {
+    if (m.role === 'user') return 'JOGADOR: ' + m.text;
+    const o = extractJSON(m.text);
+    return 'MESTRE: ' + (o ? `[${o.titulo} — Dia ${o.dia}] ${(o.narrativa || []).join(' ')}` : m.text);
+  }).join('\n\n');
+
+  const system = 'Você é o arquivista de um RPG de One Piece. Escreva em português, em texto corrido, sem JSON e sem markdown.';
+  const prompt = `Atualize a MEMÓRIA DA JORNADA de Murilo Vance.
+
+MEMÓRIA ANTERIOR:
+${state.resumo || '(vazia)'}
+
+NOVOS CAPÍTULOS A INCORPORAR:
+${transcript}
+
+Escreva uma memória única e cronológica (no máximo ~700 palavras) com tudo que precisa ser lembrado para sempre: lugares visitados e dias, decisões de Murilo, falas marcantes, inimigos, mortes, ferimentos, promessas e dívidas, o que cada NPC sabe sobre Murilo, alterações no roteiro canônico, vínculos, itens e dinheiro. Descarte descrições que não mudam a história.`;
+
+  try {
+    controller = new AbortController();
+    const text = await callAI({ system, messages: [{ role: 'user', text: prompt }], json: false, signal: controller.signal });
+    state.resumo = text.trim();
+    state.historico = state.historico.slice(-keep);
+    state.capitulos.push({ tipo: 'aviso', texto: `Memória comprimida · ${old.length / 2 | 0} turnos resumidos` });
+    persist();
+    note.textContent = `Memória comprimida · ${old.length / 2 | 0} turnos resumidos`;
+    toast('Memória comprimida.');
+  } catch (e) {
+    note.remove();
+    if (e.name !== 'AbortError') toast('Não foi possível comprimir: ' + (e.message || e).toString().split('\n')[0]);
+  } finally {
+    controller = null; busy = false; renderChoices(); renderDossie();
+  }
+}
+
+/* =========================================================
+   MORTE
+   ========================================================= */
+function showDeath(){
+  const d = state.dossie;
+  $('deathName').textContent = d.nome;
+  $('deathWhere').textContent = `Ano 1522 — Dia ${d.dia} · ${d.ilha} · ${d.mar}`;
+  $('deathCause').textContent = state.causaMorte;
+  localStorage.removeItem(LS_SAVE);
+  setTimeout(() => $('death').classList.add('open'), 1800);
+  renderChoices();
+}
+function newJourney(){
+  if (controller) controller.abort();
+  const hadJourney = state.capitulos.length > 0 || state.morto;
+  state = newState();
+  localStorage.removeItem(LS_SAVE);
+  if (hadJourney) cloudErase();
+  $('death').classList.remove('open');
+  $('freeText').value = '';
+  busy = false;
+  renderAll();
+  $('reader').scrollTop = 0;
+}
+
+/* =========================================================
+   SAVE: exportar / importar
+   ========================================================= */
+function exportSave(){
+  if (state.morto) { toast('Personagem morto não pode ser exportado.'); return; }
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `murilo-vance-dia-${state.dossie.dia}-turno-${state.turno}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('Save exportado.');
+}
+function importSave(file){
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const s = JSON.parse(r.result);
+      if (!s || typeof s !== 'object' || !s.dossie || !Array.isArray(s.historico)) throw new Error('formato');
+      if (s.morto) { toast('Este save é de um Murilo morto. Permadeath: não pode ser carregado.'); return; }
+      if (state.capitulos.length && !confirm('Substituir a jornada atual por este save?')) return;
+      state = normalizeState(s);
+      persist();
+      renderAll();
+      const last = $('story').lastElementChild; if (last) scrollToEl(last);
+      toast('Save carregado.');
+    } catch { toast('Arquivo de save inválido.'); }
+  };
+  r.readAsText(file);
+}
+
+/* =========================================================
+   CONFIGURAÇÕES
+   ========================================================= */
+const SET_FIELDS = ['provider','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','compressAt'];
+function showProv(){
+  const p = $('provider').value;
+  document.querySelectorAll('.prov-block').forEach(b => b.classList.toggle('on', b.dataset.prov === p));
+}
+function sizeLabel(){
+  $('sizeFicha').textContent = $('ctxFicha').value ? `${fmtNum($('ctxFicha').value.length)} caracteres` : '';
+  $('sizeEnciclo').textContent = $('ctxEnciclo').value ? `${fmtNum($('ctxEnciclo').value.length)} caracteres` : '';
+}
+function openSettings(){
+  for (const f of SET_FIELDS) $(f).value = settings[f];
+  $('showHaki').checked = !!settings.showHaki;
+  showProv(); sizeLabel();
+  $('settingsModal').classList.add('open');
+}
+function closeSettings(){ $('settingsModal').classList.remove('open'); }
+function commitSettings(){
+  const prev = settings;
+  settings = Object.assign({}, settings);
+  for (const f of SET_FIELDS) settings[f] = $(f).value;
+  settings.compressAt = clamp(Math.round(num(settings.compressAt, 30)), 10, 200);
+  settings.showHaki = $('showHaki').checked;
+  settings.atualizadoEm = Date.now();
+  if (!saveSettings()) { settings = prev; return; }
+  cloudPushSettings();
+  closeSettings();
+  renderDossie();
+  if (!state.capitulos.length) renderStory();
+  toast('Configurações salvas.');
+}
+function loadTxt(input, target){
+  const f = input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { $(target).value = r.result; sizeLabel(); input.value = ''; };
+  r.readAsText(f, 'UTF-8');
+}
+
+/* =========================================================
+   NUVEM — login Google + Firestore (Firebase)
+   Cole aqui a configuração do seu projeto Firebase (é pública por natureza;
+   quem protege os dados são as regras do Firestore).
+   ========================================================= */
+const FIREBASE_CONFIG = null;
+const FIREBASE_VERSION = '11.0.2';
+const CLOUD_MAX = 900000;   // limite de segurança abaixo de 1 MB por documento
+const cloud = { fb: null, user: null, timer: 0, pulling: false };
+
+function setSync(st){
+  const el = $('syncStatus');
+  const txt = { ok: '☁ Sincronizado', sync: '☁ Sincronizando…', err: '☁ Erro na nuvem', out: '☁ Sem login', off: '' };
+  el.textContent = txt[st] ?? '';
+  el.className = 'sync ' + st;
+}
+function renderAccount(){
+  const b = $('btnAccount');
+  b.hidden = !cloud.fb;
+  if (!cloud.fb) return;
+  if (cloud.user) {
+    const nome = (cloud.user.displayName || cloud.user.email || 'conta').split(/[\s@]/)[0];
+    b.textContent = `Sair (${nome})`;
+  } else b.textContent = 'Entrar com Google';
+}
+async function cloudInit(){
+  if (!FIREBASE_CONFIG) { setSync('off'); return; }
+  try {
+    const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+    const [appM, authM, fsM] = await Promise.all([
+      import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')
+    ]);
+    const app = appM.initializeApp(FIREBASE_CONFIG);
+    cloud.fb = { auth: authM.getAuth(app), db: fsM.getFirestore(app), A: authM, F: fsM };
+    renderAccount();
+    authM.getRedirectResult(cloud.fb.auth).catch(() => {});
+    authM.onAuthStateChanged(cloud.fb.auth, u => {
+      cloud.user = u; renderAccount();
+      if (u) cloudPull(true); else setSync('out');
+    });
+  } catch (e) {
+    console.error('Firebase:', e);
+    setSync('err');
+  }
+}
+async function signIn(){
+  const { A, auth } = cloud.fb;
+  const provider = new A.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try { await A.signInWithPopup(auth, provider); }
+  catch (e) {
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
+      await A.signInWithRedirect(auth, provider);
+    } else if (e.code !== 'auth/popup-closed-by-user') {
+      toast('Falha no login: ' + (e.code || e.message));
+    }
+  }
+}
+async function signOutCloud(){
+  if (!confirm('Sair da conta? A jornada continua salva na nuvem e neste aparelho.')) return;
+  await cloudFlush();
+  await cloud.fb.A.signOut(cloud.fb.auth);
+  toast('Você saiu da conta.');
+}
+const cloudDoc = name => cloud.fb.F.doc(cloud.fb.db, 'users', cloud.user.uid, 'data', name);
+
+function saveJsonForCloud(){
+  let s = JSON.stringify(state);
+  if (s.length <= CLOUD_MAX) return s;
+  // Grande demais: na nuvem vão só os capítulos mais recentes (a memória da IA fica no resumo).
+  const copy = JSON.parse(s);
+  while (s.length > CLOUD_MAX && copy.capitulos.length > 10) {
+    copy.capitulos = copy.capitulos.slice(Math.ceil(copy.capitulos.length / 4));
+    s = JSON.stringify(copy);
+  }
+  return s;
+}
+function cloudSchedulePush(){
+  if (!cloud.user) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(cloudPushSave, 1200);
+}
+async function cloudFlush(){
+  if (cloud.timer) { clearTimeout(cloud.timer); cloud.timer = 0; await cloudPushSave(); }
+}
+async function cloudPushSave(){
+  cloud.timer = 0;
+  if (!cloud.user || state.morto || !state.capitulos.length) return;
+  setSync('sync');
+  try {
+    await cloud.fb.F.setDoc(cloudDoc('save'), { json: saveJsonForCloud(), atualizadoEm: state.atualizadoEm || Date.now(), apagadoEm: 0 });
+    setSync('ok');
+  } catch (e) { console.error(e); setSync('err'); }
+}
+async function cloudPushSettings(){
+  if (!cloud.user) return;
+  setSync('sync');
+  try {
+    const json = JSON.stringify(settings);
+    if (json.length > CLOUD_MAX) { toast('Ficha + Enciclopédia passam de ~900 mil caracteres: não cabem na nuvem.'); setSync('err'); return; }
+    await cloud.fb.F.setDoc(cloudDoc('settings'), { json, atualizadoEm: settings.atualizadoEm || Date.now() });
+    setSync('ok');
+  } catch (e) { console.error(e); setSync('err'); }
+}
+/* Permadeath / nova jornada: deixa uma "lápide" para os outros aparelhos apagarem a jornada antiga. */
+async function cloudErase(){
+  clearTimeout(cloud.timer); cloud.timer = 0;
+  if (!cloud.user) return;
+  try {
+    const now = Date.now();
+    await cloud.fb.F.setDoc(cloudDoc('save'), { json: '', atualizadoEm: now, apagadoEm: now });
+    setSync('ok');
+  } catch (e) { console.error(e); setSync('err'); }
+}
+async function cloudPull(initial){
+  if (!cloud.user || cloud.pulling || busy) return;
+  cloud.pulling = true;
+  setSync('sync');
+  try {
+    const F = cloud.fb.F;
+    const [sSnap, gSnap] = await Promise.all([F.getDoc(cloudDoc('settings')), F.getDoc(cloudDoc('save'))]);
+
+    // Configurações: vence a mais recente.
+    if (sSnap.exists()) {
+      const d = sSnap.data();
+      if ((d.atualizadoEm || 0) > (settings.atualizadoEm || 0)) {
+        settings = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(d.json));
+        saveSettings();
+        renderDossie();
+        if (initial) toast('Configurações carregadas da sua conta.');
+      } else if ((settings.atualizadoEm || 0) > (d.atualizadoEm || 0)) await cloudPushSettings();
+    } else if (settings.atualizadoEm || hasKey()) {
+      if (!settings.atualizadoEm) { settings.atualizadoEm = Date.now(); saveSettings(); }
+      await cloudPushSettings();
+    }
+
+    // Jornada: vence a mais recente; lápide apaga jornadas mais antigas.
+    const local = state.atualizadoEm || 0;
+    if (gSnap.exists()) {
+      const d = gSnap.data();
+      const remote = d.atualizadoEm || 0;
+      if (d.apagadoEm && !d.json) {
+        if (state.capitulos.length && local < d.apagadoEm) {
+          state = newState(); localStorage.removeItem(LS_SAVE); renderAll();
+          toast('Esta jornada foi encerrada em outro aparelho.');
+        } else if (state.capitulos.length && local > d.apagadoEm) await cloudPushSave();
+      } else if (remote > local) {
+        const s = JSON.parse(d.json);
+        if (!s.morto) {
+          state = normalizeState(s); persistLocal(); renderAll();
+          const last = $('story').lastElementChild; if (last) scrollToEl(last);
+          toast(`Jornada sincronizada: Dia ${state.dossie.dia}, turno ${state.turno}.`);
+        }
+      } else if (local > remote && state.capitulos.length) await cloudPushSave();
+    } else if (state.capitulos.length) await cloudPushSave();
+
+    if (!hasKey() && $('settingsModal').classList.contains('open') === false && !state.capitulos.length) openSettings();
+    setSync('ok');
+  } catch (e) {
+    console.error(e); setSync('err');
+    toast('Não foi possível sincronizar com a nuvem.');
+  } finally { cloud.pulling = false; }
+}
+$('btnAccount').onclick = () => { if (!cloud.fb) return; cloud.user ? signOutCloud() : signIn(); };
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') cloudPull(false);
+  else cloudFlush();
+});
+
+/* App instalável (PWA): atualiza sozinho quando há versão nova no GitHub. */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* =========================================================
+   EVENTOS
+   ========================================================= */
+$('btnSettings').onclick = openSettings;
+$('setCancel').onclick = closeSettings;
+$('setSave').onclick = commitSettings;
+$('provider').onchange = showProv;
+$('ctxFicha').oninput = sizeLabel;
+$('ctxEnciclo').oninput = sizeLabel;
+$('fileFicha').onchange = e => loadTxt(e.target, 'ctxFicha');
+$('fileEnciclo').onchange = e => loadTxt(e.target, 'ctxEnciclo');
+$('settingsModal').addEventListener('mousedown', e => { if (e.target.id === 'settingsModal') closeSettings(); });
+
+$('btnExport').onclick = exportSave;
+$('btnImport').onclick = () => $('importFile').click();
+$('importFile').onchange = e => { const f = e.target.files[0]; if (f) importSave(f); e.target.value = ''; };
+$('btnCompress').onclick = () => compressMemory(false);
+$('btnNew').onclick = () => {
+  if (state.capitulos.length && !confirm('Começar uma nova jornada? A atual será apagada deste navegador (exporte antes se quiser guardá-la).')) return;
+  newJourney();
+};
+$('deathNew').onclick = newJourney;
+
+const toggleDrawer = open => { $('dossie').classList.toggle('open', open); $('drawerBg').classList.toggle('open', open); };
+$('btnDossie').onclick = () => toggleDrawer(!$('dossie').classList.contains('open'));
+$('drawerBg').onclick = () => toggleDrawer(false);
+$('btnMenu').onclick = () => document.querySelector('.tools').classList.toggle('open');
+document.querySelectorAll('.tools .tbtn:not(.only-mobile)').forEach(b => b.addEventListener('click', () => document.querySelector('.tools').classList.remove('open')));
+
+$('free').addEventListener('submit', e => {
+  e.preventDefault();
+  if (busy) { if (controller) controller.abort(); return; }
+  const t = $('freeText').value.trim();
+  if (!t) return;
+  $('freeText').value = ''; autoGrow();
+  act(t);
+});
+$('freeText').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('free').requestSubmit(); }
+});
+function autoGrow(){ const t = $('freeText'); t.style.height = '46px'; t.style.height = Math.min(t.scrollHeight + 2, 140) + 'px'; }
+$('freeText').addEventListener('input', autoGrow);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSettings(); toggleDrawer(false); }
+  if (busy || state.morto || document.activeElement === $('freeText') || $('settingsModal').classList.contains('open')) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= 4 && state.acoes[n - 1] && state.capitulos.length) act(state.acoes[n - 1]);
+});
+
+/* Início */
+renderAll();
+const lastEl = $('story').lastElementChild;
+if (state.capitulos.length && lastEl) requestAnimationFrame(() => { $('reader').style.scrollBehavior = 'auto'; $('reader').scrollTop = $('reader').scrollHeight; $('reader').style.scrollBehavior = ''; });
+cloudInit();
+if (!hasKey() && !FIREBASE_CONFIG) setTimeout(openSettings, 400);
+else if (!hasKey()) setTimeout(() => { if (!cloud.user && !hasKey()) openSettings(); }, 2500);
+</script>
+</body>
+</html>
