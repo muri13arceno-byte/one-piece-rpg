@@ -229,6 +229,12 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .check input{accent-color:var(--blood)}
 
 /* ---------- Morte ---------- */
+#gate{position:fixed;inset:0;z-index:65;display:none;align-items:center;justify-content:center;background:var(--ink);padding:20px}
+#gate.open{display:flex}
+#gate .death-card .big{border-color:var(--blood)}
+#gate .death-card .big:hover{background:var(--blood);color:var(--paper)}
+#gate .death-card .big:disabled{opacity:.4}
+#gateMsg{min-height:1.5em;margin:18px 0 26px;font-style:italic;color:var(--paper-dim)}
 #death{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(60,6,8,.92),rgba(5,4,4,.98));padding:20px}
 #death.open{display:flex;animation:rise 1.2s ease both}
 .death-card{text-align:center;max-width:560px}
@@ -395,6 +401,16 @@ button:disabled{cursor:not-allowed;opacity:.4}
 </div>
 
 <!-- Morte -->
+<!-- Acesso restrito -->
+<div id="gate">
+  <div class="death-card">
+    <div class="k" style="color:var(--blood-bright)">ANO 1522 · ERA DOS PIRATAS</div>
+    <h2>Crônicas de<br>Murilo Vance</h2>
+    <div id="gateMsg">Carregando…</div>
+    <button class="big" id="gateLogin" disabled>Entrar com Google</button>
+  </div>
+</div>
+
 <div id="death">
   <div class="death-card">
     <div class="k">FIM DA JORNADA</div>
@@ -1311,8 +1327,37 @@ function renderAccount(){
     b.textContent = `Sair (${nome})`;
   } else b.textContent = 'Entrar com Google';
 }
+/* Tela de acesso: o jogo só abre para a conta liberada nas regras do Firestore. */
+function openGate(msg, canLogin){
+  $('gateMsg').textContent = msg;
+  $('gateLogin').disabled = !canLogin;
+  $('gate').classList.add('open');
+}
+function closeGate(){ $('gate').classList.remove('open'); }
+const gateOpen = () => $('gate').classList.contains('open');
+
+async function onUser(u){
+  cloud.user = u; renderAccount();
+  if (!u) { setSync('out'); openGate('Entre com a sua conta Google para continuar a jornada.', true); return; }
+  openGate('Verificando acesso…', false);
+  try {
+    await cloud.fb.F.getDoc(cloudDoc('settings'));   // as regras recusam qualquer conta não liberada
+  } catch (e) {
+    if (e.code === 'permission-denied') {
+      const email = u.email || 'esta conta';
+      await cloud.fb.A.signOut(cloud.fb.auth);
+      openGate(`${email} não tem acesso a este jogo.`, true);
+      return;
+    }
+    // sem internet ou erro temporário: libera o que já está neste aparelho
+  }
+  closeGate();
+  cloudPull(true);
+}
+
 async function cloudInit(){
   if (!FIREBASE_CONFIG) { setSync('off'); return; }
+  openGate('Carregando…', false);
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
     const [appM, authM, fsM] = await Promise.all([
@@ -1322,15 +1367,15 @@ async function cloudInit(){
     cloud.fb = { auth: authM.getAuth(app), db: fsM.getFirestore(app), A: authM, F: fsM };
     renderAccount();
     authM.getRedirectResult(cloud.fb.auth).catch(() => {});
-    authM.onAuthStateChanged(cloud.fb.auth, u => {
-      cloud.user = u; renderAccount();
-      if (u) cloudPull(true); else setSync('out');
-    });
+    authM.onAuthStateChanged(cloud.fb.auth, onUser);
   } catch (e) {
+    // Firebase não carregou (sem internet): mostra só o que já está salvo neste aparelho.
     console.error('Firebase:', e);
     setSync('err');
+    closeGate();
   }
 }
+$('gateLogin').onclick = () => { if (cloud.fb) signIn(); };
 async function signIn(){
   const { A, auth } = cloud.fb;
   const provider = new A.GoogleAuthProvider();
@@ -1504,7 +1549,7 @@ function autoGrow(){ const t = $('freeText'); t.style.height = '46px'; t.style.h
 $('freeText').addEventListener('input', autoGrow);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeSettings(); toggleDrawer(false); }
-  if (busy || state.morto || document.activeElement === $('freeText') || $('settingsModal').classList.contains('open')) return;
+  if (busy || state.morto || gateOpen() || document.activeElement === $('freeText') || $('settingsModal').classList.contains('open')) return;
   const n = Number(e.key);
   if (n >= 1 && n <= 4 && state.acoes[n - 1] && state.capitulos.length) act(state.acoes[n - 1]);
 });
@@ -1515,7 +1560,6 @@ const lastEl = $('story').lastElementChild;
 if (state.capitulos.length && lastEl) requestAnimationFrame(() => { $('reader').style.scrollBehavior = 'auto'; $('reader').scrollTop = $('reader').scrollHeight; $('reader').style.scrollBehavior = ''; });
 cloudInit();
 if (!hasKey() && !FIREBASE_CONFIG) setTimeout(openSettings, 400);
-else if (!hasKey()) setTimeout(() => { if (!cloud.user && !hasKey()) openSettings(); }, 2500);
 </script>
 </body>
 </html>
