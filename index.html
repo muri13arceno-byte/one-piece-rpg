@@ -506,6 +506,9 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 10. PROGRESSÃO NO RITMO DE ONE PIECE: poder, técnica, recompensa, fama, dinheiro e aliados evoluem como na obra, sem acelerar e sem frear artificialmente. A força cresce com lutas reais e treino; a recompensa só surge quando a Marinha tem motivo e alguém relata, e salta após grandes feitos; aliados se conquistam por ações; Haki é raro no Paraíso. A história avança um passo por turno: não empurre o enredo para o próximo arco nem para a próxima ilha.
 11. INTENÇÃO, NÃO RESULTADO: tudo o que o jogador escreve é uma TENTATIVA de Murilo, mesmo que venha escrito como fato ("decapito Arlong", "desvio de todas as balas"). Só o Mestre decide se dá certo, em que medida e a que custo, seguindo a análise oculta. Nunca aceite um resultado só porque o jogador o declarou.
 12. EXOESQUELETO EM FASES: a resistência do corpo de Murilo segue a fase atual descrita na Ficha (Fase 1 — Inicial no começo). Ele só avança de fase depois de lutas extremas ou experiências de quase-morte, uma fase por vez, como um momento marcante da história. Haki do Armamento atravessa o exoesqueleto em qualquer fase.
+13. APARÊNCIA FIEL: descreva personagens canônicos com a aparência oficial da época (veja "Aparência" na Enciclopédia). Nunca troque nem invente cores de olhos, cabelo ou pele; na dúvida, não mencione o detalhe. Exemplo: Nami tem cabelo laranja e olhos CASTANHOS.
+14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
+15. IDIOMA: português do Brasil correto, sem palavras em inglês nem termos inventados.
 
 ## MURILO VANCE (padrão — a Ficha Completa, se enviada, tem prioridade)
 17 anos. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. Carrega nas costas o pesado machado negro DANZAI (Ō Wazamono, 1,55m, 85kg). Seu corpo foi modificado por um cientista recluso e desconhecido (NÃO é Vegapunk), que Murilo matou: exoesqueleto flexível, densidade extrema e cura acelerada, sem Akuma no Mi. Ninguém no mundo sabe dessa origem. Haki: os três tipos começam ADORMECIDOS.
@@ -518,6 +521,26 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e sem blocos de código, exatamente nesta ordem de chaves:
 {
   "analise": "ANÁLISE OCULTA (o jogador nunca vê). Escreva ANTES de narrar, em até 80 palavras. Se houver combate, perigo ou ação arriscada: compare Murilo e oponentes em força, velocidade, defesa (fase do exoesqueleto, Haki, Akuma no Mi), alcance, terreno, número, Stamina e ferimentos; diga o que a tentativa do jogador consegue de fato, o custo de Stamina e o risco imediato. Sem conflito: escreva apenas 'sem conflito'.",
+  "estado": {
+    "stamina": 100,
+    "ferimentos": "estado físico atual de Murilo",
+    "exoesqueleto": "Fase 1 — Inicial",
+    "condicao": "situação/filiação atual",
+    "localizacao": "local exato agora",
+    "recompensa": 0,
+    "berries": 0,
+    "suprimentos": "descrição",
+    "embarcacao": "descrição",
+    "danzai": "condição do machado",
+    "haki": {
+      "armamento": {"estado": "Adormecido", "progresso": 0},
+      "observacao": {"estado": "Adormecido", "progresso": 0},
+      "conquistador": {"estado": "Adormecido", "progresso": 0}
+    },
+    "novosMortos": ["quem morreu NESTE turno e como (ex.: 'Capitão Nezumi — pescoço quebrado por Murilo')"],
+    "novasAlteracoes": ["mudanças no roteiro canônico causadas NESTE turno"],
+    "novosVinculos": ["vínculos e aliados formados ou alterados NESTE turno"]
+  },
   "mar": "nome do mar (ex.: East Blue)",
   "ilha": "ilha ou local principal (ex.: Ilhas Conomi)",
   "titulo": "título curto e evocativo do capítulo",
@@ -526,30 +549,12 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
   "eventos": ["marcos importantes deste turno, se houver (ex.: 'Vínculo formado: Nami'). Pode ser vazio."],
   "morte": false,
   "causaMorte": "",
-  "dossie": {
-    "nome": "Murilo Vance",
-    "condicao": "situação/filiação atual",
-    "recompensa": 0,
-    "mar": "", "ilha": "", "localizacao": "local exato",
-    "dia": 1,
-    "stamina": 100,
-    "ferimentos": "estado físico atual",
-    "exoesqueleto": "Fase 1 — Inicial",
-    "haki": {
-      "armamento": {"estado": "Adormecido", "progresso": 0},
-      "observacao": {"estado": "Adormecido", "progresso": 0},
-      "conquistador": {"estado": "Adormecido", "progresso": 0}
-    },
-    "danzai": {"grau": "Ō Wazamono", "tamanho": "1,55m", "peso": "85kg", "estado": "condição do machado"},
-    "recursos": {"berries": 0, "suprimentos": "descrição", "embarcacao": "descrição"},
-    "cronica": {"mortos": ["quem morreu e como"], "alteracoes": ["alterações no roteiro canônico causadas por Murilo"], "vinculos": ["aliados e vínculos conquistados"]}
-  },
   "acoes": ["ação 1", "ação 2", "ação 3", "ação 4"]
 }
 Regras do JSON:
 - "analise": sempre a PRIMEIRA chave; a narrativa deve seguir exatamente o que a análise concluiu.
+- "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — decapitados pelo Kubikiri').
 - "narrativa": de 4 a 6 parágrafos. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
-- "dossie": sempre COMPLETO e atualizado com o estado após este turno. Stamina de 0 a 100. A crônica é permanente: mantenha todos os itens anteriores e acrescente os novos.
 - "acoes": exatamente 4 opções curtas (até 12 palavras), em primeira pessoa ou imperativo, variadas (ex.: uma agressiva, uma verbal, uma astuta, uma de observação/recuo).
 - "morte": true apenas se Murilo morreu de forma definitiva nesta cena; então descreva a morte e preencha "causaMorte".`;
 
@@ -1064,7 +1069,8 @@ function buildSystem(){
 }
 function compactModelText(obj){
   // Guarda no histórico só o que a IA precisa reler (o dossiê vai no system).
-  return JSON.stringify({ mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa: obj.narrativa, acoes: obj.acoes });
+  // O "estado" vai junto: se a IA não o vê nos turnos anteriores, ela para de mandá-lo.
+  return JSON.stringify({ estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa: obj.narrativa, acoes: obj.acoes });
 }
 
 /* =========================================================
@@ -1077,7 +1083,7 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório.`;
+  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com Stamina e mortes deste turno), depois a narrativa.`;
   runTurn(userMsg, text);
 }
 
@@ -1159,9 +1165,27 @@ async function runTurn(userMsg, displayText){
   }
 }
 
+/* Converte o bloco "estado" (curto, com só as novidades da crônica) no formato do Dossiê. */
+function estadoParaDossie(e){
+  if (!e || typeof e !== 'object') return {};
+  const lista = v => Array.isArray(v) ? v : (v ? [v] : []);
+  const out = {};
+  for (const k of ['stamina','ferimentos','exoesqueleto','condicao','localizacao','recompensa','haki']) if (e[k] !== undefined) out[k] = e[k];
+  if (e.danzai) out.danzai = typeof e.danzai === 'object' ? e.danzai : { estado: e.danzai };
+  const rec = {};
+  for (const k of ['berries','suprimentos','embarcacao']) if (e[k] !== undefined) rec[k] = e[k];
+  if (Object.keys(rec).length) out.recursos = rec;
+  out.cronica = { mortos: lista(e.novosMortos), alteracoes: lista(e.novasAlteracoes), vinculos: lista(e.novosVinculos) };
+  return out;
+}
+
 function applyTurn(obj, userMsg, displayText){
   const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());
-  const { dossie, events } = mergeDossie(state.dossie, obj.dossie || {});
+  const veio = estadoParaDossie(obj.estado);
+  if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
+  const base = mergeDossie(state.dossie, obj.dossie || {}, false);
+  const { dossie, events } = mergeDossie(base.dossie, veio);
+  events.unshift(...base.events);
   if (obj.dia !== undefined) dossie.dia = Math.max(dossie.dia, Math.round(num(obj.dia, dossie.dia)));
   if (obj.mar && !(obj.dossie && obj.dossie.mar)) dossie.mar = String(obj.mar);
   if (obj.ilha && !(obj.dossie && obj.dossie.ilha)) dossie.ilha = String(obj.ilha);
