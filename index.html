@@ -1284,7 +1284,14 @@ function loadTxt(input, target){
    Cole aqui a configuração do seu projeto Firebase (é pública por natureza;
    quem protege os dados são as regras do Firestore).
    ========================================================= */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBQ_HH5-Ux6XRAfLtLFn6TdOJ0CuUs-UIo',
+  authDomain: 'murilo-vance.firebaseapp.com',
+  projectId: 'murilo-vance',
+  storageBucket: 'murilo-vance.firebasestorage.app',
+  messagingSenderId: '1033475307575',
+  appId: '1:1033475307575:web:d218b1d1a287745125a7b2'
+};
 const FIREBASE_VERSION = '11.0.2';
 const CLOUD_MAX = 900000;   // limite de segurança abaixo de 1 MB por documento
 const cloud = { fb: null, user: null, timer: 0, pulling: false };
