@@ -88,6 +88,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .ch-head{text-align:center;margin-bottom:30px}
 .ch-loc{font-family:var(--cond);font-weight:500;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:var(--paper);line-height:1.5}
 .ch-loc .sep{color:var(--blood-bright);padding:0 .35em}
+.ch-ia{font-family:var(--cond);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--paper-faint);opacity:.6;text-align:right;margin-top:10px}
 .ch-date{font-family:var(--cond);font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--paper-faint);margin-top:6px}
 .ornament{display:block;margin:14px auto 0;width:180px;height:14px;color:var(--blood)}
 .ch-body p{margin:0 0 1.15em;text-align:justify;hyphens:auto;text-wrap:pretty}
@@ -327,10 +328,25 @@ button:disabled{cursor:not-allowed;opacity:.4}
     <div class="field">
       <label for="provider">Provedor de IA</label>
       <select id="provider">
-        <option value="gemini">Google Gemini (padrão)</option>
+        <option value="mistral">Mistral (padrão)</option>
+        <option value="gemini">Google Gemini</option>
         <option value="openrouter">OpenRouter</option>
         <option value="anthropic">Anthropic Claude</option>
       </select>
+      <div class="help">Cada IA guarda a própria key. Se a escolhida der limite ou falhar, o jogo passa sozinho para a próxima que tiver key: Mistral → Gemini → OpenRouter.</div>
+    </div>
+
+    <div class="prov-block" data-prov="mistral">
+      <div class="field">
+        <label for="mistralKey">API Key da Mistral</label>
+        <input type="password" id="mistralKey" placeholder="Cole a key de console.mistral.ai">
+      </div>
+      <div class="field">
+        <label for="mistralModel">Modelo</label>
+        <input type="text" id="mistralModel" list="mistralModels">
+        <datalist id="mistralModels"><option value="mistral-large-2512"><option value="mistral-large-latest"><option value="mistral-medium-latest"><option value="mistral-small-latest"></datalist>
+        <div class="help">No plano grátis só o mistral-large-2512 aguenta um turno inteiro; modelos de 20 mil tokens/min são pulados sozinhos.</div>
+      </div>
     </div>
 
     <div class="prov-block" data-prov="gemini">
@@ -437,10 +453,19 @@ const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-// Modelos que o Google já aposentou para contas novas: trocados pelo padrão atual.
-const migrateSettings = s => { if (/^gemini-(1|2)\./i.test(String(s.geminiModel || ''))) s.geminiModel = DEFAULT_GEMINI_MODEL; return s; };
+// Mistral grátis: só o mistral-large-2512 tem limite por minuto que cabe num turno (~30 mil tokens).
+const DEFAULT_MISTRAL_MODEL = 'mistral-large-2512';
+const MISTRAL_FALLBACKS = ['mistral-large-2512'];
+const migrateSettings = s => {
+  // Modelos que o Google já aposentou para contas novas: trocados pelo padrão atual.
+  if (/^gemini-(1|2)\./i.test(String(s.geminiModel || ''))) s.geminiModel = DEFAULT_GEMINI_MODEL;
+  // Na primeira vez que aparece uma key da Mistral, ela vira a IA principal (uma vez só; depois vale a escolha).
+  if (String(s.mistralKey || '').trim() && !s.mistralPadrao) { s.provider = 'mistral'; s.mistralPadrao = true; }
+  return s;
+};
 const DEFAULT_SETTINGS = {
-  provider: 'gemini',
+  provider: 'mistral',
+  mistralKey: '', mistralModel: DEFAULT_MISTRAL_MODEL, mistralPadrao: false,
   geminiKey: '', geminiModel: DEFAULT_GEMINI_MODEL,
   openrouterKey: '', openrouterModel: 'google/gemini-2.5-flash',
   anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
@@ -741,7 +766,8 @@ function headHTML(c){
 function chapterHTML(c, streaming=false){
   const paras = (c.narrativa || []).map(fmtPara).join('');
   const ev = (c.eventos || []).map(e => `<div class="event">${esc(e)}</div>`).join('');
-  return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}`;
+  const ia = c.ia ? `<div class="ch-ia">narrado por ${esc(c.ia)}</div>` : '';
+  return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}${ia}`;
 }
 function itemEl(item){
   const el = document.createElement('div');
@@ -860,12 +886,17 @@ function scrollToEl(el){ $('reader').scrollTo({ top: el.offsetTop - 20, behavior
 function scrollBottom(){ const r = $('reader'); r.scrollTo({ top: r.scrollHeight, behavior: 'smooth' }); }
 
 /* =========================================================
-   API — streaming SSE (Gemini, OpenRouter, Anthropic)
+   API — streaming SSE (Mistral, Gemini, OpenRouter, Anthropic)
    ========================================================= */
-function hasKey(){
-  const p = settings.provider;
-  return !!(p === 'gemini' ? settings.geminiKey : p === 'openrouter' ? settings.openrouterKey : settings.anthropicKey);
+const PROV_NAMES = { mistral: 'Mistral', gemini: 'Gemini', openrouter: 'OpenRouter', anthropic: 'Claude' };
+const PROV_KEY = { mistral: 'mistralKey', gemini: 'geminiKey', openrouter: 'openrouterKey', anthropic: 'anthropicKey' };
+const provHasKey = p => !!String(settings[PROV_KEY[p]] || '').trim();
+/* Corrente automática: a IA escolhida primeiro, depois Mistral → Gemini → OpenRouter,
+   só as que têm key. Se uma der limite ou falhar, a próxima narra o turno. */
+function providerChain(){
+  return [...new Set([settings.provider, 'mistral', 'gemini', 'openrouter'])].filter(p => PROV_KEY[p] && provHasKey(p));
 }
+function hasKey(){ return providerChain().length > 0; }
 class ApiError extends Error {
   constructor(msg, detail = ''){ super(msg); this.detail = detail; }
 }
@@ -905,24 +936,27 @@ function quotaInfo(raw){
   return { kind, delay, ids };
 }
 
-/* Modelos que esgotaram a cota grátis HOJE (o dia do Google vira à meia-noite do Pacífico,
-   ~4–5h de Brasília). Guardado por key, sem salvar a key em si. */
-const LS_QUOTA = 'opRpg.cotaEsgotada.v1';
+/* Modelos que esgotaram a cota HOJE, por provedor+modelo, guardados por key (sem salvar a key em si).
+   Gemini: o dia do Google vira à meia-noite do Pacífico (~4–5h de Brasília). Mistral: dia UTC. */
+const LS_QUOTA = 'opRpg.cotaEsgotada.v1';   // Gemini (nome antigo mantido)
+const quotaLS = prov => prov === 'gemini' ? LS_QUOTA : `opRpg.cotaEsgotada.${prov}.v1`;
 const pacificDay = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); } catch { return new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10); } };
+const quotaDay = prov => prov === 'gemini' ? pacificDay() : new Date().toISOString().slice(0, 10);
 const keyTag = k => { let h = 0; for (const c of String(k || '').trim()) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
-function exhaustedToday(){
+function exhaustedToday(prov = 'gemini'){
   try {
-    const o = JSON.parse(localStorage.getItem(LS_QUOTA) || 'null');
-    if (!o || o.dia !== pacificDay() || o.key !== keyTag(settings.geminiKey)) return new Set();
+    const o = JSON.parse(localStorage.getItem(quotaLS(prov)) || 'null');
+    if (!o || o.dia !== quotaDay(prov) || o.key !== keyTag(settings[PROV_KEY[prov]])) return new Set();
     return new Set(Array.isArray(o.modelos) ? o.modelos : []);
   } catch { return new Set(); }
 }
-function markExhausted(model){
-  const set = exhaustedToday(); set.add(model);
-  try { localStorage.setItem(LS_QUOTA, JSON.stringify({ dia: pacificDay(), key: keyTag(settings.geminiKey), modelos: [...set] })); } catch {}
+function markExhausted(model, prov = 'gemini'){
+  const set = exhaustedToday(prov); set.add(model);
+  try { localStorage.setItem(quotaLS(prov), JSON.stringify({ dia: quotaDay(prov), key: keyTag(settings[PROV_KEY[prov]]), modelos: [...set] })); } catch {}
 }
 const QUOTA_GONE_MSG = 'A cota grátis de hoje acabou. Volta por volta das 5h (horário de Brasília). Para não depender disso: ative o faturamento no Google AI Studio ou use uma key de outro projeto.';
 const quotaGoneError = (detail = '') => new ApiError(QUOTA_GONE_MSG, detail);
+const MISTRAL_GONE_MSG = 'A Mistral recusou por limite da conta (cota esgotada ou plano sem API). Confira em console.mistral.ai.';
 
 async function readSSE(resp, onData){
   const reader = resp.body.getReader();
@@ -946,200 +980,317 @@ async function readSSE(resp, onData){
   }
   if (buf) handle(buf);
 }
-async function httpError(resp){
+async function httpError(resp, prov = settings.provider){
   const s = resp.status;
   let tech = `HTTP ${s}`, raw = '';
   try {
     raw = await resp.text();
-    try { const j = JSON.parse(raw); tech += ' — ' + (j.error?.message || j.message || raw); }
+    try { const j = JSON.parse(raw); tech += ' — ' + (j.error?.message || j.message || j.detail || raw); }
     catch { tech += ' — ' + raw.slice(0, 300); }
   } catch {}
+  const quem = prov === 'gemini' ? 'do Google' : prov === 'mistral' ? 'da Mistral' : 'da IA';
   let msg = '';
-  if (s === 503 || s === 500 || s === 502 || s === 504) msg = `Os servidores ${settings.provider === 'gemini' ? 'do Google' : 'da IA'} estão sobrecarregados agora. Espere alguns minutos e toque em Tentar de novo.`;
-  else if (s === 429) msg = settings.provider === 'gemini' && quotaInfo(raw).kind === 'day'
+  if (s === 503 || s === 500 || s === 502 || s === 504) msg = `Os servidores ${quem} estão sobrecarregados agora. Espere alguns minutos e toque em Tentar de novo.`;
+  else if (s === 429) msg = prov === 'gemini' && quotaInfo(raw).kind === 'day'
     ? QUOTA_GONE_MSG
     : 'Limite por minuto atingido. Espere 1 minuto e toque em Tentar de novo.';
-  else if (s === 401 || s === 403) msg = 'Confira a API Key em Configurações.';
+  else if (s === 402) msg = MISTRAL_GONE_MSG;
+  else if (s === 401 || s === 403) msg = `Confira a API Key ${prov === 'mistral' ? 'da Mistral' : prov === 'gemini' ? 'do Gemini' : 'de ' + (PROV_NAMES[prov] || 'IA')} em Configurações.`;
   return msg ? new ApiError(msg, tech) : new ApiError(tech);
 }
+// Formato de mensagens estilo OpenAI (Mistral e OpenRouter).
+const chatMessages = (system, messages) =>
+  [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))];
+// Mistral pode mandar o delta como texto ou como lista de pedaços ({type:'text', text}).
+const deltaText = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && x.type === 'text' && typeof x.text === 'string') ? x.text : '').join('') : '';
+
+/* ---------- Gemini ---------- */
+async function callGemini({ system, messages, json, out, onRetry, signal }){
+  if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
+  // Modelo escolhido primeiro; se o Google o aposentar (404), tenta os atuais e guarda o que funcionar.
+  const chosen = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim();
+  const candidates = [...new Set([chosen, ...GEMINI_FALLBACKS])];
+  const makeBody = (model, withThinking) => {
+    const gen = { temperature: 0.95, maxOutputTokens: 8192 };
+    if (json) gen.responseMimeType = 'application/json';
+    // A análise oculta já faz o raciocínio; pensar pouco deixa o texto começar mais rápido.
+    if (withThinking && /^gemini-[3-9]/i.test(model)) gen.thinkingConfig = { thinkingLevel: /flash/i.test(model) ? 'minimal' : 'low' };
+    return JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
+      generationConfig: gen,
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
+      ]
+    });
+  };
+  const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
+    body: makeBody(model, withThinking)
+  });
+  const sendModel = async model => {
+    let r = await send(model, true);
+    if (r.status === 400) {
+      const t = await r.clone().text().catch(() => '');
+      if (/thinking/i.test(t)) r = await send(model, false);   // modelo não aceita esse nível de raciocínio
+    }
+    return r;
+  };
+  // Cada pedido gasta a cota grátis (minúscula), então as repetições são contadas a dedo:
+  //  404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
+  //  429 por minuto → espera o retryDelay UMA vez (com contagem) e tenta 1 vez só.
+  //  429 diário → marca o modelo como esgotado hoje e tenta cada reserva ainda não esgotada, 1 vez cada.
+  //  503/500 → 2 repetições curtas (2 s, 5 s) e depois 1 tentativa num modelo reserva.
+  // Trocas por 429/503 valem só neste turno (não são salvas).
+  const exhausted = exhaustedToday('gemini');
+  const queue = candidates.filter(m => !exhausted.has(m));
+  if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje: ' + candidates.join(', '));
+  // Pular um modelo esgotado hoje também é troca temporária (amanhã ele volta).
+  let resp = null, used = chosen, tempSwitch = queue[0] !== chosen, minuteWaitUsed = false, overloadSwitched = false, firstFail = null, lastRaw = '';
+  let idx = 0, tries5xx = 0;
+  while (idx < queue.length) {
+    const model = queue[idx];
+    resp = await sendModel(model);
+    used = model;
+    if (resp.ok) break;
+    const s = resp.status;
+    lastRaw = await resp.clone().text().catch(() => '');
+    if (s === 404) { idx++; tries5xx = 0; continue; }
+    if (s === 429) {
+      const q = quotaInfo(lastRaw);
+      if (q.kind === 'minute' && !minuteWaitUsed) {
+        minuteWaitUsed = true;
+        const secs = Math.max(1, Math.ceil(q.delay ?? 60));
+        for (let left = secs; left > 0; left--) {
+          onRetry({ model, status: 429, kind: 'minute', seconds: left });
+          await waitMs(1000, signal);
+        }
+        continue;   // mesma tentativa, uma vez só
+      }
+      if (q.kind === 'day') {
+        markExhausted(model, 'gemini');
+        if (!firstFail) firstFail = { kind: 'day' };
+        idx++; tries5xx = 0; tempSwitch = true;
+        if (idx < queue.length) onRetry({ model, status: 429, kind: 'day', next: queue[idx] });
+        continue;
+      }
+      break;   // segundo 429 por minuto: para e avisa
+    }
+    if (s === 503 || s === 500) {
+      if (!firstFail) firstFail = { kind: 'overload', resp };
+      if (!overloadSwitched && tries5xx < RETRY_DELAYS.length) {
+        const ms = RETRY_DELAYS[tries5xx++];
+        onRetry({ model, status: s, kind: 'overload', seconds: Math.round(ms / 1000) });
+        await waitMs(ms, signal);
+        continue;
+      }
+      if (!overloadSwitched && idx + 1 < queue.length) {
+        overloadSwitched = true; tempSwitch = true;
+        idx++; tries5xx = 0;
+        onRetry({ model, status: s, kind: 'overload', switching: true, next: queue[idx] });
+        continue;
+      }
+      break;
+    }
+    break;   // 400/401/403 etc.: não adianta repetir
+  }
+  if (!resp.ok) {
+    const s = resp.status;
+    if (s === 429 && quotaInfo(lastRaw).kind === 'day' && candidates.every(m => exhaustedToday('gemini').has(m)))
+      throw quotaGoneError(`HTTP 429 — cota diária esgotada em: ${candidates.join(', ')}`);
+    // Se o modelo principal estava sobrecarregado e a reserva também falhou, a causa real é a sobrecarga.
+    if (firstFail?.kind === 'overload' && s !== 401 && s !== 403) throw await httpError(firstFail.resp, 'gemini');
+    throw await httpError(resp, 'gemini');
+  }
+  if (used !== chosen && !tempSwitch) {
+    settings.geminiModel = used; settings.atualizadoEm = Date.now();
+    saveSettings(); cloudPushSettings();
+    toast(`Modelo atualizado para ${used}.`);
+  }
+  let blocked = null;
+  await readSSE(resp, d => {
+    if (d.error) blocked = d.error.message || 'Erro da API.';
+    if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
+    const c = d.candidates?.[0];
+    if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) out.push(part.text);
+    if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
+      blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
+  });
+  if (blocked && !extractJSON(out.text)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
+  return used;
+}
+
+/* ---------- Mistral ---------- */
+// Limite de tokens por minuto do plano grátis (página Limites da conta). Um turno tem ~30 mil tokens
+// de entrada: modelo cujo limite por minuto é menor que o pedido nunca passa, então nem é chamado.
+const MISTRAL_TPM = [[/^mistral-large-2512$/i, 250000], [/^ministral/i, 40000], [/^(mistral-large|mistral-medium|mistral-small|magistral)/i, 20000]];
+const mistralTPM = m => { for (const [re, n] of MISTRAL_TPM) if (re.test(m)) return n; return Infinity; };
+const estTokens = (system, messages) => Math.ceil((String(system).length + messages.reduce((a, m) => a + String(m.text).length, 0)) / 3.2);
+async function callMistral({ system, messages, json, out, onRetry, signal }){
+  if (!settings.mistralKey) throw new ApiError('Cole sua API Key da Mistral em Configurações.');
+  const chosen = (settings.mistralModel || DEFAULT_MISTRAL_MODEL).trim();
+  const candidates = [...new Set([chosen, ...MISTRAL_FALLBACKS])];
+  const need = estTokens(system, messages) + 4096;
+  const exhausted = exhaustedToday('mistral');
+  const queue = candidates.filter(m => !exhausted.has(m) && mistralTPM(m) >= need);
+  if (!queue.length) throw new ApiError(
+    candidates.some(m => exhausted.has(m)) ? MISTRAL_GONE_MSG : 'O turno é grande demais para o limite por minuto dos modelos da Mistral escolhidos.',
+    `Mistral: ${candidates.join(', ')} — ~${need} tokens`);
+  const send = model => {
+    const body = { model, stream: true, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
+    if (json) body.response_format = { type: 'json_object' };
+    return fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST', signal,
+      headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + settings.mistralKey.trim() },
+      body: JSON.stringify(body)
+    });
+  };
+  // Mesma economia do Gemini: 429 → espera UMA vez e tenta 1 vez; 402/cota do mês → esgotado hoje;
+  // 503/500 → 2 repetições curtas e 1 modelo reserva; o resto passa para a próxima IA da corrente.
+  let resp = null, used = chosen, minuteWaitUsed = false, overloadSwitched = false, firstFail = null;
+  let idx = 0, tries5xx = 0;
+  while (idx < queue.length) {
+    const model = queue[idx];
+    resp = await send(model);
+    used = model;
+    if (resp.ok) break;
+    const s = resp.status;
+    const raw = await resp.clone().text().catch(() => '');
+    if (s === 404) { idx++; tries5xx = 0; continue; }
+    if (s === 402 || (s === 429 && /month|mensal|monthly/i.test(raw))) {
+      for (const m of (s === 402 ? candidates : [model])) markExhausted(m, 'mistral');
+      if (s === 402) break;
+      idx++; tries5xx = 0; continue;
+    }
+    if (s === 429) {
+      if (!minuteWaitUsed) {
+        minuteWaitUsed = true;
+        const ra = parseFloat(resp.headers.get('retry-after') || '');
+        const secs = Number.isFinite(ra) && ra > 0 ? Math.min(60, Math.ceil(ra)) : (/token/i.test(raw) || !/request/i.test(raw) ? 60 : 3);
+        for (let left = secs; left > 0; left--) {
+          onRetry({ model, status: 429, kind: 'minute', seconds: left });
+          await waitMs(1000, signal);
+        }
+        continue;   // mesma tentativa, uma vez só
+      }
+      break;   // segundo 429: a próxima IA da corrente assume
+    }
+    if (s === 503 || s === 500 || s === 502 || s === 504) {
+      if (!firstFail) firstFail = resp;
+      if (!overloadSwitched && tries5xx < RETRY_DELAYS.length) {
+        const ms = RETRY_DELAYS[tries5xx++];
+        onRetry({ model, status: s, kind: 'overload', seconds: Math.round(ms / 1000) });
+        await waitMs(ms, signal);
+        continue;
+      }
+      if (!overloadSwitched && idx + 1 < queue.length) {
+        overloadSwitched = true; idx++; tries5xx = 0;
+        onRetry({ model, status: s, kind: 'overload', switching: true, next: queue[idx] });
+        continue;
+      }
+      break;
+    }
+    break;   // 400/401/403 etc.
+  }
+  if (!resp || !resp.ok) {
+    if (!resp) throw new ApiError(MISTRAL_GONE_MSG, 'Mistral: todos os modelos indisponíveis hoje.');
+    if (firstFail && resp.status !== 401 && resp.status !== 403) throw await httpError(firstFail, 'mistral');
+    throw await httpError(resp, 'mistral');
+  }
+  let err = null;
+  await readSSE(resp, d => {
+    if (d.error || d.object === 'error') err = d.error?.message || d.message || 'Erro da Mistral.';
+    out.push(deltaText(d.choices?.[0]?.delta?.content));
+  });
+  if (err && !extractJSON(out.text)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
+  return used;
+}
+
+/* ---------- OpenRouter ---------- */
+async function callOpenRouter({ system, messages, json, out, signal }){
+  if (!settings.openrouterKey) throw new ApiError('Cole sua API Key do OpenRouter em Configurações.');
+  const model = (settings.openrouterModel || 'google/gemini-2.5-flash').trim();
+  const body = { model, stream: true, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
+  if (json) body.response_format = { type: 'json_object' };
+  const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.openrouterKey.trim(), 'X-Title': 'Cronicas de Murilo Vance' },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) throw await httpError(resp, 'openrouter');
+  let err = null;
+  await readSSE(resp, d => {
+    if (d.error) err = d.error.message || 'Erro do OpenRouter.';
+    out.push(deltaText(d.choices?.[0]?.delta?.content));
+  });
+  if (err && !out.text) throw new ApiError(err);
+  return model;
+}
+
+/* ---------- Anthropic ---------- */
+async function callAnthropic({ system, messages, out, signal }){
+  if (!settings.anthropicKey) throw new ApiError('Cole sua API Key da Anthropic em Configurações.');
+  const body = {
+    model: (settings.anthropicModel || 'claude-sonnet-5-5').trim(),
+    max_tokens: 8192, stream: true, system,
+    messages: messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
+  };
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': settings.anthropicKey.trim(),
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify(body)
+  });
+  if (!resp.ok) throw await httpError(resp, 'anthropic');
+  let err = null;
+  await readSSE(resp, d => {
+    if (d.type === 'error') err = d.error?.message || 'Erro da Anthropic.';
+    if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') out.push(d.delta.text);
+    if (d.type === 'message_delta' && d.delta?.stop_reason === 'refusal') err = 'O Claude recusou esta cena.';
+  });
+  if (err && !extractJSON(out.text)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
+  return body.model;
+}
+
+const PROVIDERS = { mistral: callMistral, gemini: callGemini, openrouter: callOpenRouter, anthropic: callAnthropic };
 
 /**
- * Chama a IA com streaming.
- * messages: [{role:'user'|'model', text}]  ·  onText(acumulado)
+ * Chama a IA com streaming, seguindo a corrente de provedores.
+ * messages: [{role:'user'|'model', text}]  ·  onText(acumulado)  ·  onProvider(nome, modelo)
+ * Só passa para a próxima IA se a atual falhou ANTES de escrever (nada é duplicado).
+ * Parar (signal) interrompe a corrente inteira.
  */
-async function callAI({ system, messages, json = true, onText = () => {}, onRetry = () => {}, signal }){
-  const p = settings.provider;
-  let full = '';
-  const push = t => { if (t) { full += t; onText(full); } };
-
-  if (p === 'gemini') {
-    if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
-    // Modelo escolhido primeiro; se o Google o aposentar (404), tenta os atuais e guarda o que funcionar.
-    const chosen = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim();
-    const candidates = [...new Set([chosen, ...GEMINI_FALLBACKS])];
-    const makeBody = (model, withThinking) => {
-      const gen = { temperature: 0.95, maxOutputTokens: 8192 };
-      if (json) gen.responseMimeType = 'application/json';
-      // A análise oculta já faz o raciocínio; pensar pouco deixa o texto começar mais rápido.
-      if (withThinking && /^gemini-[3-9]/i.test(model)) gen.thinkingConfig = { thinkingLevel: /flash/i.test(model) ? 'minimal' : 'low' };
-      return JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
-        generationConfig: gen,
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' }
-        ]
-      });
-    };
-    const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-      method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
-      body: makeBody(model, withThinking)
-    });
-    const sendModel = async model => {
-      let r = await send(model, true);
-      if (r.status === 400) {
-        const t = await r.clone().text().catch(() => '');
-        if (/thinking/i.test(t)) r = await send(model, false);   // modelo não aceita esse nível de raciocínio
-      }
-      return r;
-    };
-    // Cada pedido gasta a cota grátis (minúscula), então as repetições são contadas a dedo:
-    //  404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
-    //  429 por minuto → espera o retryDelay UMA vez (com contagem) e tenta 1 vez só.
-    //  429 diário → marca o modelo como esgotado hoje e tenta cada reserva ainda não esgotada, 1 vez cada.
-    //  503/500 → 2 repetições curtas (2 s, 5 s) e depois 1 tentativa num modelo reserva.
-    // Trocas por 429/503 valem só neste turno (não são salvas).
-    const exhausted = exhaustedToday();
-    const queue = candidates.filter(m => !exhausted.has(m));
-    if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje: ' + candidates.join(', '));
-    // Pular um modelo esgotado hoje também é troca temporária (amanhã ele volta).
-    let resp = null, used = chosen, tempSwitch = queue[0] !== chosen, minuteWaitUsed = false, overloadSwitched = false, firstFail = null, lastRaw = '';
-    let idx = 0, tries5xx = 0;
-    while (idx < queue.length) {
-      const model = queue[idx];
-      resp = await sendModel(model);
-      used = model;
-      if (resp.ok) break;
-      const s = resp.status;
-      lastRaw = await resp.clone().text().catch(() => '');
-      if (s === 404) { idx++; tries5xx = 0; continue; }
-      if (s === 429) {
-        const q = quotaInfo(lastRaw);
-        if (q.kind === 'minute' && !minuteWaitUsed) {
-          minuteWaitUsed = true;
-          const secs = Math.max(1, Math.ceil(q.delay ?? 60));
-          for (let left = secs; left > 0; left--) {
-            onRetry({ model, status: 429, kind: 'minute', seconds: left });
-            await waitMs(1000, signal);
-          }
-          continue;   // mesma tentativa, uma vez só
-        }
-        if (q.kind === 'day') {
-          markExhausted(model);
-          if (!firstFail) firstFail = { kind: 'day' };
-          idx++; tries5xx = 0; tempSwitch = true;
-          if (idx < queue.length) onRetry({ model, status: 429, kind: 'day', next: queue[idx] });
-          continue;
-        }
-        break;   // segundo 429 por minuto: para e avisa
-      }
-      if (s === 503 || s === 500) {
-        if (!firstFail) firstFail = { kind: 'overload', resp };
-        if (!overloadSwitched && tries5xx < RETRY_DELAYS.length) {
-          const ms = RETRY_DELAYS[tries5xx++];
-          onRetry({ model, status: s, kind: 'overload', seconds: Math.round(ms / 1000) });
-          await waitMs(ms, signal);
-          continue;
-        }
-        if (!overloadSwitched && idx + 1 < queue.length) {
-          overloadSwitched = true; tempSwitch = true;
-          idx++; tries5xx = 0;
-          onRetry({ model, status: s, kind: 'overload', switching: true, next: queue[idx] });
-          continue;
-        }
-        break;
-      }
-      break;   // 400/401/403 etc.: não adianta repetir
+async function callAI({ system, messages, json = true, onText = () => {}, onRetry = () => {}, onProvider = () => {}, signal }){
+  const chain = providerChain();
+  if (!chain.length) throw new ApiError('Cole uma API Key em Configurações.');
+  const fails = [];
+  for (let i = 0; i < chain.length; i++) {
+    const p = chain[i];
+    const out = { text: '', push(t){ if (t) { this.text += t; onText(this.text); } } };
+    try {
+      const model = await PROVIDERS[p]({ system, messages, json, out, signal, onRetry: info => onRetry({ ...info, provider: PROV_NAMES[p] }) });
+      if (!out.text.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
+      callAI.last = { provider: p, model };
+      onProvider(PROV_NAMES[p], model);
+      return out.text;
+    } catch (e) {
+      if (e?.name === 'AbortError' || signal?.aborted) throw e;
+      if (out.text.trim()) throw e;   // já estava escrevendo: não recomeça em outra IA
+      fails.push({ p, e });
+      if (i + 1 < chain.length) onRetry({ kind: 'provider', provider: PROV_NAMES[p], next: PROV_NAMES[chain[i + 1]] });
     }
-    if (!resp.ok) {
-      const s = resp.status;
-      if (s === 429 && quotaInfo(lastRaw).kind === 'day' && candidates.every(m => exhaustedToday().has(m)))
-        throw quotaGoneError(`HTTP 429 — cota diária esgotada em: ${candidates.join(', ')}`);
-      // Se o modelo principal estava sobrecarregado e a reserva também falhou, a causa real é a sobrecarga.
-      if (firstFail?.kind === 'overload' && s !== 401 && s !== 403) throw await httpError(firstFail.resp);
-      throw await httpError(resp);
-    }
-    if (used !== chosen && !tempSwitch) {
-      settings.geminiModel = used; settings.atualizadoEm = Date.now();
-      saveSettings(); cloudPushSettings();
-      toast(`Modelo atualizado para ${used}.`);
-    }
-    let blocked = null;
-    await readSSE(resp, d => {
-      if (d.error) blocked = d.error.message || 'Erro da API.';
-      if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
-      const c = d.candidates?.[0];
-      if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) push(part.text);
-      if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
-        blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
-    });
-    if (blocked && !extractJSON(full)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
   }
-
-  else if (p === 'openrouter') {
-    if (!settings.openrouterKey) throw new ApiError('Cole sua API Key do OpenRouter em Configurações.');
-    const body = {
-      model: (settings.openrouterModel || 'google/gemini-2.5-flash').trim(),
-      stream: true, temperature: 0.95, max_tokens: 8192,
-      messages: [{ role: 'system', content: system }, ...messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))]
-    };
-    if (json) body.response_format = { type: 'json_object' };
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.openrouterKey.trim(), 'X-Title': 'Cronicas de Murilo Vance' },
-      body: JSON.stringify(body)
-    });
-    if (!resp.ok) throw await httpError(resp);
-    let err = null;
-    await readSSE(resp, d => {
-      if (d.error) err = d.error.message || 'Erro do OpenRouter.';
-      push(d.choices?.[0]?.delta?.content);
-    });
-    if (err && !full) throw new ApiError(err);
-  }
-
-  else {
-    if (!settings.anthropicKey) throw new ApiError('Cole sua API Key da Anthropic em Configurações.');
-    const body = {
-      model: (settings.anthropicModel || 'claude-sonnet-5-5').trim(),
-      max_tokens: 8192, stream: true, system,
-      messages: messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
-    };
-    const resp = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST', signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': settings.anthropicKey.trim(),
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify(body)
-    });
-    if (!resp.ok) throw await httpError(resp);
-    let err = null;
-    await readSSE(resp, d => {
-      if (d.type === 'error') err = d.error?.message || 'Erro da Anthropic.';
-      if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') push(d.delta.text);
-      if (d.type === 'message_delta' && d.delta?.stop_reason === 'refusal') err = 'O Claude recusou esta cena.';
-    });
-    if (err && !extractJSON(full)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
-  }
-
-  if (!full.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
-  return full;
+  if (fails.length === 1) throw fails[0].e;
+  throw new ApiError(
+    fails.map(f => `${PROV_NAMES[f.p]}: ${f.e.message}`).join('\n'),
+    fails.map(f => `${PROV_NAMES[f.p]}: ${f.e.detail || f.e.message}`).join('\n'));
 }
 
 /* =========================================================
@@ -1253,7 +1404,7 @@ async function runTurn(userMsg, displayText){
   scrollToEl(actEl || chEl);
 
   controller = new AbortController();
-  let raf = 0, lastBuf = '';
+  let raf = 0, lastBuf = '', narrador = '';
   const paint = () => {
     raf = 0;
     const narr = partialStringArray(lastBuf, 'narrativa');
@@ -1274,6 +1425,7 @@ async function runTurn(userMsg, displayText){
     const full = await callAI({
       system: buildSystem(), messages, json: true, signal: controller.signal,
       onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
+      onProvider: nome => { narrador = nome; },
       onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
     if (raf) cancelAnimationFrame(raf);
@@ -1282,7 +1434,7 @@ async function runTurn(userMsg, displayText){
     if (!obj || !Array.isArray(obj.narrativa) || !obj.narrativa.length) {
       throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
     }
-    applyTurn(obj, userMsg, displayText);
+    applyTurn(obj, userMsg, displayText, narrador);
     chEl.remove(); if (actEl) actEl.remove();
     const items = state.capitulos.slice(displayText ? -2 : -1);
     const els = items.map(itemEl);
@@ -1314,6 +1466,7 @@ async function runTurn(userMsg, displayText){
 }
 // Texto da espera enquanto a IA é chamada de novo.
 function retryText(i = {}){
+  if (i.kind === 'provider') return `${i.provider} não respondeu — passando para ${i.next}`;
   if (i.kind === 'minute') return `Limite por minuto — tentando em ${i.seconds}s…`;
   if (i.kind === 'day') return `A cota de hoje do ${i.model} acabou — tentando o ${i.next}`;
   if (i.switching) return `Servidor cheio — tentando o modelo reserva ${i.next}`;
@@ -1336,7 +1489,7 @@ function estadoParaDossie(e){
   return out;
 }
 
-function applyTurn(obj, userMsg, displayText){
+function applyTurn(obj, userMsg, displayText, narrador = ''){
   const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());
   const veio = estadoParaDossie(obj.estado);
   if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
@@ -1350,6 +1503,7 @@ function applyTurn(obj, userMsg, displayText){
 
   const eventos = uniq([...(Array.isArray(obj.eventos) ? obj.eventos : []), ...events]);
   const cap = { tipo: 'cap', mar: obj.mar || dossie.mar, ilha: obj.ilha || dossie.ilha, titulo: obj.titulo || 'Sem título', dia: dossie.dia, narrativa, eventos };
+  if (narrador) cap.ia = narrador;
 
   if (displayText) state.capitulos.push({ tipo: 'acao', texto: displayText });
   state.capitulos.push(cap);
@@ -1493,7 +1647,7 @@ function importSave(file){
 /* =========================================================
    CONFIGURAÇÕES
    ========================================================= */
-const SET_FIELDS = ['provider','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','compressAt'];
+const SET_FIELDS = ['provider','mistralKey','mistralModel','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','compressAt'];
 function showProv(){
   const p = $('provider').value;
   document.querySelectorAll('.prov-block').forEach(b => b.classList.toggle('on', b.dataset.prov === p));
@@ -1515,6 +1669,7 @@ function commitSettings(){
   for (const f of SET_FIELDS) settings[f] = $(f).value;
   settings.compressAt = clamp(Math.round(num(settings.compressAt, 30)), 10, 200);
   settings.showHaki = $('showHaki').checked;
+  migrateSettings(settings);
   settings.atualizadoEm = Date.now();
   if (!saveSettings()) { settings = prev; return; }
   cloudPushSettings();
