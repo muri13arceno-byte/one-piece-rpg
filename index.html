@@ -879,11 +879,50 @@ function waitMs(ms, signal){
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
-// 429 do dia (cota diária) × 429 por minuto (passa sozinho em segundos).
-const isDailyLimit = t => /per ?day|PerDay|daily|RPD/i.test(t) || (/quota/i.test(t) && !/per ?minute|PerMinute|RPM|TPM/i.test(t));
-// Erros passageiros: vale repetir o mesmo modelo depois de uma espera curta.
-const isTransient = (status, text) => status === 503 || status === 500 || (status === 429 && !isDailyLimit(text));
+// 503/500: no máximo 2 repetições curtas no mesmo modelo, depois 1 tentativa num modelo reserva.
 const RETRY_DELAYS = [2000, 5000];
+
+/* 429 do Gemini: lê o corpo do erro (QuotaFailure/quotaId e RetryInfo.retryDelay).
+   'minute' → cota por minuto (passa sozinha em segundos); 'day' → cota diária do modelo acabou. */
+function quotaInfo(raw){
+  let j = null;
+  try { j = JSON.parse(raw); } catch {}
+  if (Array.isArray(j)) j = j[0];
+  const details = Array.isArray(j?.error?.details) ? j.error.details : [];
+  const ids = [];
+  let delay = null;
+  for (const d of details) {
+    for (const v of (Array.isArray(d?.violations) ? d.violations : [])) if (v?.quotaId) ids.push(String(v.quotaId));
+    if (d?.retryDelay != null) { const n = parseFloat(String(d.retryDelay)); if (Number.isFinite(n)) delay = n; }
+  }
+  const idText = ids.join(' ');
+  const text = idText || String(j?.error?.message || raw || '');
+  let kind;
+  if (/PerDay|per ?day|daily/i.test(text)) kind = 'day';
+  else if (/PerMinute|per ?minute/i.test(text)) kind = 'minute';
+  else kind = delay !== null && delay <= 60 ? 'minute' : 'day';
+  if (kind === 'minute' && delay !== null && delay > 60) kind = 'day';   // "por minuto" que pede mais de 1 min: não vale esperar
+  return { kind, delay, ids };
+}
+
+/* Modelos que esgotaram a cota grátis HOJE (o dia do Google vira à meia-noite do Pacífico,
+   ~4–5h de Brasília). Guardado por key, sem salvar a key em si. */
+const LS_QUOTA = 'opRpg.cotaEsgotada.v1';
+const pacificDay = () => { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); } catch { return new Date(Date.now() - 8 * 3600e3).toISOString().slice(0, 10); } };
+const keyTag = k => { let h = 0; for (const c of String(k || '').trim()) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+function exhaustedToday(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_QUOTA) || 'null');
+    if (!o || o.dia !== pacificDay() || o.key !== keyTag(settings.geminiKey)) return new Set();
+    return new Set(Array.isArray(o.modelos) ? o.modelos : []);
+  } catch { return new Set(); }
+}
+function markExhausted(model){
+  const set = exhaustedToday(); set.add(model);
+  try { localStorage.setItem(LS_QUOTA, JSON.stringify({ dia: pacificDay(), key: keyTag(settings.geminiKey), modelos: [...set] })); } catch {}
+}
+const QUOTA_GONE_MSG = 'A cota grátis de hoje acabou. Volta por volta das 5h (horário de Brasília). Para não depender disso: ative o faturamento no Google AI Studio ou use uma key de outro projeto.';
+const quotaGoneError = (detail = '') => new ApiError(QUOTA_GONE_MSG, detail);
 
 async function readSSE(resp, onData){
   const reader = resp.body.getReader();
@@ -916,10 +955,10 @@ async function httpError(resp){
     catch { tech += ' — ' + raw.slice(0, 300); }
   } catch {}
   let msg = '';
-  if (s === 503 || s === 500 || s === 502 || s === 504) msg = `Os servidores ${settings.provider === 'gemini' ? 'do Google' : 'da IA'} estão sobrecarregados agora. Espere alguns minutos e clique em Tentar novamente.`;
-  else if (s === 429) msg = isDailyLimit(raw)
-    ? 'Limite do dia atingido. Ele volta sozinho às 5h (horário de Brasília) — 4h entre março e novembro.'
-    : 'Muitos turnos seguidos. Espere 1 minuto e clique em Tentar novamente.';
+  if (s === 503 || s === 500 || s === 502 || s === 504) msg = `Os servidores ${settings.provider === 'gemini' ? 'do Google' : 'da IA'} estão sobrecarregados agora. Espere alguns minutos e toque em Tentar de novo.`;
+  else if (s === 429) msg = settings.provider === 'gemini' && quotaInfo(raw).kind === 'day'
+    ? QUOTA_GONE_MSG
+    : 'Limite por minuto atingido. Espere 1 minuto e toque em Tentar de novo.';
   else if (s === 401 || s === 403) msg = 'Confira a API Key em Configurações.';
   return msg ? new ApiError(msg, tech) : new ApiError(tech);
 }
@@ -967,32 +1006,73 @@ async function callAI({ system, messages, json = true, onText = () => {}, onRetr
       }
       return r;
     };
-    // 404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
-    // 503/500/429 por minuto → repete o mesmo modelo (2 s, 5 s); se o Google seguir sobrecarregado (503/500),
-    // tenta os modelos reserva só neste turno, sem salvá-los.
-    let resp = null, used = chosen, overloaded = false, failResp = null;
-    for (const model of candidates) {
-      for (let attempt = 0; ; attempt++) {
-        resp = await sendModel(model);
-        if (resp.ok || attempt >= (overloaded ? 0 : RETRY_DELAYS.length)) break;   // reservas: uma tentativa só
-        const t = resp.status === 429 ? await resp.clone().text().catch(() => '') : '';
-        if (!isTransient(resp.status, t)) break;
-        onRetry({ model, attempt: attempt + 1, status: resp.status });
-        await waitMs(RETRY_DELAYS[attempt], signal);
-      }
+    // Cada pedido gasta a cota grátis (minúscula), então as repetições são contadas a dedo:
+    //  404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
+    //  429 por minuto → espera o retryDelay UMA vez (com contagem) e tenta 1 vez só.
+    //  429 diário → marca o modelo como esgotado hoje e tenta cada reserva ainda não esgotada, 1 vez cada.
+    //  503/500 → 2 repetições curtas (2 s, 5 s) e depois 1 tentativa num modelo reserva.
+    // Trocas por 429/503 valem só neste turno (não são salvas).
+    const exhausted = exhaustedToday();
+    const queue = candidates.filter(m => !exhausted.has(m));
+    if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje: ' + candidates.join(', '));
+    // Pular um modelo esgotado hoje também é troca temporária (amanhã ele volta).
+    let resp = null, used = chosen, tempSwitch = queue[0] !== chosen, minuteWaitUsed = false, overloadSwitched = false, firstFail = null, lastRaw = '';
+    let idx = 0, tries5xx = 0;
+    while (idx < queue.length) {
+      const model = queue[idx];
+      resp = await sendModel(model);
       used = model;
       if (resp.ok) break;
-      if (resp.status === 404) continue;
-      if (resp.status === 503 || resp.status === 500) {
-        overloaded = true;
-        if (!failResp) failResp = resp;
-        onRetry({ model, status: resp.status, switching: true });
-        continue;
+      const s = resp.status;
+      lastRaw = await resp.clone().text().catch(() => '');
+      if (s === 404) { idx++; tries5xx = 0; continue; }
+      if (s === 429) {
+        const q = quotaInfo(lastRaw);
+        if (q.kind === 'minute' && !minuteWaitUsed) {
+          minuteWaitUsed = true;
+          const secs = Math.max(1, Math.ceil(q.delay ?? 60));
+          for (let left = secs; left > 0; left--) {
+            onRetry({ model, status: 429, kind: 'minute', seconds: left });
+            await waitMs(1000, signal);
+          }
+          continue;   // mesma tentativa, uma vez só
+        }
+        if (q.kind === 'day') {
+          markExhausted(model);
+          if (!firstFail) firstFail = { kind: 'day' };
+          idx++; tries5xx = 0; tempSwitch = true;
+          if (idx < queue.length) onRetry({ model, status: 429, kind: 'day', next: queue[idx] });
+          continue;
+        }
+        break;   // segundo 429 por minuto: para e avisa
       }
-      break;
+      if (s === 503 || s === 500) {
+        if (!firstFail) firstFail = { kind: 'overload', resp };
+        if (!overloadSwitched && tries5xx < RETRY_DELAYS.length) {
+          const ms = RETRY_DELAYS[tries5xx++];
+          onRetry({ model, status: s, kind: 'overload', seconds: Math.round(ms / 1000) });
+          await waitMs(ms, signal);
+          continue;
+        }
+        if (!overloadSwitched && idx + 1 < queue.length) {
+          overloadSwitched = true; tempSwitch = true;
+          idx++; tries5xx = 0;
+          onRetry({ model, status: s, kind: 'overload', switching: true, next: queue[idx] });
+          continue;
+        }
+        break;
+      }
+      break;   // 400/401/403 etc.: não adianta repetir
     }
-    if (!resp.ok) throw await httpError(failResp && ![401, 403, 429].includes(resp.status) ? failResp : resp);
-    if (used !== chosen && !overloaded) {
+    if (!resp.ok) {
+      const s = resp.status;
+      if (s === 429 && quotaInfo(lastRaw).kind === 'day' && candidates.every(m => exhaustedToday().has(m)))
+        throw quotaGoneError(`HTTP 429 — cota diária esgotada em: ${candidates.join(', ')}`);
+      // Se o modelo principal estava sobrecarregado e a reserva também falhou, a causa real é a sobrecarga.
+      if (firstFail?.kind === 'overload' && s !== 401 && s !== 403) throw await httpError(firstFail.resp);
+      throw await httpError(resp);
+    }
+    if (used !== chosen && !tempSwitch) {
       settings.geminiModel = used; settings.atualizadoEm = Date.now();
       saveSettings(); cloudPushSettings();
       toast(`Modelo atualizado para ${used}.`);
@@ -1194,7 +1274,7 @@ async function runTurn(userMsg, displayText){
     const full = await callAI({
       system: buildSystem(), messages, json: true, signal: controller.signal,
       onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
-      onRetry: () => { if (!lastBuf) chEl.innerHTML = `<div class="loading">O mar está agitado… tentando de novo <i>…</i></div>`; }
+      onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
     if (raf) cancelAnimationFrame(raf);
 
@@ -1223,7 +1303,7 @@ async function runTurn(userMsg, displayText){
     if (!state.capitulos.length) renderStory();
     if (e.name === 'AbortError') {
       toast('Turno interrompido.');
-      if (displayText) $('freeText').value = displayText;
+      showError(e, true);
     } else {
       showError(e);
     }
@@ -1231,6 +1311,14 @@ async function runTurn(userMsg, displayText){
   } finally {
     controller = null;
   }
+}
+// Texto da espera enquanto a IA é chamada de novo.
+function retryText(i = {}){
+  if (i.kind === 'minute') return `Limite por minuto — tentando em ${i.seconds}s…`;
+  if (i.kind === 'day') return `A cota de hoje do ${i.model} acabou — tentando o ${i.next}`;
+  if (i.switching) return `Servidor cheio — tentando o modelo reserva ${i.next}`;
+  if (i.kind === 'overload') return `O mar está agitado (servidor cheio) — tentando de novo em ${i.seconds}s`;
+  return 'O mar está agitado… tentando de novo';
 }
 
 /* Converte o bloco "estado" (curto, com só as novidades da crônica) no formato do Dossiê. */
@@ -1277,15 +1365,24 @@ function applyTurn(obj, userMsg, displayText){
   persist();
 }
 
-function showError(e){
+function showError(e, stopped = false){
   const el = document.createElement('div');
   el.className = 'err';
-  const msg = e instanceof ApiError ? e.message : (e && /fetch/i.test(e.message) ? 'Falha de conexão com a API. Verifique a internet e a chave.' : String(e && e.message || e));
-  const detail = e instanceof ApiError && e.detail ? `<div style="white-space:pre-wrap;font-size:11px;opacity:.6;margin-top:6px;word-break:break-word">${esc(e.detail)}</div>` : '';
-  el.innerHTML = `<b>O mar não respondeu</b><div style="white-space:pre-wrap">${esc(msg)}</div>${detail}
-    <button class="tbtn red">Tentar novamente</button> <button class="tbtn">Configurações</button>`;
+  const msg = stopped
+    ? (pendingAction?.displayText ? `Ação: “${pendingAction.displayText}”` : 'Nada foi gravado. Toque em Tentar de novo para repetir a mesma ação.')
+    : e instanceof ApiError ? e.message : (e && /fetch/i.test(e.message) ? 'Falha de conexão com a API. Verifique a internet e a chave.' : String(e && e.message || e));
+  const detail = !stopped && e instanceof ApiError && e.detail ? `<div style="white-space:pre-wrap;font-size:11px;opacity:.6;margin-top:6px;word-break:break-word">${esc(e.detail)}</div>` : '';
+  el.innerHTML = `<b>${stopped ? 'Turno interrompido' : 'O mar não respondeu'}</b><div style="white-space:pre-wrap">${esc(msg)}</div>${detail}
+    <button class="tbtn red">Tentar de novo</button> <button class="tbtn">Configurações</button>`;
   const [retry, cfg] = el.querySelectorAll('button');
-  retry.onclick = () => { if (pendingAction) runTurn(pendingAction.userMsg, pendingAction.displayText); };
+  // Reenvia a MESMA ação: a fala do jogador só entra no histórico quando o turno termina,
+  // então repetir não duplica nada.
+  retry.onclick = () => {
+    if (busy || !pendingAction) return;
+    const { userMsg, displayText } = pendingAction;
+    if (displayText && $('freeText').value.trim() === displayText) { $('freeText').value = ''; autoGrow(); }
+    runTurn(userMsg, displayText);
+  };
   cfg.onclick = openSettings;
   $('story').appendChild(el);
   scrollToEl(el);
