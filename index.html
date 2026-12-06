@@ -236,6 +236,10 @@ button:disabled{cursor:not-allowed;opacity:.4}
 #gate .death-card .big:hover{background:var(--blood);color:var(--paper)}
 #gate .death-card .big:disabled{opacity:.4}
 #gateMsg{min-height:1.5em;margin:18px 0 26px;font-style:italic;color:var(--paper-dim)}
+#gateLocal{margin-top:14px}
+.diag-link{display:block;margin:26px auto 0;font-size:12px;letter-spacing:.12em;color:var(--paper-faint);opacity:.7;text-decoration:underline}
+#diagModal{z-index:80}
+#diagText{max-height:52vh;overflow:auto;margin-top:12px;padding:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
 #death{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(60,6,8,.92),rgba(5,4,4,.98));padding:20px}
 #death.open{display:flex;animation:rise 1.2s ease both}
 .death-card{text-align:center;max-width:560px}
@@ -296,6 +300,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
       <button class="tbtn" id="btnCompress" title="Resumir turnos antigos para manter o jogo leve">Comprimir Memória</button>
       <button class="tbtn" id="btnAccount" hidden>Entrar com Google</button>
       <button class="tbtn" id="btnSettings">Configurações</button>
+      <button class="tbtn" id="btnDiag" title="O que aconteceu por último (para mandar se algo travar)">Diagnóstico</button>
       <button class="tbtn red" id="btnNew">Nova Jornada</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
     </nav>
@@ -424,6 +429,21 @@ button:disabled{cursor:not-allowed;opacity:.4}
     <h2>Crônicas de<br>Murilo Vance</h2>
     <div id="gateMsg">Carregando…</div>
     <button class="big" id="gateLogin" disabled>Entrar com Google</button>
+    <div><button class="big" id="gateLocal" hidden>Jogar com o save deste aparelho</button></div>
+    <button class="diag-link" id="gateDiag">Diagnóstico</button>
+  </div>
+</div>
+
+<!-- Diagnóstico -->
+<div class="modal-bg" id="diagModal">
+  <div class="modal" role="dialog" aria-labelledby="diagTitle">
+    <h2 id="diagTitle">Diagnóstico</h2>
+    <div class="help" style="font-size:13px;color:var(--paper-faint)">Se o jogo travar, toque em Copiar e mande este texto. Ele não tem a chave da API nem o e-mail.</div>
+    <pre id="diagText"></pre>
+    <div class="modal-foot">
+      <button class="tbtn" id="diagClose">Fechar</button>
+      <button class="tbtn red" id="diagCopy">Copiar</button>
+    </div>
   </div>
 </div>
 
@@ -445,6 +465,42 @@ button:disabled{cursor:not-allowed;opacity:.4}
 /* =========================================================
    CONSTANTES
    ========================================================= */
+// Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
+const GAME_VERSION = '2026-12-06.1';
+
+/* =========================================================
+   DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
+   ========================================================= */
+const LS_DIAG = 'opRpg.diag.v1';
+const diagLines = (() => { try { const a = JSON.parse(localStorage.getItem(LS_DIAG) || '[]'); return Array.isArray(a) ? a.slice(-80) : []; } catch { return []; } })();
+function diagClean(s){
+  return String(s ?? '')
+    .replace(/AIza[0-9A-Za-z_\-]{20,}/g, '[key]')
+    .replace(/(Bearer\s+|key=|x-goog-api-key:?\s*)[^\s&"',]+/gi, '$1[key]')
+    .replace(/\bsk-[A-Za-z0-9_\-]{10,}/g, '[key]')
+    .replace(/\b[A-Za-z0-9]{32,}\b/g, '[key]')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail]')
+    .replace(/\s+/g, ' ').slice(0, 300);
+}
+function diag(etapa, msg = ''){
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  diagLines.push(`${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())} [${etapa}] ${diagClean(msg)}`);
+  if (diagLines.length > 80) diagLines.splice(0, diagLines.length - 80);
+  try { localStorage.setItem(LS_DIAG, JSON.stringify(diagLines)); } catch {}
+  if (document.getElementById('diagModal')?.classList.contains('open')) renderDiag();
+}
+window.addEventListener('error', e => diag('erro', `${e.message || 'erro'} @${String(e.filename || '').split('/').pop()}:${e.lineno || ''}`));
+window.addEventListener('unhandledrejection', e => diag('erro', 'promessa: ' + (e.reason?.code || '') + ' ' + (e.reason?.message || e.reason)));
+diag('início', `abriu a versão ${GAME_VERSION}`);
+
+// Espera com limite: nada no jogo pode ficar esperando para sempre.
+function withTimeout(p, ms, etapa){
+  let t;
+  return Promise.race([p, new Promise((_, rej) => {
+    t = setTimeout(() => { const e = new Error(`${etapa}: sem resposta em ${Math.round(ms / 1000)} s`); e.code = 'timeout'; rej(e); }, ms);
+  })]).finally(() => clearTimeout(t));
+}
+
 const LS_SETTINGS = 'opRpg.settings.v1';
 const LS_SAVE = 'opRpg.save.v1';
 const SAVE_VERSION = 1;
@@ -959,7 +1015,13 @@ const quotaGoneError = (detail = '') => new ApiError(QUOTA_GONE_MSG, detail);
 const MISTRAL_GONE_MSG = 'A Mistral recusou por limite da conta (cota esgotada ou plano sem API). Confira em console.mistral.ai.';
 
 async function readSSE(resp, onData){
+  if (!resp.body) throw new ApiError('O navegador não conseguiu ler a resposta da IA. Tente de novo.', 'resp.body vazio');
   const reader = resp.body.getReader();
+  const sig = aiWatch?.signal;
+  // No Safari o leitor às vezes não para sozinho quando o pedido é cancelado.
+  const solta = () => reader.cancel().catch(() => {});
+  sig?.addEventListener('abort', solta, { once: true });
+  let pedacos = 0;
   const dec = new TextDecoder();
   let buf = '';
   const handle = line => {
@@ -974,11 +1036,14 @@ async function readSSE(resp, onData){
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    if (!pedacos++) diag('ia', 'primeiros bytes da resposta');
+    aiTick();
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
   }
   if (buf) handle(buf);
+  sig?.removeEventListener('abort', solta);
 }
 async function httpError(resp, prov = settings.provider){
   const s = resp.status;
@@ -1053,8 +1118,10 @@ async function callGemini({ system, messages, json, out, onRetry, signal }){
   let idx = 0, tries5xx = 0;
   while (idx < queue.length) {
     const model = queue[idx];
+    diag('ia', `Gemini ${model}: enviando`);
     resp = await sendModel(model);
     used = model;
+    diag('ia', `Gemini ${model} → HTTP ${resp.status}`);
     if (resp.ok) break;
     const s = resp.status;
     lastRaw = await resp.clone().text().catch(() => '');
@@ -1154,8 +1221,10 @@ async function callMistral({ system, messages, json, out, onRetry, signal }){
   let idx = 0, tries5xx = 0;
   while (idx < queue.length) {
     const model = queue[idx];
+    diag('ia', `Mistral ${model}: enviando`);
     resp = await send(model);
     used = model;
+    diag('ia', `Mistral ${model} → HTTP ${resp.status}`);
     if (resp.ok) break;
     const s = resp.status;
     const raw = await resp.clone().text().catch(() => '');
@@ -1220,6 +1289,7 @@ async function callOpenRouter({ system, messages, json, out, signal }){
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.openrouterKey.trim(), 'X-Title': 'Cronicas de Murilo Vance' },
     body: JSON.stringify(body)
   });
+  diag('ia', `OpenRouter ${model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'openrouter');
   let err = null;
   await readSSE(resp, d => {
@@ -1248,6 +1318,7 @@ async function callAnthropic({ system, messages, out, signal }){
     },
     body: JSON.stringify(body)
   });
+  diag('ia', `Claude ${body.model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'anthropic');
   let err = null;
   await readSSE(resp, d => {
@@ -1267,24 +1338,66 @@ const PROVIDERS = { mistral: callMistral, gemini: callGemini, openrouter: callOp
  * Só passa para a próxima IA se a atual falhou ANTES de escrever (nada é duplicado).
  * Parar (signal) interrompe a corrente inteira.
  */
+// Vigia da IA: se nenhum byte chega em AI_IDLE_TIMEOUT (nem uma espera de repetição está correndo),
+// a chamada é cancelada e o erro aparece com "Tentar de novo". Nada gira para sempre.
+// Se uma IA já travou sem responder, a próxima da corrente ganha só AI_NEXT_TIMEOUT (total ~65 s).
+const AI_IDLE_TIMEOUT = 45000, AI_NEXT_TIMEOUT = 20000;
+let aiWatch = null;
+const aiTick = () => aiWatch?.tick();
+const abortError = () => { const e = new Error('Turno interrompido.'); e.name = 'AbortError'; return e; };
 async function callAI({ system, messages, json = true, onText = () => {}, onRetry = () => {}, onProvider = () => {}, signal }){
   const chain = providerChain();
   if (!chain.length) throw new ApiError('Cole uma API Key em Configurações.');
+  diag('ia', `pedido: ${chain.map(p => PROV_NAMES[p]).join(' → ')}`);
   const fails = [];
   for (let i = 0; i < chain.length; i++) {
     const p = chain[i];
     const out = { text: '', push(t){ if (t) { this.text += t; onText(this.text); } } };
+    const inner = new AbortController();
+    const passaAbort = () => inner.abort();
+    if (signal?.aborted) throw abortError();
+    signal?.addEventListener('abort', passaAbort, { once: true });
+    let timer = 0, estourou;
+    const limite = fails.some(f => f.e.timeout) ? AI_NEXT_TIMEOUT : AI_IDLE_TIMEOUT;
+    const tempo = new Promise((_, rej) => { estourou = rej; });
+    const tick = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const s = limite / 1000;
+        diag('ia', `${PROV_NAMES[p]}: nada chegou em ${s} s — cancelado`);
+        estourou(Object.assign(new ApiError(
+          out.text ? `${PROV_NAMES[p]} parou de mandar o texto no meio (${s} s sem nada). Toque em Tentar de novo.`
+                   : `${PROV_NAMES[p]} não respondeu em ${s} s (internet do celular ou servidor travado). Toque em Tentar de novo.`,
+          `tempo esgotado: ${s} s sem bytes`), { timeout: true }));
+        inner.abort();
+      }, limite);
+    };
+    // O botão Parar sempre funciona, mesmo que o navegador demore a soltar o pedido.
+    const parado = new Promise((_, rej) => signal?.addEventListener('abort', () => rej(abortError()), { once: true }));
+    aiWatch = { tick, signal: inner.signal };
+    tick();
     try {
-      const model = await PROVIDERS[p]({ system, messages, json, out, signal, onRetry: info => onRetry({ ...info, provider: PROV_NAMES[p] }) });
+      const model = await Promise.race([
+        PROVIDERS[p]({ system, messages, json, out, signal: inner.signal, onRetry: info => { tick(); onRetry({ ...info, provider: PROV_NAMES[p] }); } }),
+        tempo, parado
+      ]);
       if (!out.text.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
       callAI.last = { provider: p, model };
+      diag('ia', `${PROV_NAMES[p]} (${model}) respondeu: ${out.text.length} caracteres`);
       onProvider(PROV_NAMES[p], model);
       return out.text;
     } catch (e) {
-      if (e?.name === 'AbortError' || signal?.aborted) throw e;
+      if (signal?.aborted) { diag('ia', 'parado pelo jogador'); throw abortError(); }
+      if (e?.name === 'AbortError') e = new ApiError(`${PROV_NAMES[p]} foi cancelada. Toque em Tentar de novo.`, 'cancelado');
+      diag('ia', `${PROV_NAMES[p]} falhou: ${e.message}${e.detail ? ' | ' + e.detail : ''}`);
       if (out.text.trim()) throw e;   // já estava escrevendo: não recomeça em outra IA
       fails.push({ p, e });
       if (i + 1 < chain.length) onRetry({ kind: 'provider', provider: PROV_NAMES[p], next: PROV_NAMES[chain[i + 1]] });
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', passaAbort);
+      if (aiWatch?.tick === tick) aiWatch = null;
+      inner.abort();   // solta qualquer pedido que ainda esteja pendurado
     }
   }
   if (fails.length === 1) throw fails[0].e;
@@ -1390,6 +1503,7 @@ async function runTurn(userMsg, displayText){
   if (!hasKey()) { openSettings(); toast('Cole sua API Key primeiro.'); return; }
   busy = true;
   pendingAction = { userMsg, displayText };
+  diag('turno', displayText ? 'ação do jogador enviada' : 'abertura da jornada');
   const story = $('story');
   if (!state.capitulos.length) story.innerHTML = '';
   story.querySelectorAll('.err').forEach(e => e.remove());
@@ -1453,6 +1567,7 @@ async function runTurn(userMsg, displayText){
     chEl.remove();
     if (actEl) actEl.remove();
     if (!state.capitulos.length) renderStory();
+    diag('turno', e.name === 'AbortError' ? 'interrompido' : 'erro: ' + (e.message || e));
     if (e.name === 'AbortError') {
       toast('Turno interrompido.');
       showError(e, true);
@@ -1524,11 +1639,12 @@ function showError(e, stopped = false){
   el.className = 'err';
   const msg = stopped
     ? (pendingAction?.displayText ? `Ação: “${pendingAction.displayText}”` : 'Nada foi gravado. Toque em Tentar de novo para repetir a mesma ação.')
-    : e instanceof ApiError ? e.message : (e && /fetch/i.test(e.message) ? 'Falha de conexão com a API. Verifique a internet e a chave.' : String(e && e.message || e));
+    : e instanceof ApiError ? e.message : (e && /fetch|load failed|network/i.test(e.message) ? 'Falha de conexão com a IA. Verifique a internet e toque em Tentar de novo.' : String(e && e.message || e));
   const detail = !stopped && e instanceof ApiError && e.detail ? `<div style="white-space:pre-wrap;font-size:11px;opacity:.6;margin-top:6px;word-break:break-word">${esc(e.detail)}</div>` : '';
   el.innerHTML = `<b>${stopped ? 'Turno interrompido' : 'O mar não respondeu'}</b><div style="white-space:pre-wrap">${esc(msg)}</div>${detail}
-    <button class="tbtn red">Tentar de novo</button> <button class="tbtn">Configurações</button>`;
-  const [retry, cfg] = el.querySelectorAll('button');
+    <button class="tbtn red">Tentar de novo</button> <button class="tbtn">Configurações</button> <button class="tbtn">Diagnóstico</button>`;
+  const [retry, cfg, dg] = el.querySelectorAll('button');
+  dg.onclick = openDiag;
   // Reenvia a MESMA ação: a fala do jogador só entra no histórico quando o turno termina,
   // então repetir não duplica nada.
   retry.onclick = () => {
@@ -1701,7 +1817,7 @@ const FIREBASE_CONFIG = {
 };
 const FIREBASE_VERSION = '11.0.2';
 const CLOUD_MAX = 900000;   // limite de segurança abaixo de 1 MB por documento
-const cloud = { fb: null, user: null, timer: 0, pulling: false };
+const cloud = { fb: null, user: null, timer: 0, pulling: false, authSeen: false, authTimer: 0, localOnly: false };
 
 function setSync(st){
   const el = $('syncStatus');
@@ -1719,28 +1835,52 @@ function renderAccount(){
   } else b.textContent = 'Entrar com Google';
 }
 /* Tela de acesso: o jogo só abre para a conta liberada nas regras do Firestore. */
-function openGate(msg, canLogin){
+const AUTH_TIMEOUT = 10000, CLOUD_TIMEOUT = 10000, FB_LOAD_TIMEOUT = 15000;
+function openGate(msg, canLogin, { local = false, retry = false } = {}){
   $('gateMsg').textContent = msg;
   $('gateLogin').disabled = !canLogin;
+  $('gateLogin').textContent = retry ? 'Tentar de novo' : 'Entrar com Google';
+  $('gateLogin').dataset.retry = retry ? '1' : '';
+  $('gateLocal').hidden = !local;
   $('gate').classList.add('open');
+  diag('tela', msg);
 }
 function closeGate(){ $('gate').classList.remove('open'); }
 const gateOpen = () => $('gate').classList.contains('open');
+// Sem resposta do login/nuvem: dá para jogar com o que já está neste aparelho e sincronizar depois.
+function playLocal(){
+  cloud.localOnly = true;
+  diag('tela', 'jogando com o save deste aparelho');
+  closeGate();
+  if (!cloud.user) setSync('out');
+  toast('Jogando com o save deste aparelho. Entre com Google pelo Menu quando quiser sincronizar.');
+}
 
 async function onUser(u){
+  cloud.authSeen = true; clearTimeout(cloud.authTimer);
   cloud.user = u; renderAccount();
-  if (!u) { setSync('out'); openGate('Entre com a sua conta Google para continuar a jornada.', true); return; }
-  openGate('Verificando acesso…', false);
+  diag('login', u ? 'conta conectada' : 'sem conta conectada');
+  if (!u) {
+    setSync('out');
+    if (!cloud.localOnly) openGate('Entre com a sua conta Google para continuar a jornada.', true, { local: true });
+    return;
+  }
+  const quiet = cloud.localOnly && !gateOpen();
+  if (!quiet) openGate('Verificando acesso…', false);
   try {
-    await cloud.fb.F.getDoc(cloudDoc('settings'));   // as regras recusam qualquer conta não liberada
+    // as regras recusam qualquer conta não liberada
+    await withTimeout(cloud.fb.F.getDoc(cloudDoc('settings')), CLOUD_TIMEOUT, 'verificar acesso');
+    diag('nuvem', 'acesso liberado');
   } catch (e) {
     if (e.code === 'permission-denied') {
       const email = u.email || 'esta conta';
-      await cloud.fb.A.signOut(cloud.fb.auth);
+      await cloud.fb.A.signOut(cloud.fb.auth).catch(() => {});
+      cloud.localOnly = false;
       openGate(`${email} não tem acesso a este jogo.`, true);
       return;
     }
-    // sem internet ou erro temporário: libera o que já está neste aparelho
+    // sem internet, nuvem lenta ou erro temporário: libera o que já está neste aparelho
+    diag('nuvem', `verificação falhou (${e.code || ''} ${e.message || e}) — seguindo com o save local`);
   }
   closeGate();
   cloudPull(true);
@@ -1749,35 +1889,69 @@ async function onUser(u){
 async function cloudInit(){
   if (!FIREBASE_CONFIG) { setSync('off'); return; }
   openGate('Carregando…', false);
+  diag('login', 'carregando o Firebase');
   try {
     const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
-    const [appM, authM, fsM] = await Promise.all([
+    const [appM, authM, fsM] = await withTimeout(Promise.all([
       import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')
-    ]);
+    ]), FB_LOAD_TIMEOUT, 'carregar o Firebase');
     const app = appM.initializeApp(FIREBASE_CONFIG);
-    cloud.fb = { auth: authM.getAuth(app), db: fsM.getFirestore(app), A: authM, F: fsM };
+    cloud.fb = { auth: makeAuth(app, authM), db: fsM.getFirestore(app), A: authM, F: fsM };
     renderAccount();
-    authM.getRedirectResult(cloud.fb.auth).catch(() => {});
-    authM.onAuthStateChanged(cloud.fb.auth, onUser);
+    diag('login', 'Firebase carregado; esperando o login');
+    if (cloud.localOnly) return;   // o jogador já escolheu jogar sem a nuvem enquanto carregava
+    cloud.authTimer = setTimeout(() => {
+      if (cloud.authSeen || cloud.localOnly) return;
+      diag('login', `o login não respondeu em ${AUTH_TIMEOUT / 1000} s`);
+      openGate('O login do Google está demorando para responder. Toque em Entrar com Google de novo ou jogue com o save deste aparelho (sincroniza depois).', true, { local: true });
+    }, AUTH_TIMEOUT);
+    authM.getRedirectResult(cloud.fb.auth).catch(e => diag('login', 'retorno do redirect: ' + (e.code || e.message)));
+    authM.onAuthStateChanged(cloud.fb.auth, onUser, e => diag('login', 'erro: ' + (e.code || e.message)));
   } catch (e) {
-    // Firebase não carregou (sem internet): mostra só o que já está salvo neste aparelho.
     console.error('Firebase:', e);
     setSync('err');
-    closeGate();
+    diag('login', `Firebase não carregou: ${e.code || ''} ${e.message || e}`);
+    if (cloud.localOnly) return;
+    if (e.code === 'timeout') {
+      openGate('O login está demorando para carregar (internet lenta?). Tente de novo ou jogue com o save deste aparelho.', true, { local: true, retry: true });
+    } else {
+      // Firebase não carregou (sem internet): mostra só o que já está salvo neste aparelho.
+      closeGate();
+    }
   }
 }
-$('gateLogin').onclick = () => { if (cloud.fb) signIn(); };
+// iPhone/iPad: o login fica no armazenamento simples (o IndexedDB do Safari às vezes trava e o login nunca responde).
+function makeAuth(app, A){
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!apple) return A.getAuth(app);
+  try {
+    return A.initializeAuth(app, {
+      persistence: [A.browserLocalPersistence, A.browserSessionPersistence, A.inMemoryPersistence],
+      popupRedirectResolver: A.browserPopupRedirectResolver
+    });
+  } catch (e) { diag('login', 'initializeAuth: ' + (e.code || e.message)); return A.getAuth(app); }
+}
+$('gateLogin').onclick = () => {
+  if ($('gateLogin').dataset.retry) { diag('tela', 'tentar de novo (recarregar)'); location.reload(); return; }
+  if (cloud.fb) signIn();
+};
+$('gateLocal').onclick = playLocal;
 async function signIn(){
   const { A, auth } = cloud.fb;
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  try { await A.signInWithPopup(auth, provider); }
+  cloud.localOnly = false;
+  diag('login', 'abrindo a janela do Google');
+  if (gateOpen()) openGate('Abrindo o login do Google… (se nada abrir, libere os pop-ups do Safari)', false, { local: true });
+  try { await A.signInWithPopup(auth, provider); diag('login', 'janela do Google concluída'); }
   catch (e) {
+    diag('login', 'janela do Google: ' + (e.code || e.message));
     if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
       await A.signInWithRedirect(auth, provider);
     } else if (e.code !== 'auth/popup-closed-by-user') {
       toast('Falha no login: ' + (e.code || e.message));
     }
+    if (gateOpen() && !cloud.user) openGate('Entre com a sua conta Google para continuar a jornada.', true, { local: true });
   }
 }
 async function signOutCloud(){
@@ -1812,9 +1986,10 @@ async function cloudPushSave(){
   if (!cloud.user || state.morto || !state.capitulos.length) return;
   setSync('sync');
   try {
-    await cloud.fb.F.setDoc(cloudDoc('save'), { json: saveJsonForCloud(), atualizadoEm: state.atualizadoEm || Date.now(), apagadoEm: 0 });
+    // setDoc só termina quando o servidor confirma: com rede ruim podia esperar para sempre (a gravação continua na fila do Firestore).
+    await withTimeout(cloud.fb.F.setDoc(cloudDoc('save'), { json: saveJsonForCloud(), atualizadoEm: state.atualizadoEm || Date.now(), apagadoEm: 0 }), CLOUD_TIMEOUT, 'enviar a jornada');
     setSync('ok');
-  } catch (e) { console.error(e); setSync('err'); }
+  } catch (e) { console.error(e); setSync('err'); diag('nuvem', 'enviar jornada: ' + (e.code || '') + ' ' + (e.message || e)); }
 }
 async function cloudPushSettings(){
   if (!cloud.user) return;
@@ -1822,7 +1997,7 @@ async function cloudPushSettings(){
   try {
     const json = JSON.stringify(settings);
     if (json.length > CLOUD_MAX) { toast('Ficha + Enciclopédia passam de ~900 mil caracteres: não cabem na nuvem.'); setSync('err'); return; }
-    await cloud.fb.F.setDoc(cloudDoc('settings'), { json, atualizadoEm: settings.atualizadoEm || Date.now() });
+    await withTimeout(cloud.fb.F.setDoc(cloudDoc('settings'), { json, atualizadoEm: settings.atualizadoEm || Date.now() }), CLOUD_TIMEOUT, 'enviar as configurações');
     setSync('ok');
   } catch (e) { console.error(e); setSync('err'); }
 }
@@ -1832,7 +2007,7 @@ async function cloudErase(){
   if (!cloud.user) return;
   try {
     const now = Date.now();
-    await cloud.fb.F.setDoc(cloudDoc('save'), { json: '', atualizadoEm: now, apagadoEm: now });
+    await withTimeout(cloud.fb.F.setDoc(cloudDoc('save'), { json: '', atualizadoEm: now, apagadoEm: now }), CLOUD_TIMEOUT, 'apagar a jornada antiga');
     setSync('ok');
   } catch (e) { console.error(e); setSync('err'); }
 }
@@ -1842,7 +2017,8 @@ async function cloudPull(initial){
   setSync('sync');
   try {
     const F = cloud.fb.F;
-    const [sSnap, gSnap] = await Promise.all([F.getDoc(cloudDoc('settings')), F.getDoc(cloudDoc('save'))]);
+    diag('nuvem', initial ? 'lendo a nuvem' : 'conferindo a nuvem');
+    const [sSnap, gSnap] = await withTimeout(Promise.all([F.getDoc(cloudDoc('settings')), F.getDoc(cloudDoc('save'))]), CLOUD_TIMEOUT, 'ler a nuvem');
 
     // Configurações: vence a mais recente.
     if (sSnap.exists()) {
@@ -1880,9 +2056,15 @@ async function cloudPull(initial){
 
     if (!hasKey() && $('settingsModal').classList.contains('open') === false && !state.capitulos.length) openSettings();
     setSync('ok');
+    diag('nuvem', 'sincronizado');
   } catch (e) {
     console.error(e); setSync('err');
-    toast('Não foi possível sincronizar com a nuvem.');
+    diag('nuvem', `falhou: ${e.code || ''} ${e.message || e}`);
+    if (e.code === 'timeout') {
+      toast('A nuvem está lenta: seguindo com o save deste aparelho. Sincroniza sozinho depois.');
+      clearTimeout(cloud.retryPull); cloud.retryPull = setTimeout(() => cloudPull(false), 60000);
+    } else toast('Não foi possível sincronizar com a nuvem.');
+    if (initial && !hasKey() && !state.capitulos.length && !$('settingsModal').classList.contains('open')) openSettings();
   } finally { cloud.pulling = false; }
 }
 $('btnAccount').onclick = () => { if (!cloud.fb) return; cloud.user ? signOutCloud() : signIn(); };
@@ -1891,15 +2073,70 @@ document.addEventListener('visibilitychange', () => {
   else cloudFlush();
 });
 
-/* App instalável (PWA): atualiza sozinho quando há versão nova no GitHub. */
+/* Painel de Diagnóstico: resumo do aparelho + últimas linhas (sem chaves nem e-mail). */
+function diagReport(){
+  const ua = navigator.userAgent;
+  const sist = /iPhone|iPod/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'iPad'
+    : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'outro';
+  const nav = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgA?|EdgiOS/.test(ua) ? 'Edge' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'outro';
+  const navVer = (ua.match(/(?:Version|CriOS|Chrome|FxiOS|Firefox)\/([\d.]+)/) || [])[1] || '';
+  const osVer = ((ua.match(/OS (\d+[_\d]*) like Mac/) || ua.match(/Android ([\d.]+)/) || [])[1] || '').replace(/_/g, '.');
+  const app = (matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'app da tela de início' : 'aba do navegador';
+  const sw = navigator.serviceWorker?.controller;
+  const swv = sw ? (new URL(sw.scriptURL).searchParams.get('v') || 'antigo (sem versão)') : 'nenhum';
+  const modelos = { mistral: settings.mistralModel, gemini: settings.geminiModel, openrouter: settings.openrouterModel, anthropic: settings.anthropicModel };
+  const cadeia = providerChain().map(p => `${PROV_NAMES[p]} (${modelos[p] || '?'})`).join(' → ') || 'nenhuma key';
+  const esg = ['gemini', 'mistral'].map(p => { const s = [...exhaustedToday(p)]; return s.length ? `${PROV_NAMES[p]}: ${s.join(', ')}` : ''; }).filter(Boolean).join('; ') || 'nenhum';
+  const last = callAI.last ? `${PROV_NAMES[callAI.last.provider]} ${callAI.last.model}` : '—';
+  return [
+    `Versão do jogo: ${GAME_VERSION} · service worker: ${swv}`,
+    `Aparelho: ${sist} ${osVer} · ${nav} ${navVer} · ${app} · ${navigator.onLine ? 'online' : 'OFFLINE'}`,
+    `Login: ${!FIREBASE_CONFIG ? 'desligado' : cloud.user ? 'conectado' : cloud.fb ? 'sem conta' : 'Firebase não carregou'}${cloud.localOnly ? ' · jogando só com o save local' : ''} · nuvem: ${$('syncStatus').textContent || '—'}`,
+    `Tela: ${gateOpen() ? 'acesso (' + $('gateMsg').textContent + ')' : 'jogo'} · turno em andamento: ${busy ? 'sim' : 'não'}`,
+    `IA: ${cadeia} · última que narrou: ${last} · esgotados hoje: ${esg}`,
+    `Jornada: Dia ${state.dossie.dia}, turno ${state.turno}, ${state.capitulos.length} itens`,
+    '— últimas linhas —',
+    ...diagLines.slice(-60)
+  ].map(diagClean).join('\n');
+}
+function renderDiag(){ $('diagText').textContent = diagReport(); }
+function openDiag(){
+  renderDiag();
+  $('diagModal').classList.add('open');
+  $('diagText').scrollTop = $('diagText').scrollHeight;
+}
+async function copyDiag(){
+  const txt = diagReport();
+  let ok = false;
+  try { await navigator.clipboard.writeText(txt); ok = true; } catch {}
+  if (!ok) {
+    // Plano B (Safari antigo / sem permissão): seleciona um campo escondido e copia.
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, txt.length);
+    try { ok = document.execCommand('copy'); } catch {}
+    ta.remove();
+  }
+  toast(ok ? 'Diagnóstico copiado. Cole na conversa e mande.' : 'Não deu para copiar: segure o dedo no texto, Selecionar tudo e Copiar.');
+}
+
+/* App instalável (PWA): atualiza sozinho quando há versão nova no GitHub.
+   O ?v= muda a cada publicação, então o celular troca o service worker e o cache junto. */
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register(`sw.js?v=${encodeURIComponent(GAME_VERSION)}`, { updateViaCache: 'none' })
+    .then(r => { diag('app', 'service worker registrado'); r.update?.().catch(() => {}); })
+    .catch(e => diag('app', 'service worker falhou: ' + (e.message || e)));
 }
 
 /* =========================================================
    EVENTOS
    ========================================================= */
 $('btnSettings').onclick = openSettings;
+$('btnDiag').onclick = openDiag;
+$('gateDiag').onclick = openDiag;
+$('diagClose').onclick = () => $('diagModal').classList.remove('open');
+$('diagModal').addEventListener('mousedown', e => { if (e.target.id === 'diagModal') $('diagModal').classList.remove('open'); });
+$('diagCopy').onclick = copyDiag;
 $('setCancel').onclick = closeSettings;
 $('setSave').onclick = commitSettings;
 $('provider').onchange = showProv;
