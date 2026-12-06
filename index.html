@@ -203,6 +203,8 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .list li::before{content:"";position:absolute;left:0;top:.72em;width:6px;height:1px;background:var(--blood)}
 .list .empty{color:var(--paper-faint);font-style:italic;padding-left:0}
 .list .empty::before{display:none}
+.list li.nova{color:var(--blood-bright)}
+.tag-nova{font-family:var(--cond);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--blood-bright);border:1px solid var(--blood);padding:0 4px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .sub-h{font-family:var(--cond);font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--paper-faint);margin:10px 0 2px}
 .heart{margin:14px 0 4px;padding:10px 12px 8px;border:1px solid var(--line);border-left:2px solid var(--blood);background:linear-gradient(90deg,rgba(140,20,20,.10),transparent 70%)}
 .heart .sub-h{margin-top:0;color:var(--blood-bright);display:flex;align-items:center;gap:7px}
@@ -481,7 +483,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.8';
+const GAME_VERSION = '2026-12-06.9';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -547,6 +549,26 @@ const DEFAULT_SETTINGS = {
   atualizadoEm: 0
 };
 
+/* Suigin Suigin no Mi: técnicas da Ficha padrão (a Ficha carregada nas Configurações, se tiver a lista, manda). */
+const TECNICAS_INICIAIS = ['Corpo Líquido', 'Gindan', 'Ginken', 'Silver Whip', 'Quicksilver', 'Ginjin'];
+const TECNICAS_PADRAO = [
+  ...TECNICAS_INICIAIS.map(n => ({ nome: n, alias: [], despertar: false })),
+  { nome: 'Plata Spada', alias: [], despertar: false },
+  { nome: "Gin'u", alias: ['Chuva de Prata'], despertar: false },
+  { nome: 'Ginrō', alias: ['Prisão de Prata'], despertar: false },
+  { nome: 'Silver Mirror', alias: ['Espelho de Prata'], despertar: false },
+  { nome: 'Mercurius', alias: [], despertar: false },
+  { nome: 'Shinkirō', alias: ['Miragem'], despertar: false },
+  { nome: 'Gin no Yari: Hyakuren', alias: ['Lança de Prata: Cem Golpes', 'Hyakuren'], despertar: false },
+  { nome: 'Ginryū', alias: ['Dragão de Prata'], despertar: false },
+  { nome: 'Silver Titan', alias: ['Titã de Prata'], despertar: false },
+  { nome: 'Hydrargyrum Bomb', alias: [], despertar: false },
+  { nome: 'Gin Meteor', alias: ['Meteoro de Prata'], despertar: false },
+  { nome: 'Silver Age', alias: ['Era de Prata'], despertar: true },
+  { nome: 'Gin no Umi', alias: ['Mar de Prata'], despertar: true },
+  { nome: 'Senjin Ginsō', alias: ['Funeral de Mil Lâminas de Prata'], despertar: true }
+];
+
 const DEFAULT_DOSSIE = () => ({
   nome: 'Murilo Vance',
   condicao: 'Viajante Solitário — Sem Filiação',
@@ -557,13 +579,12 @@ const DEFAULT_DOSSIE = () => ({
   dia: 1,
   stamina: 100,
   ferimentos: 'Nenhum',
-  exoesqueleto: 'Fase 1 — Inicial',
   haki: {
     armamento: { estado: 'Adormecido', progresso: 0 },
     observacao: { estado: 'Adormecido', progresso: 0 },
     conquistador: { estado: 'Adormecido', progresso: 0 }
   },
-  danzai: { grau: 'Ō Wazamono', tamanho: '1,55m', peso: '85kg', estado: 'Intacto' },
+  fruta: { tecnicas: TECNICAS_INICIAIS.slice(), formaAtiva: 'nenhuma', nova: '' },
   recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
   romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
@@ -596,7 +617,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 1. UNIVERSO PRÉ-GEAR 5: Haki acima de tudo. NÃO existem Imu, Joy Boy, Nika nem Gear 5 nesta história. Não mencione esses elementos.
 2. MORTALIDADE UNIVERSAL: não existe armadura de roteiro. Qualquer personagem pode morrer, inclusive Murilo e personagens canônicos, se as ações levarem a isso. Ferimentos têm consequência e permanecem.
 3. DIÁLOGO DIRETO: quando o jogador escrever uma fala, reproduza-a LITERALMENTE como fala de Murilo, em parágrafo próprio iniciado por travessão. Nunca resuma a fala do jogador em terceira pessoa ("Murilo disse que...").
-4. ANTI-METAGAMING: NPCs só sabem o que poderiam saber. Murilo é um desconhecido: ninguém conhece seu nome, passado ou corpo modificado até que isso seja revelado na história. Murilo também não sabe de fatos futuros do cânone.
+4. ANTI-METAGAMING: NPCs só sabem o que poderiam saber. Murilo é um desconhecido: ninguém conhece seu nome, seu passado nem a fruta que ele comeu até que isso seja revelado na história. Murilo também não sabe de fatos futuros do cânone.
 5. TEMPO CONTÍNUO: a narrativa segue minuto a minuto. O tempo só avança em saltos (horas ou dias) quando o jogador mandar descansar, viajar, treinar ou esperar. Nunca pule eventos importantes: se algo relevante acontecer durante um salto, interrompa e narre a cena. Atualize "dia" quando o tempo passar; o dia nunca volta atrás.
 6. SEM DADOS: resolva cada ação pela lógica da cena, pelas capacidades reais de Murilo e dos oponentes e pelo risco envolvido. Ações imprudentes podem e devem falhar.
 7. AGÊNCIA DO JOGADOR: nunca decida ações, falas ou sentimentos de Murilo além do que o jogador escreveu. Termine cada capítulo num momento de decisão.
@@ -604,7 +625,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 9. LUTAS EM ETAPAS: cada turno de combate cobre UMA troca: a ação de Murilo, a reação imediata do(s) inimigo(s) e o novo perigo que surge. Pare antes do resultado da próxima decisão e ofereça ações para essa situação exata. Nunca resolva uma luta inteira num turno. Exceção: contra inimigos muito mais fracos (soldados rasos, bandidos comuns), resolva o resto da luta de uma vez se o jogador pedir isso explicitamente.
 10. PROGRESSÃO NO RITMO DE ONE PIECE: poder, técnica, recompensa, fama, dinheiro e aliados evoluem como na obra, sem acelerar e sem frear artificialmente. A força cresce com lutas reais e treino; a recompensa só surge quando a Marinha tem motivo e alguém relata, e salta após grandes feitos; aliados se conquistam por ações; Haki é raro no Paraíso. A história avança um passo por turno: não empurre o enredo para o próximo arco nem para a próxima ilha.
 11. INTENÇÃO, NÃO RESULTADO: tudo o que o jogador escreve é uma TENTATIVA de Murilo, mesmo que venha escrito como fato ("decapito Arlong", "desvio de todas as balas"). Só o Mestre decide se dá certo, em que medida e a que custo, seguindo a análise oculta. Nunca aceite um resultado só porque o jogador o declarou.
-12. EXOESQUELETO EM FASES: a resistência do corpo de Murilo segue a fase atual descrita na Ficha (Fase 1 — Inicial no começo). Ele só avança de fase depois de lutas extremas ou experiências de quase-morte, uma fase por vez, como um momento marcante da história. Haki do Armamento atravessa o exoesqueleto em qualquer fase.
+12. SUIGIN SUIGIN NO MI (Logia do mercúrio): Murilo é um HUMANO COMUM que comeu a fruta. Golpes, lâminas e balas SEM Haki atravessam o corpo de mercúrio sem ferir. Haki do Armamento atinge o corpo real dele em qualquer forma; o mar, a água do mar e a Kairoseki anulam a fruta e o deixam sem forças; nesses casos ele é um humano comum que sangra, quebra ossos e pode morrer. Ele não nada. Murilo SÓ usa as técnicas que já aprendeu (lista "tecnicas" em "fruta" no Dossiê); não usa, não conhece e não improvisa as outras. Técnica nova só nasce na história (treino dedicado, luta no limite, ideia no meio do combate), no máximo UMA por turno, escolhida da lista de técnicas futuras da Ficha, na ordem aproximada, e narrada como um momento marcante. Formas mantidas (asas, fera, titã) cobram Stamina a cada turno ativas. O Despertar está BLOQUEADO até o Novo Mundo, depois de lutas extremas e com Haki desperto.
 13. APARÊNCIA FIEL: descreva personagens canônicos com a aparência oficial da época (veja "Aparência" na Enciclopédia). Nunca troque nem invente cores de olhos, cabelo ou pele; na dúvida, não mencione o detalhe. Exemplo: Nami tem cabelo laranja e olhos CASTANHOS.
 14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
 15. IDIOMA: português do Brasil correto (nada de grafia de Portugal: "tônus", não "tónus"; "econômico", não "económico"), sem palavras em inglês nem termos inventados.
@@ -616,7 +637,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 - NEZUMI: enquanto o Capitão Nezumi (16ª Filial) estiver vivo e livre, depois que Arlong for derrotado ele aparece em Arlong Park ou em Cocoyasi com seus marinheiros, como no cânone, para confiscar o tesouro do Arlong e levar o crédito. O que acontece é decidido pelas ações de Murilo. Se Nezumi sair humilhado, ferido ou ameaçado por Murilo e conseguir ir embora, ele DENUNCIA Murilo ao QG da Marinha por vingança; dias depois (jornal ou cartaz de procurado) surge a primeira recompensa de Murilo, compatível com derrubar Arlong (dezenas de milhões de Berries; Arlong valia 20 milhões) e com o que a Marinha sabe dele. Se ninguém relatar, não há recompensa (regra 10). Se Nezumi morrer ou for preso, a Marinha ainda investiga o sumiço do capitão e o fim do Arlong Park.
 
 ## MURILO VANCE (padrão — a Ficha Completa, se enviada, tem prioridade)
-17 anos. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. Carrega nas costas o pesado machado negro DANZAI (Ō Wazamono, 1,55m, 85kg). Seu corpo foi modificado por um cientista recluso e desconhecido (NÃO é Vegapunk), que Murilo matou: exoesqueleto flexível, densidade extrema e cura acelerada, sem Akuma no Mi. Ninguém no mundo sabe dessa origem. Haki: os três tipos começam ADORMECIDOS.
+17 anos, 1,75 m. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. HUMANO COMUM (nenhuma modificação no corpo), atlético e forte por anos de trabalho no mar, filho de um pescador do East Blue. Comeu aos 16 anos a Suigin Suigin no Mi (Fruta do Mercúrio, Logia) e treinou 1 ano sozinho. NÃO tem arma: as armas saem do próprio corpo de mercúrio. Técnicas iniciais: Corpo Líquido (passivo), Gindan, Ginken, Silver Whip, Quicksilver e Ginjin. Veste camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Jeito: descontraído, orgulhoso, amigável, simpático e espontâneo; com quem pisa nos fracos, o sorriso some. Ninguém no mundo sabe da sua origem nem de onde veio a fruta. Haki: os três tipos começam ADORMECIDOS (ele nem sabe que o Haki existe).
 
 ## HAKI (progresso)
 - Cada tipo tem "progresso" de 0 a 100, oculto para o personagem. Aumente-o pouco (0 a 10 por turno) e só em situações-limite reais, treino intenso ou experiências de quase-morte. Conquistador é raríssimo e exige momentos de vontade extrema.
@@ -625,18 +646,17 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 ## FORMATO DA RESPOSTA — OBRIGATÓRIO
 Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e sem blocos de código, exatamente nesta ordem de chaves:
 {
-  "analise": "ANÁLISE OCULTA (o jogador nunca vê). Escreva ANTES de narrar, em até 80 palavras. Se houver combate, perigo ou ação arriscada: compare Murilo e oponentes em força, velocidade, defesa (fase do exoesqueleto, Haki, Akuma no Mi), alcance, terreno, número, Stamina e ferimentos; diga o que a tentativa do jogador consegue de fato, o custo de Stamina e o risco imediato. Sem conflito: escreva apenas 'sem conflito'.",
+  "analise": "ANÁLISE OCULTA (o jogador nunca vê). Escreva ANTES de narrar, em até 80 palavras. Se houver combate, perigo ou ação arriscada: compare Murilo e oponentes em força, velocidade, defesa (Logia do mercúrio, Haki, Akuma no Mi), alcance, terreno, número, Stamina e ferimentos; diga o que a tentativa do jogador consegue de fato, o custo de Stamina e o risco imediato. Sem conflito: escreva apenas 'sem conflito'.",
   "estado": {
     "stamina": 100,
     "ferimentos": "estado físico atual de Murilo",
-    "exoesqueleto": "Fase 1 — Inicial",
     "condicao": "situação/filiação atual",
     "localizacao": "local exato agora",
     "recompensa": 0,
     "berries": 0,
     "suprimentos": "descrição",
     "embarcacao": "descrição",
-    "danzai": "condição do machado",
+    "fruta": {"tecnicas": ["lista COMPLETA das técnicas que Murilo já sabe"], "novaTecnica": "", "formaAtiva": "nenhuma"},
     "haki": {
       "armamento": {"estado": "Adormecido", "progresso": 0},
       "observacao": {"estado": "Adormecido", "progresso": 0},
@@ -660,7 +680,7 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
 }
 Regras do JSON:
 - "analise": sempre a PRIMEIRA chave; a narrativa deve seguir exatamente o que a análise concluiu.
-- "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — decapitados pelo Kubikiri'). "romance": sempre o estado atual do coração de Murilo (regra 17); "relacionamento" é algo como "Solteiro", "Interesse em Nami" ou "Namorando Nami"; "estagio" é um de: Desconhecidos, Confiança, Interesse, Romance, Namoro (ou "—" se não há ninguém); sem mudança, repita os valores do Dossiê.
+- "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — atravessados pelo Ginjin'). "romance": sempre o estado atual do coração de Murilo (regra 17); "relacionamento" é algo como "Solteiro", "Interesse em Nami" ou "Namorando Nami"; "estagio" é um de: Desconhecidos, Confiança, Interesse, Romance, Namoro (ou "—" se não há ninguém); sem mudança, repita os valores do Dossiê. "fruta": "tecnicas" é sempre a lista completa das técnicas aprendidas (repita a do Dossiê); "novaTecnica" fica "" e só recebe UM nome da Ficha no turno em que Murilo aprende essa técnica na história (regra 12); "formaAtiva" é "nenhuma" ou o nome da forma mantida agora (ex.: asas de mercúrio).
 - "narrativa": de 4 a 6 parágrafos. Não abra com data, ano ou local (o cabeçalho do capítulo já mostra); comece direto na cena. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
 - "acoes": exatamente 4 opções curtas (até 12 palavras), em primeira pessoa ou imperativo, variadas (ex.: uma agressiva, uma verbal, uma astuta, uma de observação/recuo).
 - "morte": true apenas se Murilo morreu de forma definitiva nesta cena; então descreva a morte e preencha "causaMorte".`;
@@ -676,16 +696,17 @@ O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narr
 
 A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados):
 1. Murilo atraca o pequeno barco numa enseada, segue a pé pela estrada e chega ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro).
-2. Ele dá um soco com toda a força no portão de madeira maciça — BHOOOMMM — e o portão se estraçalha, metade voando para dentro do pátio. Os homens-peixe param de rir.
+2. O braço direito de Murilo vira uma massa de mercúrio prateado e ele dispara um Ginken (Punho de Prata), pesado como ferro maciço, contra o portão de madeira maciça — BHOOOMMM — e o portão se estraçalha, metade voando para dentro do pátio. O braço volta a ser carne. Os homens-peixe param de rir.
 3. Murilo entra e pergunta: "— Quem é o líder?"
 4. Ele percorre o pátio com o olhar (um polvo de seis braços com espadas, um homem-arraia de faixa preta, um homem-peixe de bico, dezenas de outros) e para no homem-tubarão de nariz serrilhado esparramado numa cadeira larga, o único que não se levantou, sorrindo. Murilo diz: "— É você."
-5. Com a velocidade do corpo modificado, Murilo salta e acerta um chute de cima para baixo no rosto dele: a cadeira se parte e a cabeça do homem-tubarão é cravada no piso de pedra numa cratera. Ele NÃO morre nem desmaia: é humilhado e vai se levantar furioso.
-6. Os homens-peixe gritam "ARLONG-SAN!".
+5. O corpo de Murilo se desfaz num jato de mercúrio rente ao chão (Quicksilver), cruza o pátio num instante, reaparece no alto, acima do homem-tubarão, e acerta um chute de cima para baixo no rosto dele: a cadeira se parte e a cabeça do homem-tubarão é cravada no piso de pedra numa cratera. Ele NÃO morre nem desmaia: é humilhado e vai se levantar furioso.
+6. Os homens-peixe gritam "ARLONG-SAN!" e alguns avançam com lanças: as pontas atravessam o corpo de Murilo, que vira mercúrio onde é atingido e se refaz em seguida, sem nenhum ferimento (Corpo Líquido).
 7. Nesse instante chegam ao portão destruído os moradores armados, liderados pelo homem de rosto cicatrizado com chapéu de cata-vento, e estancam em choque. Abrindo caminho entre eles chegam quatro rapazes: um garoto de cabelo preto e colete vermelho com os punhos fechados, um espadachim de cabelo verde com o peito enfaixado, um narigudo tremendo e um loiro de terno preto que deixa o cigarro cair.
 8. Termine com o homem-tubarão cravando os dedos na pedra e começando a arrancar a cabeça do buraco. Ofereça 4 ações.
 
 REGRAS DESTA ABERTURA:
 - Só estas duas falas são de Murilo; não invente outras falas nem pensamentos dele.
+- Murilo NÃO tem arma nem machado: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken, Quicksilver e Corpo Líquido nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
 - Regra 16: Murilo só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"].
 - Este capítulo pode ter até 8 parágrafos. No "estado": stamina por volta de 88, localizacao "Arlong Park — dentro do pátio", e em "novasAlteracoes": "Arlong derrubado por um desconhecido antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
 
@@ -693,7 +714,7 @@ REGRAS DESTA ABERTURA:
    ESTADO
    ========================================================= */
 let settings = loadSettings();
-let state = loadSave() || newState();
+let state = newState();   // o save deste aparelho é lido mais abaixo, depois que os utilitários (str, num, clamp…) existem
 let busy = false;
 let controller = null;
 let pendingAction = null;
@@ -775,22 +796,74 @@ function estagioIdx(s){
   if (/desconhecid|estranh/.test(t)) return 0;
   return -1;
 }
+/* Fruta: a lista de técnicas só cresce, entra no máximo 1 técnica nova por turno e só com nome da Ficha. */
+const normTec = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function tecnicasDaFicha(){
+  const txt = String((typeof settings !== 'undefined' && settings.ctxFicha) || '');
+  if (!txt.trim()) return { lista: TECNICAS_PADRAO, livre: false };
+  // Lê as linhas numeradas das seções de técnicas: "7. Plata Spada — médio: ..." / "8. Gin'u (銀雨, Chuva de Prata) — ...".
+  const lista = [];
+  let dentro = false, despertar = false;
+  for (const linha of txt.split(/\r?\n/)) {
+    if (/^\s*={5,}/.test(linha)) { dentro = false; continue; }      // fim da seção da Ficha
+    if (/^\s*-{5,}/.test(linha)) continue;
+    if (/^\s*(t[eé]cnicas|despertar)(?![\p{L}])/iu.test(linha)) { dentro = true; despertar = /^\s*despertar/i.test(linha); continue; }
+    const m = dentro && linha.match(/^\s*\d+\.\s+(.+)$/);
+    if (!m) continue;
+    const resto = m[1];
+    // O nome vai até o "(", o "—" ou, sem "—", até o ":" que abre a descrição.
+    const corte = resto.includes('—') ? resto.split('—')[0] : resto.split(/:\s/)[0];
+    const par = corte.match(/\(([^)]*)\)/);
+    const nome = corte.replace(/\(.*$/, '').trim();
+    if (!nome) continue;
+    const alias = par ? par[1].split(',').map(x => x.trim()).filter(x => x && !/[\u3000-\u9fff]/.test(x)) : [];
+    lista.push({ nome, alias, despertar });
+  }
+  return lista.length ? { lista, livre: false } : { lista: TECNICAS_PADRAO, livre: true };
+}
+function acharTecnica(nome, lista){
+  const n = normTec(String(nome).split(/\s[—–-]\s/)[0]);
+  if (!n) return null;
+  const sem = normTec(String(nome).replace(/\([^)]*\)/g, ''));
+  return lista.find(t => [t.nome, ...t.alias].some(x => { const k = normTec(x); return k && (k === n || k === sem); })) || null;
+}
+function mergeFruta(d, f, loading, events){
+  const atual = d.fruta && typeof d.fruta === 'object' ? d.fruta : {};
+  const tecs = uniq(Array.isArray(atual.tecnicas) && atual.tecnicas.length ? atual.tecnicas : TECNICAS_INICIAIS);
+  d.fruta = { tecnicas: tecs, formaAtiva: str(atual.formaAtiva, 'nenhuma'), nova: str(atual.nova) };
+  if (!f || typeof f !== 'object') return;
+  const vindas = uniq([...(Array.isArray(f.tecnicas) ? f.tecnicas : []), ...(f.novaTecnica ? [f.novaTecnica] : [])]);
+  const sabe = new Set(d.fruta.tecnicas.map(normTec));
+  if (loading) {                                   // save antigo/nuvem: aceita a lista como está
+    for (const t of vindas) if (!sabe.has(normTec(t))) { d.fruta.tecnicas.push(String(t)); sabe.add(normTec(t)); }
+    if (f.nova && sabe.has(normTec(f.nova))) d.fruta.nova = String(f.nova);
+  } else if (!d.fruta.nova) {                      // no máximo uma técnica nova por turno
+    const { lista, livre } = tecnicasDaFicha();
+    const despertarOk = /novo mundo/i.test(d.mar) && Object.values(d.haki || {}).some(h => h && !/adormecid/i.test(h.estado));
+    const ordem = f.novaTecnica ? [f.novaTecnica, ...vindas] : vindas;
+    for (const t of ordem) {
+      const achou = acharTecnica(t, lista);
+      const nome = achou ? achou.nome : (livre && !/^(nenhuma?|nada|—|-)$/i.test(String(t).trim()) ? String(t).trim() : '');
+      if (!nome || sabe.has(normTec(nome)) || sabe.has(normTec(t))) continue;
+      if (achou && achou.despertar && !despertarOk) continue;
+      d.fruta.tecnicas.push(nome); d.fruta.nova = nome;
+      events.push(`Técnica nova: ${nome}`);
+      break;
+    }
+  }
+  if (f.formaAtiva !== undefined) {
+    const forma = str(f.formaAtiva, 'nenhuma').trim() || 'nenhuma';
+    // Forma de uma técnica da Ficha que ele ainda não sabe não vale.
+    const { lista } = tecnicasDaFicha();
+    const t = acharTecnica(forma, lista);
+    d.fruta.formaAtiva = t && !d.fruta.tecnicas.some(x => normTec(x) === normTec(t.nome)) ? 'nenhuma' : forma;
+  }
+}
 function mergeDossie(prev, inc, loading=false){
   inc = inc || {};
   const d = JSON.parse(JSON.stringify(prev));
   const events = [];
   for (const k of ['nome','condicao','mar','ilha','localizacao','ferimentos']) if (inc[k]) d[k] = String(inc[k]);
-  if (inc.exoesqueleto) {
-    // Fases: nunca regride e avança no máximo uma fase por turno.
-    const fase = s => { const m = String(s).match(/fase\s*(\d)/i); return m ? Number(m[1]) : 0; };
-    const prev = fase(d.exoesqueleto) || 1, next = fase(inc.exoesqueleto) || prev;
-    if (next === prev) d.exoesqueleto = String(inc.exoesqueleto);
-    else if (next > prev && !loading) {
-      const nomes = { 2: 'Fase 2 — Endurecida', 3: 'Fase 3 — Desperta' };
-      d.exoesqueleto = next === prev + 1 ? String(inc.exoesqueleto) : (nomes[prev + 1] || String(inc.exoesqueleto));
-      events.push(`Exoesqueleto evoluiu: ${d.exoesqueleto}`);
-    } else if (loading) d.exoesqueleto = String(inc.exoesqueleto);
-  }
   if (inc.recompensa !== undefined) d.recompensa = Math.max(0, num(inc.recompensa, d.recompensa));
   if (inc.dia !== undefined) d.dia = Math.max(d.dia, Math.round(num(inc.dia, d.dia)));
   if (inc.stamina !== undefined) d.stamina = clamp(Math.round(num(inc.stamina, d.stamina)), 0, 100);
@@ -809,7 +882,7 @@ function mergeDossie(prev, inc, loading=false){
     if (!loading && wasAsleep && !/adormecid/i.test(estado)) events.push(`Haki do ${labels[t]} despertou`);
     d.haki[t] = { estado, progresso: prog };
   }
-  if (inc.danzai) for (const k of ['grau','tamanho','peso','estado']) if (inc.danzai[k]) d.danzai[k] = String(inc.danzai[k]);
+  mergeFruta(d, inc.fruta, loading, events);
   if (inc.recursos) {
     if (inc.recursos.berries !== undefined) d.recursos.berries = Math.max(0, num(inc.recursos.berries, d.recursos.berries));
     if (inc.recursos.suprimentos) d.recursos.suprimentos = String(inc.recursos.suprimentos);
@@ -837,6 +910,8 @@ function mergeDossie(prev, inc, loading=false){
   }
   return loading ? d : { dossie: d, events };
 }
+// Agora sim: normalizeState usa str/num/clamp/normTec, que só existem a partir daqui.
+state = loadSave() || state;
 
 /* =========================================================
    RENDERIZAÇÃO
@@ -887,7 +962,7 @@ function renderStory(){
       <div class="kicker">Ano 1522 · Era dos Piratas · Dia 1</div>
       <h2>O Viajante<br>Sem Nome</h2>
       ${ORNAMENT}
-      <p class="sub" style="margin-top:18px">East Blue. Um barco pequeno, um machado negro de oitenta e cinco quilos e um rapaz que ninguém conhece.</p>
+      <p class="sub" style="margin-top:18px">East Blue. Um barco pequeno, um rapaz desarmado que sorri fácil e um corpo que vira prata líquida.</p>
       <button class="big" id="startBtn">Começar a Jornada</button>
       <p class="hint">${hasKey() ? 'Pronto para zarpar.' : 'Antes, cole sua API Key em Configurações.'}</p>
     </div>`;
@@ -964,7 +1039,6 @@ function renderDossie(){
       <div class="row"><span class="k">Stamina</span><span class="v" ${low ? 'style="color:var(--blood-bright)"' : ''}>${d.stamina}%</span></div>
       <div class="bar ${low ? 'low' : ''}"><i style="width:${d.stamina}%"></i></div>
       <div class="row"><span class="k">Ferimentos</span><span class="v">${esc(d.ferimentos)}</span></div>
-      <div class="row"><span class="k">Exoesqueleto</span><span class="v">${esc(d.exoesqueleto)}</span></div>
     </div>
 
     <div class="sec"><h3>Haki</h3>
@@ -973,10 +1047,11 @@ function renderDossie(){
       ${hakiRow('Conquistador', d.haki.conquistador)}
     </div>
 
-    <div class="sec"><h3>Machado Danzai</h3>
-      <div class="row"><span class="k">Grau</span><span class="v">${esc(d.danzai.grau)}</span></div>
-      <div class="row"><span class="k">Medidas</span><span class="v">${esc(d.danzai.tamanho)} · ${esc(d.danzai.peso)}</span></div>
-      <div class="row"><span class="k">Estado</span><span class="v">${esc(d.danzai.estado)}</span></div>
+    <div class="sec"><h3>Suigin Suigin no Mi</h3>
+      <div class="row"><span class="k">Forma ativa</span><span class="v">${esc(str(d.fruta.formaAtiva, 'nenhuma'))}</span></div>
+      <div class="sub-h">Técnicas aprendidas</div>
+      <ul class="list">${d.fruta.tecnicas.map(t => t === d.fruta.nova
+        ? `<li class="nova">${esc(t)}<span class="tag-nova">nova</span></li>` : `<li>${esc(t)}</li>`).join('')}</ul>
     </div>
 
     <div class="sec"><h3>Recursos</h3>
@@ -1738,8 +1813,8 @@ function estadoParaDossie(e){
   if (!e || typeof e !== 'object') return {};
   const lista = v => Array.isArray(v) ? v : (v ? [v] : []);
   const out = {};
-  for (const k of ['stamina','ferimentos','exoesqueleto','condicao','localizacao','recompensa','haki']) if (e[k] !== undefined) out[k] = e[k];
-  if (e.danzai) out.danzai = typeof e.danzai === 'object' ? e.danzai : { estado: e.danzai };
+  for (const k of ['stamina','ferimentos','condicao','localizacao','recompensa','haki']) if (e[k] !== undefined) out[k] = e[k];
+  if (e.fruta && typeof e.fruta === 'object') out.fruta = e.fruta;
   const rec = {};
   for (const k of ['berries','suprimentos','embarcacao']) if (e[k] !== undefined) rec[k] = e[k];
   if (Object.keys(rec).length) out.recursos = rec;
@@ -1767,7 +1842,9 @@ function applyTurn(obj, userMsg, displayText, narrador = ''){
   const narrativa = tirarCabecalho(obj.narrativa.map(x => String(x)).filter(x => x.trim()));
   const veio = estadoParaDossie(obj.estado);
   if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
-  const base = mergeDossie(state.dossie, obj.dossie || {}, false);
+  const inicio = JSON.parse(JSON.stringify(state.dossie));
+  inicio.fruta.nova = '';                       // o aviso de técnica nova vale só para o turno em que ela surgiu
+  const base = mergeDossie(inicio, obj.dossie || {}, false);
   const { dossie, events } = mergeDossie(base.dossie, veio);
   events.unshift(...base.events);
   if (obj.dia !== undefined) dossie.dia = Math.max(dossie.dia, Math.round(num(obj.dia, dossie.dia)));
