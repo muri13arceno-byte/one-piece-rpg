@@ -475,7 +475,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.6';
+const GAME_VERSION = '2026-12-06.7';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -601,7 +601,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 12. EXOESQUELETO EM FASES: a resistência do corpo de Murilo segue a fase atual descrita na Ficha (Fase 1 — Inicial no começo). Ele só avança de fase depois de lutas extremas ou experiências de quase-morte, uma fase por vez, como um momento marcante da história. Haki do Armamento atravessa o exoesqueleto em qualquer fase.
 13. APARÊNCIA FIEL: descreva personagens canônicos com a aparência oficial da época (veja "Aparência" na Enciclopédia). Nunca troque nem invente cores de olhos, cabelo ou pele; na dúvida, não mencione o detalhe. Exemplo: Nami tem cabelo laranja e olhos CASTANHOS.
 14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
-15. IDIOMA: português do Brasil correto, sem palavras em inglês nem termos inventados.
+15. IDIOMA: português do Brasil correto (nada de grafia de Portugal: "tônus", não "tónus"; "econômico", não "económico"), sem palavras em inglês nem termos inventados.
 16. PERSPECTIVA DE MURILO: a narração (e as 4 ações) só usa o NOME de quem está em "NOMES QUE MURILO CONHECE". Os demais são descritos pela aparência ou função ("a garota de cabelo laranja", "o capitão com cara de rato", "o homem-peixe de nariz serrilhado"), mesmo que você saiba quem são. Murilo aprende um nome quando alguém o diz em cena, quando a pessoa se apresenta ou quando ele o lê (cartaz de procurado, jornal, placa); nesse turno, coloque o nome em "novosNomes". Títulos e cargos também só aparecem quando ditos ou visíveis. Isso vale também para o bloco "estado" e para "eventos" (mortos, vínculos e marcos são descritos sem nome até Murilo conhecê-lo; nomes de grupos e lugares, como "Piratas do Chapéu de Palha" ou "Cocoyasi", também só depois que ele os ouvir ou ler).
 17. ROMANCE: o jogador pode buscar paquera, namoro, beijo e ciúme. A outra pessoa reage conforme a personalidade dela no cânone e na Enciclopédia: pode recusar, desconfiar, provocar, se afastar ou corresponder. Ninguém se apaixona do nada. O relacionamento passa por estágios — Desconhecidos → Confiança → Interesse → Romance → Namoro — e sobe UM estágio por vez, só por atitudes de Murilo ao longo do tempo (proteger, ouvir, cumprir a palavra, arriscar-se por ela); pode regredir com traição, frieza, mentira ou desrespeito. O romance tem consequências: ciúme, rivais, inimigos que usam a pessoa contra Murilo, perigo e até perda. Beijos, abraços e carinho podem ser narrados; NADA sexual — se a cena caminhar para isso, ela corta e a história continua depois (Murilo tem 17 anos). A regra 16 vale aqui: o bloco "romance" só usa nomes que Murilo conhece (senão, descreva: "interesse na garota de cabelo laranja").
 18. MUNDO VIVO: o mundo não para enquanto Murilo age. O que está fora de cena continua acontecendo: a Marinha investiga e relata, piratas e inimigos reagem e buscam vingança, notícias e boatos se espalham (jornal, Den Den Mushi, cartazes), e os eventos do cânone que ainda fazem sentido seguem seu curso. Pontas soltas voltam à história no momento lógico; ninguém importante é simplesmente esquecido. Isso entra na cena quando Murilo poderia ver, ouvir ou sofrer as consequências, nunca como resumo onisciente.
@@ -655,7 +655,7 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
 Regras do JSON:
 - "analise": sempre a PRIMEIRA chave; a narrativa deve seguir exatamente o que a análise concluiu.
 - "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — decapitados pelo Kubikiri'). "romance": sempre o estado atual do coração de Murilo (regra 17); "relacionamento" é algo como "Solteiro", "Interesse em Nami" ou "Namorando Nami"; "estagio" é um de: Desconhecidos, Confiança, Interesse, Romance, Namoro (ou "—" se não há ninguém); sem mudança, repita os valores do Dossiê.
-- "narrativa": de 4 a 6 parágrafos. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
+- "narrativa": de 4 a 6 parágrafos. Não abra com data, ano ou local (o cabeçalho do capítulo já mostra); comece direto na cena. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
 - "acoes": exatamente 4 opções curtas (até 12 palavras), em primeira pessoa ou imperativo, variadas (ex.: uma agressiva, uma verbal, uma astuta, uma de observação/recuo).
 - "morte": true apenas se Murilo morreu de forma definitiva nesta cena; então descreva a morte e preencha "causaMorte".`;
 
@@ -1726,8 +1726,13 @@ function filtrarNomes(lista, conhecidos){
   const rx = n => new RegExp('(^|[^\\p{L}])' + n + '(?![\\p{L}])', 'iu');
   return lista.map(String).filter(ev => !NOMES_CANON.some(n => rx(n).test(ev) && !conhece(n)));
 }
+/* Tira o 1º parágrafo quando ele só repete data e local ("Ano 1522 da Era dos Piratas — Dia 1 — East Blue…"). */
+function tirarCabecalho(paras){
+  const p = String(paras[0] || '').trim();
+  return paras.length > 1 && p.length < 180 && /^ano\s+1522/i.test(p) && /dia\s+\d+/i.test(p) ? paras.slice(1) : paras;
+}
 function applyTurn(obj, userMsg, displayText, narrador = ''){
-  const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());
+  const narrativa = tirarCabecalho(obj.narrativa.map(x => String(x)).filter(x => x.trim()));
   const veio = estadoParaDossie(obj.estado);
   if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
   const base = mergeDossie(state.dossie, obj.dossie || {}, false);
