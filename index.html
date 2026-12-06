@@ -204,6 +204,15 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .list .empty{color:var(--paper-faint);font-style:italic;padding-left:0}
 .list .empty::before{display:none}
 .sub-h{font-family:var(--cond);font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--paper-faint);margin:10px 0 2px}
+.heart{margin:14px 0 4px;padding:10px 12px 8px;border:1px solid var(--line);border-left:2px solid var(--blood);background:linear-gradient(90deg,rgba(140,20,20,.10),transparent 70%)}
+.heart .sub-h{margin-top:0;color:var(--blood-bright);display:flex;align-items:center;gap:7px}
+.heart .sub-h svg{width:11px;height:11px;flex:none}
+.heart .row .v{font-style:italic}
+.ladder{display:flex;gap:4px;margin:6px 0 4px}
+.ladder i{flex:1;height:4px;background:var(--ink-3);border:1px solid var(--line)}
+.ladder i.on{background:var(--blood-bright);border-color:var(--blood)}
+.ladder-l{display:flex;justify-content:space-between;font-family:var(--cond);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--paper-faint);margin-bottom:4px}
+.ladder-l .cur{color:var(--blood-bright)}
 
 /* ---------- Modal ---------- */
 .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:50;display:none;align-items:center;justify-content:center;padding:20px}
@@ -466,7 +475,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.2';
+const GAME_VERSION = '2026-12-06.3';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -505,6 +514,7 @@ const LS_SETTINGS = 'opRpg.settings.v1';
 const LS_SAVE = 'opRpg.save.v1';
 const SAVE_VERSION = 1;
 const KEEP_TURNS_AFTER_COMPRESS = 4;   // turnos recentes mantidos na íntegra
+const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance', 'Namoro'];
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
@@ -550,6 +560,7 @@ const DEFAULT_DOSSIE = () => ({
   danzai: { grau: 'Ō Wazamono', tamanho: '1,55m', peso: '85kg', estado: 'Intacto' },
   recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
+  romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
   conhecidos: []
 });
 
@@ -592,6 +603,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
 15. IDIOMA: português do Brasil correto, sem palavras em inglês nem termos inventados.
 16. PERSPECTIVA DE MURILO: a narração (e as 4 ações) só usa o NOME de quem está em "NOMES QUE MURILO CONHECE". Os demais são descritos pela aparência ou função ("a garota de cabelo laranja", "o capitão com cara de rato", "o homem-peixe de nariz serrilhado"), mesmo que você saiba quem são. Murilo aprende um nome quando alguém o diz em cena, quando a pessoa se apresenta ou quando ele o lê (cartaz de procurado, jornal, placa); nesse turno, coloque o nome em "novosNomes". Títulos e cargos também só aparecem quando ditos ou visíveis. Isso vale também para o bloco "estado" (mortos e vínculos são descritos sem nome até Murilo conhecê-lo).
+17. ROMANCE: o jogador pode buscar paquera, namoro, beijo e ciúme. A outra pessoa reage conforme a personalidade dela no cânone e na Enciclopédia: pode recusar, desconfiar, provocar, se afastar ou corresponder. Ninguém se apaixona do nada. O relacionamento passa por estágios — Desconhecidos → Confiança → Interesse → Romance → Namoro — e sobe UM estágio por vez, só por atitudes de Murilo ao longo do tempo (proteger, ouvir, cumprir a palavra, arriscar-se por ela); pode regredir com traição, frieza, mentira ou desrespeito. O romance tem consequências: ciúme, rivais, inimigos que usam a pessoa contra Murilo, perigo e até perda. Beijos, abraços e carinho podem ser narrados; NADA sexual — se a cena caminhar para isso, ela corta e a história continua depois (Murilo tem 17 anos). A regra 16 vale aqui: o bloco "romance" só usa nomes que Murilo conhece (senão, descreva: "interesse na garota de cabelo laranja").
 
 ## MURILO VANCE (padrão — a Ficha Completa, se enviada, tem prioridade)
 17 anos. Viajante solitário e totalmente desconhecido nos mares: sem patente, sem cargo, sem tripulação, recompensa 0. Carrega nas costas o pesado machado negro DANZAI (Ō Wazamono, 1,55m, 85kg). Seu corpo foi modificado por um cientista recluso e desconhecido (NÃO é Vegapunk), que Murilo matou: exoesqueleto flexível, densidade extrema e cura acelerada, sem Akuma no Mi. Ninguém no mundo sabe dessa origem. Haki: os três tipos começam ADORMECIDOS.
@@ -623,7 +635,8 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
     "novosMortos": ["quem morreu NESTE turno e como (ex.: 'Capitão Nezumi — pescoço quebrado por Murilo')"],
     "novasAlteracoes": ["mudanças no roteiro canônico causadas NESTE turno"],
     "novosVinculos": ["vínculos e aliados formados ou alterados NESTE turno"],
-    "novosNomes": ["nomes que Murilo aprendeu NESTE turno (ex.: 'Nami')"]
+    "novosNomes": ["nomes que Murilo aprendeu NESTE turno (ex.: 'Nami')"],
+    "romance": {"relacionamento": "Solteiro", "estagio": "—", "sente": "o que a outra pessoa sente por Murilo (ou '—')", "momento": "último momento marcante entre os dois: gesto, conversa ou beijo (ou '—')"}
   },
   "mar": "nome do mar (ex.: East Blue)",
   "ilha": "ilha ou local principal (ex.: Ilhas Conomi)",
@@ -637,7 +650,7 @@ Responda SOMENTE com um objeto JSON válido, sem texto fora dele, sem markdown e
 }
 Regras do JSON:
 - "analise": sempre a PRIMEIRA chave; a narrativa deve seguir exatamente o que a análise concluiu.
-- "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — decapitados pelo Kubikiri').
+- "estado": OBRIGATÓRIO EM TODA RESPOSTA, logo após a análise, mesmo sem mudanças (repita os valores atuais do Dossiê). Valores DEPOIS deste turno: desconte da Stamina o esforço e as técnicas usadas (custos na Ficha) e recupere só com descanso, comida ou sono. Nas listas "novos...", coloque só o que aconteceu NESTE turno (vazias se nada); cada morte, inclusive de soldados sem nome, entra em "novosMortos" (ex.: '3 marinheiros da 16ª Filial — decapitados pelo Kubikiri'). "romance": sempre o estado atual do coração de Murilo (regra 17); "relacionamento" é algo como "Solteiro", "Interesse em Nami" ou "Namorando Nami"; "estagio" é um de: Desconhecidos, Confiança, Interesse, Romance, Namoro (ou "—" se não há ninguém); sem mudança, repita os valores do Dossiê.
 - "narrativa": de 4 a 6 parágrafos. Cada fala direta fica em parágrafo próprio começando com travessão "— ". Intercale narração após a fala com " — " (ex.: "— Verme — disse ele, sem levantar a voz.").
 - "acoes": exatamente 4 opções curtas (até 12 palavras), em primeira pessoa ou imperativo, variadas (ex.: uma agressiva, uma verbal, uma astuta, uma de observação/recuo).
 - "morte": true apenas se Murilo morreu de forma definitiva nesta cena; então descreva a morte e preencha "causaMorte".`;
@@ -743,6 +756,15 @@ function uniq(arr){
   }
   return out;
 }
+function estagioIdx(s){
+  const t = String(s ?? '').toLowerCase();
+  if (/namor/.test(t)) return 4;
+  if (/romanc|apaixon/.test(t)) return 3;
+  if (/interess/.test(t)) return 2;
+  if (/confian|amizad/.test(t)) return 1;
+  if (/desconhecid|estranh/.test(t)) return 0;
+  return -1;
+}
 function mergeDossie(prev, inc, loading=false){
   inc = inc || {};
   const d = JSON.parse(JSON.stringify(prev));
@@ -784,6 +806,21 @@ function mergeDossie(prev, inc, loading=false){
     if (inc.recursos.embarcacao) d.recursos.embarcacao = String(inc.recursos.embarcacao);
   }
   if (Array.isArray(inc.conhecidos)) d.conhecidos = uniq([...(d.conhecidos || []), ...inc.conhecidos]);
+  if (inc.romance && typeof inc.romance === 'object') {
+    // Estágio do romance: sobe no máximo um degrau por turno; pode descer quanto for.
+    const r = inc.romance, p = d.romance;
+    const antes = estagioIdx(p.estagio), veio = estagioIdx(r.estagio);
+    // "—" só apaga o estágio quando Murilo voltou a ficar solteiro; senão é só "sem mudança".
+    let novo = veio === -1 && !/solteir/i.test(str(r.relacionamento)) ? antes : veio;
+    let limitado = false;
+    if (!loading && novo > Math.max(antes, 0) + 1) { novo = Math.max(antes, 0) + 1; limitado = true; }
+    const rel = str(r.relacionamento).trim();
+    // Se o estágio foi limitado, "namorando" ainda não vale.
+    if (rel && !(limitado && novo < 4 && /namor/i.test(rel))) p.relacionamento = rel;
+    for (const k of ['sente','momento']) if (str(r[k]).trim()) p[k] = str(r[k]).trim();
+    p.estagio = novo >= 0 ? ROMANCE_ESTAGIOS[novo] : '';
+    if (!loading && novo !== antes && novo >= 0) events.push(`Coração: ${novo > antes ? 'aproximação' : 'afastamento'} — ${p.estagio}`);
+  }
   if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
     const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
     d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
@@ -881,6 +918,20 @@ function listHTML(arr, empty){
   if (!arr || !arr.length) return `<ul class="list"><li class="empty">${empty}</li></ul>`;
   return `<ul class="list">${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 }
+const HEART_SVG = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.6 1.4 6.1A2.6 2.6 0 0 1 6 2.6a2.6 2.6 0 0 1 4.6 3.5Z" fill="currentColor"/></svg>`;
+function coracaoHTML(r){
+  r = r || {};
+  const i = estagioIdx(r.estagio);
+  const pips = ROMANCE_ESTAGIOS.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
+  return `<div class="heart">
+      <div class="sub-h">${HEART_SVG}Coração</div>
+      <div class="row"><span class="k">Situação</span><span class="v">${esc(str(r.relacionamento, 'Solteiro'))}</span></div>
+      <div class="ladder" title="Desconhecidos → Confiança → Interesse → Romance → Namoro">${pips}</div>
+      <div class="ladder-l"><span>Estágio</span><span class="${i >= 0 ? 'cur' : ''}">${i >= 0 ? esc(ROMANCE_ESTAGIOS[i]) : '—'}</span></div>
+      <div class="row"><span class="k">Sente por ele</span><span class="v">${esc(str(r.sente, '—'))}</span></div>
+      <div class="row"><span class="k">Momento</span><span class="v">${esc(str(r.momento, '—'))}</span></div>
+    </div>`;
+}
 function renderDossie(){
   const d = state.dossie;
   const low = d.stamina <= 20;
@@ -928,6 +979,7 @@ function renderDossie(){
       <div class="sub-h">Mortos</div>${listHTML(d.cronica.mortos, 'Ninguém, por enquanto.')}
       <div class="sub-h">Alterações no Roteiro</div>${listHTML(d.cronica.alteracoes, 'O destino segue intacto.')}
       <div class="sub-h">Vínculos e Aliados</div>${listHTML(d.cronica.vinculos, 'Nenhum vínculo.')}
+      ${coracaoHTML(d.romance)}
       <div class="sub-h">Nomes conhecidos</div>${listHTML(d.conhecidos, 'Murilo não conhece ninguém.')}
     </div>
     <div class="sec" style="font-size:12px;color:var(--paper-faint);text-align:center;font-family:var(--cond);letter-spacing:.2em">
@@ -1657,6 +1709,7 @@ function estadoParaDossie(e){
   if (Object.keys(rec).length) out.recursos = rec;
   out.cronica = { mortos: lista(e.novosMortos), alteracoes: lista(e.novasAlteracoes), vinculos: lista(e.novosVinculos) };
   out.conhecidos = lista(e.novosNomes);
+  if (e.romance && typeof e.romance === 'object') out.romance = e.romance;
   return out;
 }
 
