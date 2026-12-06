@@ -475,7 +475,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.4';
+const GAME_VERSION = '2026-12-06.5';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -602,7 +602,7 @@ const RULES = `Você é o MESTRE de um RPG narrativo de texto ambientado no univ
 13. APARÊNCIA FIEL: descreva personagens canônicos com a aparência oficial da época (veja "Aparência" na Enciclopédia). Nunca troque nem invente cores de olhos, cabelo ou pele; na dúvida, não mencione o detalhe. Exemplo: Nami tem cabelo laranja e olhos CASTANHOS.
 14. CONTINUIDADE DA CENA: mantenha a conta de quem está em cena (quantos inimigos, onde estão, quem está vivo, desacordado ou morto). Ninguém some nem reaparece sem explicação; mortos continuam mortos e desacordados continuam no chão até a história mudar isso.
 15. IDIOMA: português do Brasil correto, sem palavras em inglês nem termos inventados.
-16. PERSPECTIVA DE MURILO: a narração (e as 4 ações) só usa o NOME de quem está em "NOMES QUE MURILO CONHECE". Os demais são descritos pela aparência ou função ("a garota de cabelo laranja", "o capitão com cara de rato", "o homem-peixe de nariz serrilhado"), mesmo que você saiba quem são. Murilo aprende um nome quando alguém o diz em cena, quando a pessoa se apresenta ou quando ele o lê (cartaz de procurado, jornal, placa); nesse turno, coloque o nome em "novosNomes". Títulos e cargos também só aparecem quando ditos ou visíveis. Isso vale também para o bloco "estado" (mortos e vínculos são descritos sem nome até Murilo conhecê-lo).
+16. PERSPECTIVA DE MURILO: a narração (e as 4 ações) só usa o NOME de quem está em "NOMES QUE MURILO CONHECE". Os demais são descritos pela aparência ou função ("a garota de cabelo laranja", "o capitão com cara de rato", "o homem-peixe de nariz serrilhado"), mesmo que você saiba quem são. Murilo aprende um nome quando alguém o diz em cena, quando a pessoa se apresenta ou quando ele o lê (cartaz de procurado, jornal, placa); nesse turno, coloque o nome em "novosNomes". Títulos e cargos também só aparecem quando ditos ou visíveis. Isso vale também para o bloco "estado" e para "eventos" (mortos, vínculos e marcos são descritos sem nome até Murilo conhecê-lo; nomes de grupos e lugares, como "Piratas do Chapéu de Palha" ou "Cocoyasi", também só depois que ele os ouvir ou ler).
 17. ROMANCE: o jogador pode buscar paquera, namoro, beijo e ciúme. A outra pessoa reage conforme a personalidade dela no cânone e na Enciclopédia: pode recusar, desconfiar, provocar, se afastar ou corresponder. Ninguém se apaixona do nada. O relacionamento passa por estágios — Desconhecidos → Confiança → Interesse → Romance → Namoro — e sobe UM estágio por vez, só por atitudes de Murilo ao longo do tempo (proteger, ouvir, cumprir a palavra, arriscar-se por ela); pode regredir com traição, frieza, mentira ou desrespeito. O romance tem consequências: ciúme, rivais, inimigos que usam a pessoa contra Murilo, perigo e até perda. Beijos, abraços e carinho podem ser narrados; NADA sexual — se a cena caminhar para isso, ela corta e a história continua depois (Murilo tem 17 anos). A regra 16 vale aqui: o bloco "romance" só usa nomes que Murilo conhece (senão, descreva: "interesse na garota de cabelo laranja").
 18. MUNDO VIVO: o mundo não para enquanto Murilo age. O que está fora de cena continua acontecendo: a Marinha investiga e relata, piratas e inimigos reagem e buscam vingança, notícias e boatos se espalham (jornal, Den Den Mushi, cartazes), e os eventos do cânone que ainda fazem sentido seguem seu curso. Pontas soltas voltam à história no momento lógico; ninguém importante é simplesmente esquecido. Isso entra na cena quando Murilo poderia ver, ouvir ou sofrer as consequências, nunca como resumo onisciente.
 
@@ -1717,6 +1717,15 @@ function estadoParaDossie(e){
   return out;
 }
 
+/* Regra 16 no código: tira dos eventos os que citam nomes que Murilo ainda não conhece. */
+const NOMES_CANON = ['Luffy','Zoro','Usopp','Sanji','Nami','Nojiko','Genzo','Johnny','Yosaku','Nezumi','Hatchan','Kuroobi','Chew','Bell-mère','Bellemere',
+  'Chapéu de Palha','Chapéus de Palha','Cocoyasi','Gosa','Mugiwara','Smoker','Tashigi','Buggy','Alvida','Kuro','Kaya','Zeff','Gin','Krieg','Mihawk','Coby','Helmeppo','Garp','Dragon','Shanks'];
+function filtrarNomes(lista, conhecidos){
+  const sabe = (conhecidos || []).map(c => String(c).toLowerCase());
+  const conhece = n => { n = n.toLowerCase(); return sabe.some(c => c.includes(n) || (c.length >= 3 && n.includes(c))); };
+  const rx = n => new RegExp('(^|[^\\p{L}])' + n + '(?![\\p{L}])', 'iu');
+  return lista.map(String).filter(ev => !NOMES_CANON.some(n => rx(n).test(ev) && !conhece(n)));
+}
 function applyTurn(obj, userMsg, displayText, narrador = ''){
   const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());
   const veio = estadoParaDossie(obj.estado);
@@ -1729,7 +1738,7 @@ function applyTurn(obj, userMsg, displayText, narrador = ''){
   if (obj.ilha && !(obj.dossie && obj.dossie.ilha)) dossie.ilha = String(obj.ilha);
   state.dossie = dossie;
 
-  const eventos = uniq([...(Array.isArray(obj.eventos) ? obj.eventos : []), ...events]);
+  const eventos = uniq([...filtrarNomes(Array.isArray(obj.eventos) ? obj.eventos : [], dossie.conhecidos), ...events]);
   const cap = { tipo: 'cap', mar: obj.mar || dossie.mar, ilha: obj.ilha || dossie.ilha, titulo: obj.titulo || 'Sem título', dia: dossie.dia, narrativa, eventos };
   if (narrador) cap.ia = narrador;
 
