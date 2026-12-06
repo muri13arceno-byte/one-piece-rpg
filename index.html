@@ -466,7 +466,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.1';
+const GAME_VERSION = '2026-12-06.2';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -1014,6 +1014,20 @@ const QUOTA_GONE_MSG = 'A cota grátis de hoje acabou. Volta por volta das 5h (h
 const quotaGoneError = (detail = '') => new ApiError(QUOTA_GONE_MSG, detail);
 const MISTRAL_GONE_MSG = 'A Mistral recusou por limite da conta (cota esgotada ou plano sem API). Confira em console.mistral.ai.';
 
+// Sem streaming: a resposta chega inteira e passa pelo mesmo leitor, no formato dos pedaços do stream.
+const chatAdapt = d => [{ ...d, choices: (d.choices || []).map(c => ({ ...c, delta: { content: c.message?.content } })) }];
+const anthropicAdapt = d => d.type === 'error' ? [d] : [
+  ...(d.content || []).filter(b => b.type === 'text').map(b => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: b.text } })),
+  ...(d.stop_reason === 'refusal' ? [{ type: 'message_delta', delta: { stop_reason: 'refusal' } }] : [])];
+async function readBody(resp, stream, adapt, onData){
+  if (stream) return readSSE(resp, onData);
+  const txt = await resp.text();
+  aiTick();
+  diag('ia', `resposta sem streaming: ${txt.length} caracteres`);
+  let d;
+  try { d = JSON.parse(txt); } catch { throw new ApiError('A resposta da IA veio cortada. Toque em Tentar de novo.', txt.slice(0, 200)); }
+  for (const x of (adapt ? adapt(d) : (Array.isArray(d) ? d : [d]))) onData(x);
+}
 async function readSSE(resp, onData){
   if (!resp.body) throw new ApiError('O navegador não conseguiu ler a resposta da IA. Tente de novo.', 'resp.body vazio');
   const reader = resp.body.getReader();
@@ -1070,7 +1084,7 @@ const chatMessages = (system, messages) =>
 const deltaText = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && x.type === 'text' && typeof x.text === 'string') ? x.text : '').join('') : '';
 
 /* ---------- Gemini ---------- */
-async function callGemini({ system, messages, json, out, onRetry, signal }){
+async function callGemini({ system, messages, json, out, onRetry, signal, stream = true }){
   if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
   // Modelo escolhido primeiro; se o Google o aposentar (404), tenta os atuais e guarda o que funcionar.
   const chosen = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim();
@@ -1091,7 +1105,7 @@ async function callGemini({ system, messages, json, out, onRetry, signal }){
       ]
     });
   };
-  const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+  const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${stream ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
     body: makeBody(model, withThinking)
@@ -1178,7 +1192,7 @@ async function callGemini({ system, messages, json, out, onRetry, signal }){
     toast(`Modelo atualizado para ${used}.`);
   }
   let blocked = null;
-  await readSSE(resp, d => {
+  await readBody(resp, stream, null, d => {
     if (d.error) blocked = d.error.message || 'Erro da API.';
     if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
     const c = d.candidates?.[0];
@@ -1196,7 +1210,7 @@ async function callGemini({ system, messages, json, out, onRetry, signal }){
 const MISTRAL_TPM = [[/^mistral-large-2512$/i, 250000], [/^ministral/i, 40000], [/^(mistral-large|mistral-medium|mistral-small|magistral)/i, 20000]];
 const mistralTPM = m => { for (const [re, n] of MISTRAL_TPM) if (re.test(m)) return n; return Infinity; };
 const estTokens = (system, messages) => Math.ceil((String(system).length + messages.reduce((a, m) => a + String(m.text).length, 0)) / 3.2);
-async function callMistral({ system, messages, json, out, onRetry, signal }){
+async function callMistral({ system, messages, json, out, onRetry, signal, stream = true }){
   if (!settings.mistralKey) throw new ApiError('Cole sua API Key da Mistral em Configurações.');
   const chosen = (settings.mistralModel || DEFAULT_MISTRAL_MODEL).trim();
   const candidates = [...new Set([chosen, ...MISTRAL_FALLBACKS])];
@@ -1207,11 +1221,11 @@ async function callMistral({ system, messages, json, out, onRetry, signal }){
     candidates.some(m => exhausted.has(m)) ? MISTRAL_GONE_MSG : 'O turno é grande demais para o limite por minuto dos modelos da Mistral escolhidos.',
     `Mistral: ${candidates.join(', ')} — ~${need} tokens`);
   const send = model => {
-    const body = { model, stream: true, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
+    const body = { model, stream, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
     if (json) body.response_format = { type: 'json_object' };
     return fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST', signal,
-      headers: { 'Content-Type': 'application/json', 'Accept': 'text/event-stream', 'Authorization': 'Bearer ' + settings.mistralKey.trim() },
+      headers: { 'Content-Type': 'application/json', 'Accept': stream ? 'text/event-stream' : 'application/json', 'Authorization': 'Bearer ' + settings.mistralKey.trim() },
       body: JSON.stringify(body)
     });
   };
@@ -1270,7 +1284,7 @@ async function callMistral({ system, messages, json, out, onRetry, signal }){
     throw await httpError(resp, 'mistral');
   }
   let err = null;
-  await readSSE(resp, d => {
+  await readBody(resp, stream, chatAdapt, d => {
     if (d.error || d.object === 'error') err = d.error?.message || d.message || 'Erro da Mistral.';
     out.push(deltaText(d.choices?.[0]?.delta?.content));
   });
@@ -1279,10 +1293,10 @@ async function callMistral({ system, messages, json, out, onRetry, signal }){
 }
 
 /* ---------- OpenRouter ---------- */
-async function callOpenRouter({ system, messages, json, out, signal }){
+async function callOpenRouter({ system, messages, json, out, signal, stream = true }){
   if (!settings.openrouterKey) throw new ApiError('Cole sua API Key do OpenRouter em Configurações.');
   const model = (settings.openrouterModel || 'google/gemini-2.5-flash').trim();
-  const body = { model, stream: true, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
+  const body = { model, stream, temperature: 0.95, max_tokens: 8192, messages: chatMessages(system, messages) };
   if (json) body.response_format = { type: 'json_object' };
   const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', signal,
@@ -1292,7 +1306,7 @@ async function callOpenRouter({ system, messages, json, out, signal }){
   diag('ia', `OpenRouter ${model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'openrouter');
   let err = null;
-  await readSSE(resp, d => {
+  await readBody(resp, stream, chatAdapt, d => {
     if (d.error) err = d.error.message || 'Erro do OpenRouter.';
     out.push(deltaText(d.choices?.[0]?.delta?.content));
   });
@@ -1301,11 +1315,11 @@ async function callOpenRouter({ system, messages, json, out, signal }){
 }
 
 /* ---------- Anthropic ---------- */
-async function callAnthropic({ system, messages, out, signal }){
+async function callAnthropic({ system, messages, out, signal, stream = true }){
   if (!settings.anthropicKey) throw new ApiError('Cole sua API Key da Anthropic em Configurações.');
   const body = {
     model: (settings.anthropicModel || 'claude-sonnet-5-5').trim(),
-    max_tokens: 8192, stream: true, system,
+    max_tokens: 8192, stream, system,
     messages: messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
   };
   const resp = await fetch('https://api.anthropic.com/v1/messages', {
@@ -1321,7 +1335,7 @@ async function callAnthropic({ system, messages, out, signal }){
   diag('ia', `Claude ${body.model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'anthropic');
   let err = null;
-  await readSSE(resp, d => {
+  await readBody(resp, stream, anthropicAdapt, d => {
     if (d.type === 'error') err = d.error?.message || 'Erro da Anthropic.';
     if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') out.push(d.delta.text);
     if (d.type === 'message_delta' && d.delta?.stop_reason === 'refusal') err = 'O Claude recusou esta cena.';
@@ -1338,71 +1352,112 @@ const PROVIDERS = { mistral: callMistral, gemini: callGemini, openrouter: callOp
  * Só passa para a próxima IA se a atual falhou ANTES de escrever (nada é duplicado).
  * Parar (signal) interrompe a corrente inteira.
  */
-// Vigia da IA: se nenhum byte chega em AI_IDLE_TIMEOUT (nem uma espera de repetição está correndo),
-// a chamada é cancelada e o erro aparece com "Tentar de novo". Nada gira para sempre.
-// Se uma IA já travou sem responder, a próxima da corrente ganha só AI_NEXT_TIMEOUT (total ~65 s).
-const AI_IDLE_TIMEOUT = 45000, AI_NEXT_TIMEOUT = 20000;
+// Vigia da IA: nada gira para sempre.
+//  · Streaming: se o primeiro byte não chega em AI_STREAM_FIRST, cancela e pede de novo SEM streaming
+//    (no Safari do iPhone o stream às vezes não anda ou só chega no fim). Se isso funcionar, este
+//    aparelho passa a pedir sem streaming por 7 dias.
+//  · Sem streaming: espera a resposta inteira até AI_NOSTREAM_LIMIT.
+//  · Tudo isso cabe em AI_BUDGET de espera "sem nada" por turno (~60 s); depois aparece o erro com
+//    "Tentar de novo". As esperas com contagem na tela (limite por minuto, servidor cheio) não contam.
+//  · Texto parado no meio por AI_IDLE_GAP: cancela e mostra o erro.
+const AI_BUDGET = 60000, AI_STREAM_FIRST = 25000, AI_NOSTREAM_LIMIT = 40000, AI_IDLE_GAP = 30000, AI_MIN_TRY = 8000;
+const LS_NOSTREAM = 'opRpg.semStream.v1';
+const semStreamAqui = () => { try { return Date.now() - (Number(localStorage.getItem(LS_NOSTREAM)) || 0) < 7 * 864e5; } catch { return false; } };
 let aiWatch = null;
+// IA que travou (sem resposta nenhuma) num turno recente: vai para o fim da corrente por 10 min.
+const aiTravadas = {};
 const aiTick = () => aiWatch?.tick();
 const abortError = () => { const e = new Error('Turno interrompido.'); e.name = 'AbortError'; return e; };
 async function callAI({ system, messages, json = true, onText = () => {}, onRetry = () => {}, onProvider = () => {}, signal }){
   const chain = providerChain();
   if (!chain.length) throw new ApiError('Cole uma API Key em Configurações.');
-  diag('ia', `pedido: ${chain.map(p => PROV_NAMES[p]).join(' → ')}`);
+  const travada = p => (aiTravadas[p] || 0) > Date.now();
+  chain.sort((a, b) => travada(a) - travada(b));
+  let semStream = semStreamAqui();
+  let restante = AI_BUDGET;
+  diag('ia', `pedido: ${chain.map(p => PROV_NAMES[p]).join(' → ')} · ${semStream ? 'sem streaming (este aparelho)' : 'streaming'} · ~${Math.round((String(system).length + messages.reduce((a, m) => a + String(m.text).length, 0)) / 1000)} mil caracteres`);
   const fails = [];
-  for (let i = 0; i < chain.length; i++) {
-    const p = chain[i];
-    const out = { text: '', push(t){ if (t) { this.text += t; onText(this.text); } } };
+  // Uma tentativa: um provedor, com ou sem streaming.
+  const tentar = async (p, stream, out) => {
     const inner = new AbortController();
     const passaAbort = () => inner.abort();
     if (signal?.aborted) throw abortError();
     signal?.addEventListener('abort', passaAbort, { once: true });
-    let timer = 0, estourou;
-    const limite = fails.some(f => f.e.timeout) ? AI_NEXT_TIMEOUT : AI_IDLE_TIMEOUT;
+    const limite = Math.min(stream ? AI_STREAM_FIRST : AI_NOSTREAM_LIMIT, restante);
+    let timer = 0, estourou, ultimo = Date.now(), bytes = false;
     const tempo = new Promise((_, rej) => { estourou = rej; });
-    const tick = () => {
+    const arma = ms => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        const s = limite / 1000;
-        diag('ia', `${PROV_NAMES[p]}: nada chegou em ${s} s — cancelado`);
+        const s = Math.round(ms / 1000);
+        diag('ia', `${PROV_NAMES[p]}${stream ? '' : ' (sem streaming)'}: nada chegou em ${s} s — cancelado`);
         estourou(Object.assign(new ApiError(
           out.text ? `${PROV_NAMES[p]} parou de mandar o texto no meio (${s} s sem nada). Toque em Tentar de novo.`
                    : `${PROV_NAMES[p]} não respondeu em ${s} s (internet do celular ou servidor travado). Toque em Tentar de novo.`,
-          `tempo esgotado: ${s} s sem bytes`), { timeout: true }));
+          `tempo esgotado: ${s} s sem bytes${stream ? '' : ' (sem streaming)'}`), { timeout: true, semBytes: !bytes }));
         inner.abort();
-      }, limite);
+      }, ms);
     };
+    // Espera com contagem na tela: reinicia o relógio e não gasta o orçamento.
+    const tick = () => { ultimo = Date.now(); arma(limite); };
+    const chegou = () => { bytes = true; ultimo = Date.now(); arma(AI_IDLE_GAP); };
     // O botão Parar sempre funciona, mesmo que o navegador demore a soltar o pedido.
     const parado = new Promise((_, rej) => signal?.addEventListener('abort', () => rej(abortError()), { once: true }));
-    aiWatch = { tick, signal: inner.signal };
-    tick();
+    aiWatch = { tick: chegou, signal: inner.signal };
+    arma(limite);
+    diag('ia', `${PROV_NAMES[p]}: ${stream ? 'streaming' : 'sem streaming'}, espera até ${Math.round(limite / 1000)} s`);
     try {
-      const model = await Promise.race([
-        PROVIDERS[p]({ system, messages, json, out, signal: inner.signal, onRetry: info => { tick(); onRetry({ ...info, provider: PROV_NAMES[p] }); } }),
+      return await Promise.race([
+        PROVIDERS[p]({ system, messages, json, out, stream, signal: inner.signal, onRetry: info => { tick(); onRetry({ ...info, provider: PROV_NAMES[p] }); } }),
         tempo, parado
       ]);
-      if (!out.text.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
-      callAI.last = { provider: p, model };
-      diag('ia', `${PROV_NAMES[p]} (${model}) respondeu: ${out.text.length} caracteres`);
-      onProvider(PROV_NAMES[p], model);
-      return out.text;
-    } catch (e) {
-      if (signal?.aborted) { diag('ia', 'parado pelo jogador'); throw abortError(); }
-      if (e?.name === 'AbortError') e = new ApiError(`${PROV_NAMES[p]} foi cancelada. Toque em Tentar de novo.`, 'cancelado');
-      diag('ia', `${PROV_NAMES[p]} falhou: ${e.message}${e.detail ? ' | ' + e.detail : ''}`);
-      if (out.text.trim()) throw e;   // já estava escrevendo: não recomeça em outra IA
-      fails.push({ p, e });
-      if (i + 1 < chain.length) onRetry({ kind: 'provider', provider: PROV_NAMES[p], next: PROV_NAMES[chain[i + 1]] });
     } finally {
       clearTimeout(timer);
+      if (!bytes) restante -= Date.now() - ultimo;
       signal?.removeEventListener('abort', passaAbort);
-      if (aiWatch?.tick === tick) aiWatch = null;
+      if (aiWatch?.tick === chegou) aiWatch = null;
       inner.abort();   // solta qualquer pedido que ainda esteja pendurado
     }
+  };
+  for (let i = 0; i < chain.length; i++) {
+    const p = chain[i];
+    let out = null;
+    for (const stream of semStream ? [false] : [true, false]) {
+      if (restante < AI_MIN_TRY) break;
+      if (!stream && out) onRetry({ kind: 'nostream', provider: PROV_NAMES[p] });
+      out = { text: '', push(t){ if (t) { this.text += t; onText(this.text); } } };
+      try {
+        const model = await tentar(p, stream, out);
+        if (!out.text.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
+        if (!stream && !semStreamAqui()) {
+          try { localStorage.setItem(LS_NOSTREAM, String(Date.now())); } catch {}
+          diag('ia', 'o streaming não anda neste aparelho: próximos turnos vêm sem streaming');
+        }
+        callAI.last = { provider: p, model, stream };
+        delete aiTravadas[p];
+        diag('ia', `${PROV_NAMES[p]} (${model}${stream ? '' : ', sem streaming'}) respondeu: ${out.text.length} caracteres`);
+        onProvider(PROV_NAMES[p], model);
+        return out.text;
+      } catch (e) {
+        if (signal?.aborted) { diag('ia', 'parado pelo jogador'); throw abortError(); }
+        if (e?.name === 'AbortError') e = new ApiError(`${PROV_NAMES[p]} foi cancelada. Toque em Tentar de novo.`, 'cancelado');
+        diag('ia', `${PROV_NAMES[p]} falhou: ${e.message}${e.detail ? ' | ' + e.detail : ''}`);
+        if (out.text.trim()) throw e;   // já estava escrevendo: não recomeça (nada é duplicado)
+        fails.push({ p, e });
+        if (e.timeout && e.semBytes) aiTravadas[p] = Date.now() + 10 * 60e3;
+        // Stream que não mandou nem um byte: o problema é o streaming neste aparelho → tenta sem.
+        if (stream && e.timeout && e.semBytes) { semStream = true; continue; }
+        break;   // outro erro: a próxima IA da corrente assume
+      }
+    }
+    if (restante < AI_MIN_TRY) { diag('ia', 'tempo de espera do turno esgotado'); break; }
+    if (i + 1 < chain.length) onRetry({ kind: 'provider', provider: PROV_NAMES[p], next: PROV_NAMES[chain[i + 1]] });
   }
-  if (fails.length === 1) throw fails[0].e;
+  if (!fails.length) throw new ApiError('A IA não respondeu a tempo. Toque em Tentar de novo.');
+  const ultimas = fails.filter((f, k) => !fails.slice(k + 1).some(g => g.p === f.p));   // uma linha por IA
+  if (ultimas.length === 1) throw ultimas[0].e;
   throw new ApiError(
-    fails.map(f => `${PROV_NAMES[f.p]}: ${f.e.message}`).join('\n'),
+    ultimas.map(f => `${PROV_NAMES[f.p]}: ${f.e.message}`).join('\n'),
     fails.map(f => `${PROV_NAMES[f.p]}: ${f.e.detail || f.e.message}`).join('\n'));
 }
 
@@ -1581,6 +1636,7 @@ async function runTurn(userMsg, displayText){
 }
 // Texto da espera enquanto a IA é chamada de novo.
 function retryText(i = {}){
+  if (i.kind === 'nostream') return `${i.provider} não começou a responder — pedindo a resposta inteira de uma vez`;
   if (i.kind === 'provider') return `${i.provider} não respondeu — passando para ${i.next}`;
   if (i.kind === 'minute') return `Limite por minuto — tentando em ${i.seconds}s…`;
   if (i.kind === 'day') return `A cota de hoje do ${i.model} acabou — tentando o ${i.next}`;
