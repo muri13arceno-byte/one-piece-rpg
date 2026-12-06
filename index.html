@@ -525,7 +525,8 @@ const MEMORIA_CADA = 10;                // a cada 10 turnos o próprio turno ree
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
 const OUT_TOKENS = 2048, OUT_TOKENS_GRANDE = 2400;   // resposta: turno normal / abertura e turno com memória
 const OUT_TOKENS_MIN = 1800, TOTAL_MAX = 8000;       // a resposta nunca fica menor que isso; entrada + resposta ≤ 8 mil
-const ENC_ORCAMENTO = 4000;             // caracteres da Enciclopédia por turno (~1.050 tokens)
+const ENC_ORCAMENTO = 3000;             // caracteres dos verbetes da Enciclopédia por turno (~800 tokens)
+const ENC_INDICE = 1300;                // índice curto: nome + aparência (~350 tokens)
 const FICHA_ORCAMENTO = 2600;           // caracteres da Ficha resumida, fora as técnicas
 const tok = n => Math.round(Number(n || 0) / CHARS_POR_TOKEN);
 const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance', 'Namoro'];
@@ -606,6 +607,9 @@ const newState = () => ({
   resumo: '',          // memória da jornada (reescrita pela IA a cada MEMORIA_CADA turnos)
   fatos: [],           // fatos permanentes que a IA devolve a cada turno, até entrarem na memória
   emCena: [],          // nomes reais de quem estava em cena no último turno (escolhe os verbetes da Enciclopédia)
+  proximos: [],        // nomes que a IA pretende trazer à cena (verbetes vão no próximo pedido)
+  cena: '',            // retrato curto da cena atual (quem está onde, objetos, feridos, clima)
+  descricoes: {},      // oculto: {"descrição usada na narração": "nome real"} de quem Murilo não conhece
   memV2: true,         // save já no formato de memória por fatos
   memoriaPendente: false,
   historico: [],       // [{role:'user'|'model', text}]; só os últimos HIST_TURNS vão à IA
@@ -627,19 +631,19 @@ REGRAS
 6. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
 7. Tempo contínuo; só salta quando o jogador manda (descanso, viagem, treino, espera), interrompendo se algo importante acontecer. "dia" nunca volta.
 8. Controle quem está em cena (quantos, onde, vivos, caídos, mortos); ninguém some sem motivo. Aparência canônica fiel; na dúvida, omita o detalhe.
-9. Mundo vivo: Marinha investiga, inimigos se vingam, notícias circulam, o cânone segue; só entra em cena quando Murilo poderia perceber.
-10. Ritmo de One Piece: força, fama e aliados vêm devagar; recompensa só se alguém relata à Marinha; um passo da história por turno.
-11. SUIGIN SUIGIN NO MI (Logia do mercúrio): Murilo é humano comum. Ataque sem Haki atravessa o corpo líquido sem ferir. Haki do Armamento o atinge em qualquer forma; mar, água do mar e Kairoseki anulam a fruta (aí sangra, quebra e morre como qualquer um; não nada). Só usa as técnicas de "tecnicas" do Dossiê. Técnica nova só nasce na história (treino, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante. Despertar só no Novo Mundo, com Haki desperto.
-12. STAMINA (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. <50 lento, <25 erra golpes, 0 desaba.
-13. HAKI: progresso 0–100 oculto; suba 0–10 por turno só em situação-limite, treino intenso ou quase-morte (Conquistador raríssimo); só desperta em 100.
-14. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; pode regredir. A pessoa reage pela personalidade canônica (pode recusar); traz ciúme, rivais e perigo. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): corte a cena.
+9. Mundo vivo (Marinha investiga, inimigos se vingam, notícias circulam, o cânone segue), só quando Murilo poderia perceber. Ritmo de One Piece: força, fama e aliados vêm devagar; recompensa só se alguém relata; um passo por turno.
+10. SUIGIN SUIGIN NO MI (Logia do mercúrio): Murilo é humano comum. Ataque sem Haki atravessa o corpo líquido sem ferir. Haki do Armamento o atinge em qualquer forma; mar, água do mar e Kairoseki anulam a fruta (aí sangra, quebra e morre como qualquer um; não nada). Só usa as técnicas de "tecnicas" do Dossiê. Técnica nova só nasce na história (treino, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante. Despertar só no Novo Mundo, com Haki desperto.
+11. STAMINA (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. <50 lento, <25 erra golpes, 0 desaba.
+12. HAKI: progresso 0–100 oculto; suba 0–10 por turno só em situação-limite, treino intenso ou quase-morte (Conquistador raríssimo); só desperta em 100.
+13. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; pode regredir. A pessoa reage pela personalidade canônica (pode recusar); traz ciúme, rivais e perigo. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): corte a cena.
+14. Quem não tem verbete neste pedido entra só pela aparência, sem inventar personalidade, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
 GANCHO OCULTO: Arlong derrotado e o Capitão Nezumi (16ª Filial) livre → ele vem confiscar o tesouro; se sair humilhado e escapar, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões). Morto ou preso → a Marinha investiga.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
-{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"}},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"morte":false,"causaMorte":"","acoes":[]}
+{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"}},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","morte":false,"causaMorte":"","acoes":[]}
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—".
 - "narrativa": 4 a 6 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
-- "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto).
+- "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "acoes": 4 opções de até 12 palavras, variadas. "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
@@ -719,6 +723,9 @@ function normalizeState(s){
   out.fatos = Array.isArray(s.fatos) ? s.fatos.map(String).filter(x => x.trim()).slice(-30) : [];
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
   out.memoriaPendente = !!s.memoriaPendente;
+  out.proximos = Array.isArray(s.proximos) ? s.proximos.map(String).slice(0, 6) : [];
+  out.cena = typeof s.cena === 'string' ? s.cena.slice(0, 700) : '';
+  out.descricoes = s.descricoes && typeof s.descricoes === 'object' && !Array.isArray(s.descricoes) ? s.descricoes : {};
   if (!s.memV2) {
     // Save de antes da memória por fatos: os turnos antigos que só estavam no histórico viram uma lista
     // local (títulos e marcos dos capítulos) e o próximo turno pede à IA que reescreva a memória.
@@ -1495,7 +1502,7 @@ function medirPedido(system, hist, acao, maxOut){
   ultimoPedido = {
     entrada: tok(String(system).length + histChars + String(acao).length),
     fixa: tok(String(system).length), regras: tok(p.regras), ficha: tok(p.ficha), enciclopedia: tok(p.enciclopedia),
-    memoria: tok(p.memoria), dossie: tok(p.dossie), historico: tok(histChars), acao: tok(String(acao).length), maxOut
+    memoria: tok(p.memoria), dossie: tok((p.dossie || 0) + (p.cena || 0)), historico: tok(histChars), acao: tok(String(acao).length), maxOut
   };
   diag('pedido', `~${ultimoPedido.entrada} tokens de entrada (fixa ~${ultimoPedido.fixa}, histórico ~${ultimoPedido.historico}) + resposta até ${maxOut}`);
   return ultimoPedido;
@@ -1626,6 +1633,49 @@ function consertaJSON(s){
   }
   return out;
 }
+/* JSON cortado no meio (a resposta parou antes do fim): fecha aspas, listas e chaves abertas.
+   Tenta do ponto mais tardio para trás, cortando no último item completo. */
+function fechaJSON(t){
+  const a = String(t || '').indexOf('{');
+  if (a < 0) return null;
+  const s = t.slice(a);
+  const pilha = [], cortes = [];
+  let dentro = false, esc = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (dentro) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') dentro = false; continue; }
+    if (c === '"') dentro = true;
+    else if (c === '{' || c === '[') pilha.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') pilha.pop();
+    else if (c === ',') cortes.push([i, pilha.slice()]);
+  }
+  const fecha = p => p.slice().reverse().join('');
+  const tentativas = [[s + (dentro ? '"' : ''), pilha]];
+  for (let k = cortes.length - 1; k >= 0 && tentativas.length < 40; k--) tentativas.push([s.slice(0, cortes[k][0]), cortes[k][1]]);
+  for (const [corpo, p] of tentativas) {
+    try { const o = JSON.parse(consertaJSON(corpo + fecha(p))); if (o && typeof o === 'object') return o; } catch {}
+  }
+  return null;
+}
+// Lê o JSON do turno (inteiro, consertado ou salvo do corte). Campos novos são opcionais.
+function leTurno(full){
+  let obj = extractJSON(full), salvo = false;
+  if (!obj) { obj = fechaJSON(full); salvo = !!obj; }
+  if (!obj || typeof obj !== 'object') return null;
+  if (typeof obj.narrativa === 'string') obj.narrativa = obj.narrativa.split(/\n+/).filter(x => x.trim());
+  if (!Array.isArray(obj.narrativa)) return null;
+  obj.narrativa = obj.narrativa.map(String).filter(x => x.trim());
+  if (salvo) {
+    // Parou no meio da narrativa: o último parágrafo pode estar cortado.
+    if (!Array.isArray(obj.acoes) && obj.narrativa.length > 1 && !/[.!?…"”»)]\s*$/.test(obj.narrativa[obj.narrativa.length - 1])) obj.narrativa.pop();
+    if (obj.narrativa.length < 2) return null;
+    diag('turno', `JSON cortado salvo: ${obj.narrativa.length} parágrafos${Array.isArray(obj.acoes) ? '' : ', sem ações'}`);
+  }
+  if (!obj.narrativa.length) return null;
+  if (!Array.isArray(obj.acoes)) obj.acoes = typeof obj.acoes === 'string' ? [obj.acoes] : [];
+  return obj;
+}
+const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, com "analise", "estado", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos) e "acoes".';
 function partialString(buf, key){
   const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
   if (!m) return null;
@@ -1720,7 +1770,7 @@ function fichaCompacta(){
     pega(/origem/, 300);
     pega(/personalidade|postura|jeito/, 480);
     pega(/aparencia|vestimenta/, 330);
-    // "Corpo e limites" já está nas regras (regra 11).
+    // "Corpo e limites" já está nas regras (regra 10).
   }
   const { lista, livre } = tecnicasDaFicha();
   if (!livre && lista !== TECNICAS_PADRAO) {
@@ -1755,6 +1805,8 @@ function encicloVerbetes(txt){
         cur = { ordem: n++, sec: sec.titulo, palavrasSec, geral, texto: l.trim(), chaves: [] };
         const m = !geral && l.match(/^\*\s+([^:]{2,70}?)\s*(?:\([^)]*\))?\s*:/);
         if (m) {
+          cur.nome = m[1].trim();
+          cur.par = (l.match(/^\*\s+[^:(]{2,70}?\s*\(([^)]*)\)\s*:/) || [])[1] || '';
           for (let peca of m[1].split(/\s*(?:&|,|\/|\se\s)\s*/)) {
             peca = peca.replace(/\(.*$/, '').trim();
             if (peca.length < 3) continue;
@@ -1779,9 +1831,11 @@ function encicloRelevante(acao){
   const itens = encicloVerbetes(txt);
   const d = state.dossie, c = d.cronica || {};
   const caps = state.capitulos.filter(x => x && x.tipo === 'cap').slice(-HIST_TURNS);
+  // Quem o jogador citou só pela aparência: 1) mapa de descrições que a IA devolve; 2) busca por palavras nos verbetes.
+  const alvos = quemPelaAparencia(acao, itens);
   // Cada fonte tem um peso: quem está em cena vem primeiro.
   const fontes = [
-    [6, [...(state.emCena || []), acao || ''].join(' | ')],
+    [6, [...(state.emCena || []), ...(state.proximos || []), ...alvos, acao || ''].join(' | ')],
     [5, [...(d.conhecidos || []), d.romance?.relacionamento, ...(c.vinculos || []).slice(-8)].join(' | ')],
     [4, caps.map(x => `${x.titulo} ${(x.narrativa || []).join(' ')} ${(x.eventos || []).join(' ')}`).join(' | ') + ' | ' + (state.fatos || []).join(' | ')],
     [3, [...(c.mortos || []).slice(-8), ...(c.alteracoes || []).slice(-6)].join(' | ')],
@@ -1817,14 +1871,75 @@ function encicloRelevante(acao){
     if (longo.length > par[1].length && total - par[1].length + longo.length <= ENC_ORCAMENTO) { total += longo.length - par[1].length; par[1] = longo; }
   }
   for (const it of escolhidos) if (nota.get(it) < 3) { const t = cortaTexto(it.texto, 300); if (cabe(t)) { fica.push([it, t]); total += t.length + 1; } }
-  if (!fica.length) return '';
   fica.sort((a, b) => a[0].ordem - b[0].ordem);
   let out = '', sec = '';
   for (const [it, t] of fica) {
     if (it.sec !== sec) { sec = it.sec; out += `\n[${sec.replace(/^\d+\.\s*/, '')}]\n`; }
     out += t + '\n';
   }
-  return out.trim();
+  const indice = encicloIndice(itens, new Set(fica.map(x => x[0].nome).filter(Boolean)), nota, local);
+  return out.trim() + (indice ? `\n\nÍNDICE (quem mais existe, com aparência; sem verbete neste pedido):\n${indice}` : '');
+}
+
+/* Índice curto: nome + 3–6 palavras de aparência, priorizando o arco atual. */
+function encicloIndice(itens, jaVeio, nota, local){
+  const aparencia = new Map();
+  for (const it of itens) if (it.nome && /apar[eê]ncia/i.test(it.sec)) for (const k of it.chaves) if (!aparencia.has(k)) aparencia.set(k, it.texto.replace(/^\*\s+[^:]+:\s*/, ''));
+  const curto = t => String(t).replace(/\([^)]*\)/g, '').replace(/^[\s·]*(Em 1522|Jeito[^:]*):\s*/i, '').split(/[;.]/)[0].split(/\s+/).filter(Boolean).slice(0, 6).join(' ').replace(/,$/, '');
+  const pessoas = itens.filter(it => it.nome && !it.geral && !/apar[eê]ncia/i.test(it.sec) && !jaVeio.has(it.nome));
+  const prio = it => (nota.get(it) || 0) * 10 + (it.palavrasSec.some(w => temPalavra(local, w)) ? 5 : 0);
+  const ordem = [...pessoas].sort((a, b) => prio(b) - prio(a) || a.ordem - b.ordem);
+  const fica = [];
+  let total = 0;
+  for (const it of ordem) {
+    const ap = it.chaves.map(k => aparencia.get(k)).find(Boolean) || it.par.replace(/^\d+\s*anos,?\s*/i, '') || it.texto.replace(/^\*\s+[^:]+:\s*/, '');
+    const linha = `${it.nome} — ${curto(ap)}`;
+    if (total + linha.length + 2 > ENC_INDICE) continue;
+    fica.push([it, linha]); total += linha.length + 2;
+  }
+  fica.sort((a, b) => a[0].ordem - b[0].ordem);
+  const grupos = [];
+  for (const [it, linha] of fica) {
+    const sec = it.sec.replace(/^\d+\.\s*/, '').split(/\s[—(]/)[0].trim();
+    if (!grupos.length || grupos[grupos.length - 1][0] !== sec) grupos.push([sec, []]);
+    grupos[grupos.length - 1][1].push(linha);
+  }
+  return grupos.map(([sec, ls]) => `[${sec}] ${ls.join('; ')}`).join('\n');
+}
+
+/* Quem o jogador citou pela aparência ("falo com o cara do chapéu de cata-vento").
+   1) Mapa de descrições que a IA devolve a cada turno; 2) se nada casar, busca as palavras nos verbetes. */
+const DESC_PARADAS = new Set(['o','a','os','as','um','uma','uns','umas','de','do','da','dos','das','com','sem','em','no','na','nos','nas','e','ou','que','para','pro','pra','por','pelo','pela','ao','aos','se','me','te','lhe','ele','ela','eles','elas','seu','sua','meu','minha','esse','essa','este','esta','aquele','aquela','cara','homem','mulher','garota','garoto','rapaz','moca','menina','menino','velho','velha','sujeito','tipo','pessoa','falo','fala','falar','pergunto','perguntar','olho','vou','ataco','atacar','chego','digo','ainda','muito','bem','mais','perto','ali','aqui','la']);
+const palavrasDesc = t => uniq(semAcento(t).split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !DESC_PARADAS.has(w)));
+function quemPelaAparencia(acao, itens){
+  const ws = new Set(palavrasDesc(acao));
+  quemPelaAparencia.ultimo = { mapa: [], busca: [] };
+  if (!ws.size) return [];
+  const achou = [];
+  for (const [desc, nome] of Object.entries(state.descricoes || {})) {
+    const pd = palavrasDesc(desc);
+    const hits = pd.filter(w => ws.has(w)).length;
+    if (hits >= 2 || (hits === 1 && (pd.length === 1 || pd.some(w => ws.has(w) && w.length >= 7)))) achou.push(String(nome));
+  }
+  let busca = [];
+  const acaoN = semAcento(acao);
+  const citouNome = itens.some(it => it.chaves.some(k => temPalavra(acaoN, k)));
+  if (!achou.length && !citouNome) {
+    // Pontua cada personagem pelas palavras da ação que aparecem nos verbetes dele (inclusive o de aparência).
+    const pontos = new Map();
+    for (const it of itens) if (it.nome && !it.geral) {
+      const t = semAcento(it.texto);
+      const k = semAcento(it.nome).replace(/^capitao\s+/, '');
+      const p = pontos.get(k) || { ws: new Set(), nome: it.nome };
+      for (const w of ws) if (w.length >= 4 && temPalavra(t, w)) p.ws.add(w);
+      pontos.set(k, p);
+    }
+    const top = [...pontos.values()].map(p => ({ n: p.ws.size, nome: p.nome })).sort((a, b) => b.n - a.n);
+    if (top[0] && top[0].n >= 2 && (!top[1] || top[0].n > top[1].n)) busca = [top[0].nome];
+    else if (top[1] && top[1].n >= 2 && top[0].n === top[1].n && (!top[2] || top[2].n < top[1].n)) busca = [top[0].nome, top[1].nome];
+  }
+  quemPelaAparencia.ultimo = { mapa: achou, busca };
+  return [...achou, ...busca];
 }
 
 function dossieCompacto(){
@@ -1843,21 +1958,24 @@ function dossieCompacto(){
   ].join('\n');
 }
 
-const ENC_CABECALHO = 'Trechos da Enciclopédia para esta cena (psicologia, voz, aparência oficial, onde cada um está em 1522). Murilo NÃO sabe nada disto. A cronologia é o que aconteceria sem interferência: nunca a anuncie.';
+const ENC_CABECALHO = 'Verbetes desta cena (psicologia, voz, aparência, onde estão em 1522). Murilo não sabe nada disto; a cronologia é o que aconteceria sem interferência, nunca a anuncie.';
 function buildSystem(acao = ''){
   const ficha = fichaCompacta();
   const enc = encicloRelevante(acao);
   const nomes = state.dossie.conhecidos || [];
-  const mem = [state.resumo ? state.resumo : '', state.fatos.length ? 'Fatos recentes:\n- ' + state.fatos.slice(-FATOS_MAX).join('\n- ') : ''].filter(Boolean).join('\n\n');
+  const descs = Object.entries(state.descricoes || {}).slice(-12);
+  const mem =[state.resumo ? state.resumo : '', state.fatos.length ? 'Fatos recentes:\n- ' + state.fatos.slice(-FATOS_MAX).join('\n- ') : ''].filter(Boolean).join('\n\n');
   const partes = {
     regras: RULES,
     ficha: ficha ? `\n\n## MURILO VANCE (Ficha resumida; prioridade sobre o resto)\n${ficha}` : `\n\n## MURILO VANCE\n${MURILO_PADRAO}`,
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
-    dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`
+    dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`,
+    cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${state.cena}` : '')
+      + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${descs.map(([k, v]) => `${k} = ${v}`).join('; ')}` : '')
   };
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
-  return partes.regras + partes.ficha + partes.enciclopedia + partes.memoria + partes.dossie;
+  return partes.regras + partes.ficha + partes.enciclopedia + partes.memoria + partes.dossie + partes.cena;
 }
 // Pedido de memória que vai junto com o turno normal (nenhum pedido extra).
 function memoriaDevida(){
@@ -1931,20 +2049,24 @@ async function runTurn(userMsg, displayText){
     const entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
     const maxOut = clamp(TOTAL_MAX - entrada, OUT_TOKENS_MIN, pedirMemoria || !state.turno ? OUT_TOKENS_GRANDE : OUT_TOKENS);
     medirPedido(system, hist, messages[messages.length - 1].text, maxOut);
-    const full = await callAI({
-      system, messages, json: true, maxOut, signal: controller.signal,
+    const pedir = msgs => callAI({
+      system, messages: msgs, json: true, maxOut, signal: controller.signal,
       onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
       onProvider: nome => { narrador = nome; },
       onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
+    let obj = leTurno(await pedir(messages));
     if (raf) cancelAnimationFrame(raf);
-
-    const obj = extractJSON(full);
-    if (obj && typeof obj.narrativa === 'string') obj.narrativa = obj.narrativa.split(/\n+/).filter(x => x.trim());
-    if (obj && !Array.isArray(obj.acoes)) obj.acoes = typeof obj.acoes === 'string' ? [obj.acoes] : [];
-    if (!obj || !Array.isArray(obj.narrativa) || !obj.narrativa.length) {
-      throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
+    if (!obj) {
+      // JSON quebrado que nem o conserto salvou: refaz UMA vez com um lembrete curto do formato.
+      diag('turno', 'resposta fora do formato: pedindo de novo (1 vez)');
+      lastBuf = ''; raf = 0;
+      chEl.innerHTML = `<div class="loading">A resposta veio fora do formato — pedindo de novo <i>…</i></div>`;
+      const ult = messages[messages.length - 1];
+      obj = leTurno(await pedir([...messages.slice(0, -1), { role: 'user', text: ult.text + FORMATO_LEMBRETE }]));
+      if (raf) cancelAnimationFrame(raf);
     }
+    if (!obj) throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
     applyTurn(obj, userMsg, displayText, narrador, pedirMemoria);
     chEl.remove(); if (actEl) actEl.remove();
     const items = state.capitulos.slice(displayText ? -2 : -1);
@@ -2045,7 +2167,17 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   const fatos = (Array.isArray(obj.fatos) ? obj.fatos : obj.fatos ? [obj.fatos] : [])
     .map(x => String(x ?? '').trim()).filter(x => x && !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3).map(x => `Dia ${dossie.dia}: ${x.slice(0, 220)}`);
   state.fatos = uniq([...(state.fatos || []), ...fatos]).slice(-30);
-  if (Array.isArray(obj.emCena)) state.emCena = uniq(obj.emCena.map(String)).slice(0, 12);
+  // Quem esteve em cena fica mais um turno na lista (a IA pode tê-lo citado no capítulo anterior).
+  if (Array.isArray(obj.emCena)) state.emCena = uniq([...obj.emCena.map(String), ...(state.emCena || [])]).slice(0, 14);
+  state.proximos = Array.isArray(obj.proximos) ? uniq(obj.proximos.map(String)).slice(0, 6) : [];
+  if (typeof obj.cena === 'string' && obj.cena.trim()) state.cena = obj.cena.trim().slice(0, 700);
+  // Mapa oculto de descrições: entra o que veio; sai quem Murilo já conhece pelo nome; guarda as 20 mais novas.
+  const desc = Object.assign({}, state.descricoes || {});
+  if (obj.descricoes && typeof obj.descricoes === 'object' && !Array.isArray(obj.descricoes))
+    for (const [k, v] of Object.entries(obj.descricoes)) if (String(k).trim() && String(v ?? '').trim()) { delete desc[k]; desc[String(k).trim().slice(0, 80)] = String(v).trim().slice(0, 60); }
+  const sabe = (dossie.conhecidos || []).map(semAcento);
+  for (const [k, v] of Object.entries(desc)) { const n = semAcento(v); if (sabe.some(c => c && (c.includes(n) || n.includes(c)))) delete desc[k]; }
+  state.descricoes = Object.fromEntries(Object.entries(desc).slice(-20));
   const memoria = typeof obj.memoria === 'string' ? obj.memoria.trim() : '';
   if (memoria.length > 80) {
     state.resumo = memoria.slice(0, 4000);
