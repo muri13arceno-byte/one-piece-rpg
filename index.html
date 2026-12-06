@@ -422,6 +422,12 @@ button:disabled{cursor:not-allowed;opacity:.4}
 
 
     <div class="field">
+      <label for="compressAt">Comprimir memória automaticamente a cada (turnos)</label>
+      <input type="number" id="compressAt" min="5" max="50" step="1">
+      <div class="help">A memória é reescrita dentro do próprio turno, sem gastar pedido extra. Padrão: 10.</div>
+    </div>
+
+    <div class="field">
       <label class="check"><input type="checkbox" id="showHaki"> Mostrar barras de progresso do Haki</label>
     </div>
 
@@ -479,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.11';
+const GAME_VERSION = '2026-12-06.12';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -521,12 +527,14 @@ const SAVE_VERSION = 1;
 const CHARS_POR_TOKEN = 3.8;
 const HIST_TURNS = 2;                   // turnos completos enviados na íntegra a cada ação
 const HIST_GUARDA = 20;                 // mensagens guardadas no save (para o botão Comprimir memória)
-const MEMORIA_CADA = 10;                // a cada 10 turnos o próprio turno reescreve a memória (sem pedido extra)
+const MEMORIA_CADA = 10;                // padrão: a cada 10 turnos o próprio turno reescreve a memória (sem pedido extra)
+const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
 const OUT_TOKENS = 2048, OUT_TOKENS_GRANDE = 2400;   // resposta: turno normal / abertura e turno com memória
 const OUT_TOKENS_MIN = 1800, TOTAL_MAX = 8000;       // a resposta nunca fica menor que isso; entrada + resposta ≤ 8 mil
-const ENC_ORCAMENTO = 3000;             // caracteres dos verbetes da Enciclopédia por turno (~800 tokens)
-const ENC_INDICE = 1300;                // índice curto: nome + aparência (~350 tokens)
+const ENC_ORCAMENTO = 2300;             // caracteres dos verbetes da Enciclopédia por turno (~600 tokens)
+const ENC_APARENCIA = 1400;             // linhas fixas de aparência de quem está em cena (~370 tokens)
+const ENC_INDICE = 1050;                // índice curto: nome + aparência (~280 tokens)
 const FICHA_ORCAMENTO = 2600;           // caracteres da Ficha resumida, fora as técnicas
 const tok = n => Math.round(Number(n || 0) / CHARS_POR_TOKEN);
 const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance', 'Namoro'];
@@ -540,6 +548,8 @@ const MISTRAL_FALLBACKS = ['mistral-large-2512'];
 const migrateSettings = s => {
   // Modelos que o Google já aposentou para contas novas: trocados pelo padrão atual.
   if (/^gemini-(1|2)\./i.test(String(s.geminiModel || ''))) s.geminiModel = DEFAULT_GEMINI_MODEL;
+  // O campo de memória agora atualiza a memória dentro do turno: o antigo padrão (30) vira 10, uma vez só.
+  if (!s.memoriaCadaV2) { if (!s.compressAt || Number(s.compressAt) === 30) s.compressAt = MEMORIA_CADA; s.memoriaCadaV2 = true; }
   // Na primeira vez que aparece uma key da Mistral, ela vira a IA principal (uma vez só; depois vale a escolha).
   if (String(s.mistralKey || '').trim() && !s.mistralPadrao) { s.provider = 'mistral'; s.mistralPadrao = true; }
   return s;
@@ -551,6 +561,7 @@ const DEFAULT_SETTINGS = {
   openrouterKey: '', openrouterModel: 'google/gemini-2.5-flash',
   anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
   ctxFicha: '', ctxEnciclo: '',
+  compressAt: MEMORIA_CADA,
   showHaki: false,
   atualizadoEm: 0
 };
@@ -606,6 +617,7 @@ const newState = () => ({
   dossie: DEFAULT_DOSSIE(),
   resumo: '',          // memória da jornada (reescrita pela IA a cada MEMORIA_CADA turnos)
   fatos: [],           // fatos permanentes que a IA devolve a cada turno, até entrarem na memória
+  emCenaAnt: [],       // quem estava em cena no turno anterior
   emCena: [],          // nomes reais de quem estava em cena no último turno (escolhe os verbetes da Enciclopédia)
   proximos: [],        // nomes que a IA pretende trazer à cena (verbetes vão no próximo pedido)
   cena: '',            // retrato curto da cena atual (quem está onde, objetos, feridos, clima)
@@ -630,13 +642,14 @@ REGRAS
 5. NPCs só sabem o que poderiam saber; Murilo é um desconhecido e não sabe o futuro do cânone.
 6. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
 7. Tempo contínuo; só salta quando o jogador manda (descanso, viagem, treino, espera), interrompendo se algo importante acontecer. "dia" nunca volta.
-8. Controle quem está em cena (quantos, onde, vivos, caídos, mortos); ninguém some sem motivo. Aparência canônica fiel; na dúvida, omita o detalhe.
+8. Controle quem está em cena (quantos, onde, vivos, caídos, mortos); ninguém some sem motivo. Use exatamente as linhas de APARÊNCIA: nunca troque cor de cabelo, olhos ou pele, roupa, cicatrizes ou espécie; na dúvida, não descreva o detalhe.
 9. Mundo vivo (Marinha investiga, inimigos se vingam, notícias circulam, o cânone segue), só quando Murilo poderia perceber. Ritmo de One Piece: força, fama e aliados vêm devagar; recompensa só se alguém relata; um passo por turno.
 10. SUIGIN SUIGIN NO MI (Logia do mercúrio): Murilo é humano comum. Ataque sem Haki atravessa o corpo líquido sem ferir. Haki do Armamento o atinge em qualquer forma; mar, água do mar e Kairoseki anulam a fruta (aí sangra, quebra e morre como qualquer um; não nada). Só usa as técnicas de "tecnicas" do Dossiê. Técnica nova só nasce na história (treino, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante. Despertar só no Novo Mundo, com Haki desperto.
 11. STAMINA (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. <50 lento, <25 erra golpes, 0 desaba.
 12. HAKI: progresso 0–100 oculto; suba 0–10 por turno só em situação-limite, treino intenso ou quase-morte (Conquistador raríssimo); só desperta em 100.
 13. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; pode regredir. A pessoa reage pela personalidade canônica (pode recusar); traz ciúme, rivais e perigo. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): corte a cena.
-14. Quem não tem verbete neste pedido entra só pela aparência, sem inventar personalidade, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
+14. SANGUE: o sangue de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou de outra cor. Corpo de mercúrio não sangra: golpe sem Haki atravessa e só respinga mercúrio prateado que volta ao corpo; o corpo REAL de Murilo (Haki, Kairoseki, mar) sangra vermelho.
+15. Quem não tem verbete neste pedido entra só pela aparência, sem inventar personalidade, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
 GANCHO OCULTO: Arlong derrotado e o Capitão Nezumi (16ª Filial) livre → ele vem confiscar o tesouro; se sair humilhado e escapar, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões). Morto ou preso → a Marinha investiga.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
@@ -722,6 +735,7 @@ function normalizeState(s){
   out.resumo = typeof s.resumo === 'string' ? s.resumo : '';
   out.fatos = Array.isArray(s.fatos) ? s.fatos.map(String).filter(x => x.trim()).slice(-30) : [];
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
+  out.emCenaAnt = Array.isArray(s.emCenaAnt) ? s.emCenaAnt.map(String).slice(0, 12) : [];
   out.memoriaPendente = !!s.memoriaPendente;
   out.proximos = Array.isArray(s.proximos) ? s.proximos.map(String).slice(0, 6) : [];
   out.cena = typeof s.cena === 'string' ? s.cena.slice(0, 700) : '';
@@ -1766,9 +1780,9 @@ function fichaCompacta(){
       const corpo = sec.linhas.map(l => l.trim()).filter(Boolean).join('\n');
       if (corpo) partes.push(`${sec.titulo.replace(/^\d+\.\s*/, '')}:\n${cortaTexto(corpo, max)}`);
     };
-    pega(/dados/, 520);
-    pega(/origem/, 300);
-    pega(/personalidade|postura|jeito/, 480);
+    pega(/dados/, 450);
+    pega(/origem/, 220);
+    pega(/personalidade|postura|jeito/, 380);
     pega(/aparencia|vestimenta/, 330);
     // "Corpo e limites" já está nas regras (regra 10).
   }
@@ -1835,7 +1849,7 @@ function encicloRelevante(acao){
   const alvos = quemPelaAparencia(acao, itens);
   // Cada fonte tem um peso: quem está em cena vem primeiro.
   const fontes = [
-    [6, [...(state.emCena || []), ...(state.proximos || []), ...alvos, acao || ''].join(' | ')],
+    [6, [...(state.emCena || []), ...(state.emCenaAnt || []), ...(state.proximos || []), ...alvos, acao || ''].join(' | ')],
     [5, [...(d.conhecidos || []), d.romance?.relacionamento, ...(c.vinculos || []).slice(-8)].join(' | ')],
     [4, caps.map(x => `${x.titulo} ${(x.narrativa || []).join(' ')} ${(x.eventos || []).join(' ')}`).join(' | ') + ' | ' + (state.fatos || []).join(' | ')],
     [3, [...(c.mortos || []).slice(-8), ...(c.alteracoes || []).slice(-6)].join(' | ')],
@@ -1845,7 +1859,8 @@ function encicloRelevante(acao){
   const nota = new Map();
   const dar = (it, p) => { if (p > (nota.get(it) || 0)) nota.set(it, p); };
   // 1) Verbetes com nome: pela fonte de maior peso que cita o nome.
-  for (const it of itens) for (const [p, t] of fontes) if (it.chaves.some(k => temPalavra(t, k))) { dar(it, p); break; }
+  const foco = new Map();   // quem está ou esteve em cena / foi citado: recebe a linha fixa de aparência
+  for (const it of itens) for (const [p, t] of fontes) if (it.chaves.some(k => temPalavra(t, k))) { dar(it, p); if (p === 6 || p === 4) foco.set(it, p); break; }
   // 2) Seção da ilha/local atual: todos os personagens de lá (Murilo os vê por descrição).
   for (const it of itens) if (!it.geral && it.palavrasSec.some(w => temPalavra(local, w))) dar(it, Math.max(4, nota.get(it) || 0));
   // 3) Linha da cronologia do arco atual e seus personagens.
@@ -1859,7 +1874,9 @@ function encicloRelevante(acao){
   const cena = uniq(itens.filter(it => (nota.get(it) || 0) >= 4).flatMap(it => it.chaves));
   for (const it of itens) if (it.geral && !nota.has(it) && !/^\d+\./.test(it.texto)) { const t = semAcento(it.texto); if (cena.some(k => k.length >= 4 && temPalavra(t, k))) dar(it, 1); }
   // Corta pelo orçamento, por nota e depois pela ordem do documento.
-  const escolhidos = [...nota.keys()].sort((a, b) => nota.get(b) - nota.get(a) || a.ordem - b.ordem);
+  const ehAparencia = it => /apar[eê]ncia/i.test(it.sec);
+  const linhasAp = linhasAparencia(itens, foco);
+  const escolhidos = [...nota.keys()].filter(it => !ehAparencia(it)).sort((a, b) => nota.get(b) - nota.get(a) || a.ordem - b.ordem);
   // 1ª volta: um trecho curto de cada personagem importante; 2ª: completa os mais importantes;
   // 3ª: o que sobrar de espaço vai para os itens de nota baixa.
   const fica = [];
@@ -1877,8 +1894,30 @@ function encicloRelevante(acao){
     if (it.sec !== sec) { sec = it.sec; out += `\n[${sec.replace(/^\d+\.\s*/, '')}]\n`; }
     out += t + '\n';
   }
-  const indice = encicloIndice(itens, new Set(fica.map(x => x[0].nome).filter(Boolean)), nota, local);
-  return out.trim() + (indice ? `\n\nÍNDICE (quem mais existe, com aparência; sem verbete neste pedido):\n${indice}` : '');
+  const indice = encicloIndice(itens, new Set([...fica.map(x => x[0].nome), ...linhasAp.nomes].filter(Boolean)), nota, local);
+  return (linhasAp.texto ? `APARÊNCIA (use exatamente; nunca troque):\n${linhasAp.texto}\n\n` : '') + out.trim() + (indice ? `\n\nÍNDICE (quem mais existe, com aparência; sem verbete neste pedido):\n${indice}` : '');
+}
+
+/* Linha fixa de aparência de quem está em cena ou foi citado (tirada do verbete de aparência; senão, do verbete principal). */
+function linhasAparencia(itens, foco){
+  const ap = new Map();
+  for (const it of itens) if (it.nome && /apar[eê]ncia/i.test(it.sec)) for (const k of it.chaves) if (!ap.has(k)) ap.set(k, it.texto.replace(/^\*\s+[^:]+:\s*/, ''));
+  const pessoas = [...foco.keys()].filter(it => it.nome && !it.geral).sort((a, b) => foco.get(b) - foco.get(a) || a.ordem - b.ordem);
+  const vistos = new Set(), nomes = [], linhas = [];
+  let total = 0;
+  for (const it of pessoas) {
+    const nomeCurto = /apar[eê]ncia/i.test(it.sec) ? it.nome : it.nome;
+    const chave = it.chaves.find(k => ap.has(k));
+    if (chave && vistos.has(chave)) continue;
+    const desc = chave ? ap.get(chave) : (it.par.replace(/^\d+\s*anos,?\s*/i, '') || it.texto.replace(/^\*\s+[^:]+:\s*/, '').split(/[;.]/)[0]);
+    if (!desc) continue;
+    const linha = `- ${nomeCurto}: ${cortaTexto(desc, 230)}`;
+    if (total + linha.length > ENC_APARENCIA) continue;
+    if (chave) vistos.add(chave);
+    for (const x of itens) if (x.nome && x.chaves.some(k => it.chaves.includes(k))) nomes.push(x.nome);
+    linhas.push(linha); total += linha.length + 1;
+  }
+  return { texto: linhas.join('\n'), nomes };
 }
 
 /* Índice curto: nome + 3–6 palavras de aparência, priorizando o arco atual. */
@@ -1944,7 +1983,7 @@ function quemPelaAparencia(acao, itens){
 
 function dossieCompacto(){
   const d = state.dossie, h = d.haki, r = d.romance || {}, c = d.cronica || {}, f = d.fruta || {};
-  const ult = (a, n) => (a || []).slice(-n).join(' | ') || '—';
+  const ult = (a, n) => (a || []).slice(-n).map(x => cortaTexto(x, 140)).join(' | ') || '—';
   const hk = k => `${h[k].estado} ${h[k].progresso}/100`;
   return [
     `Dia ${d.dia} · ${d.mar} · ${d.ilha} · ${d.localizacao}`,
@@ -1972,21 +2011,25 @@ function buildSystem(acao = ''){
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
     dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`,
     cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${state.cena}` : '')
-      + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${descs.map(([k, v]) => `${k} = ${v}`).join('; ')}` : '')
+      + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), 700)}` : '')
   };
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
   return partes.regras + partes.ficha + partes.enciclopedia + partes.memoria + partes.dossie + partes.cena;
 }
 // Pedido de memória que vai junto com o turno normal (nenhum pedido extra).
 function memoriaDevida(){
-  return !!state.memoriaPendente || (state.turno > 0 && (state.turno + 1) % MEMORIA_CADA === 0)
+  return !!state.memoriaPendente || (state.turno > 0 && (state.turno + 1) % memoriaCada() === 0)
     || state.fatos.length >= FATOS_MAX || state.resumo.length > 3200;
 }
-const MEM_PEDIDO = `\n\nMEMÓRIA (só neste turno): acrescente ao JSON, depois de "acoes", a chave "memoria": texto corrido de até 350 palavras que SUBSTITUI a MEMÓRIA DA JORNADA, juntando a memória atual, os fatos recentes e este turno, em ordem cronológica: lugares e dias, decisões de Murilo, inimigos, mortes, ferimentos, promessas e dívidas, quem sabe o quê sobre Murilo, mudanças no cânone, vínculos, itens e dinheiro. Quem Murilo não conhece vai pela descrição com o nome real entre colchetes.`;
+const MEM_PEDIDO = `
+
+MEMÓRIA (só neste turno): acrescente ao JSON a chave "memoria": até 350 palavras, texto corrido e cronológico, que SUBSTITUI a memória atual juntando-a aos fatos recentes e a este turno (lugares e dias, decisões, inimigos, mortes, ferimentos, promessas, quem sabe o quê de Murilo, mudanças no cânone, vínculos, itens, dinheiro). Desconhecidos pela descrição com o nome real entre colchetes.`;
 function compactModelText(obj){
   // Guarda no histórico só o que a IA precisa reler (o dossiê vai no system).
   // O "estado" vai junto: se a IA não o vê nos turnos anteriores, ela para de mandá-lo.
-  return JSON.stringify({ estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa: obj.narrativa, acoes: obj.acoes });
+  // Parágrafo enorme não estoura o pedido seguinte (a cena e os fatos guardam os detalhes).
+  const narrativa = (obj.narrativa || []).map(p => cortaTexto(p, 700));
+  return JSON.stringify({ estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa, acoes: obj.acoes });
 }
 
 /* =========================================================
@@ -2168,7 +2211,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
     .map(x => String(x ?? '').trim()).filter(x => x && !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3).map(x => `Dia ${dossie.dia}: ${x.slice(0, 220)}`);
   state.fatos = uniq([...(state.fatos || []), ...fatos]).slice(-30);
   // Quem esteve em cena fica mais um turno na lista (a IA pode tê-lo citado no capítulo anterior).
-  if (Array.isArray(obj.emCena)) state.emCena = uniq([...obj.emCena.map(String), ...(state.emCena || [])]).slice(0, 14);
+  if (Array.isArray(obj.emCena)) { state.emCenaAnt = (state.emCena || []).slice(0, 12); state.emCena = uniq(obj.emCena.map(String)).slice(0, 12); }
   state.proximos = Array.isArray(obj.proximos) ? uniq(obj.proximos.map(String)).slice(0, 6) : [];
   if (typeof obj.cena === 'string' && obj.cena.trim()) state.cena = obj.cena.trim().slice(0, 700);
   // Mapa oculto de descrições: entra o que veio; sai quem Murilo já conhece pelo nome; guarda as 20 mais novas.
@@ -2180,7 +2223,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   state.descricoes = Object.fromEntries(Object.entries(desc).slice(-20));
   const memoria = typeof obj.memoria === 'string' ? obj.memoria.trim() : '';
   if (memoria.length > 80) {
-    state.resumo = memoria.slice(0, 4000);
+    state.resumo = cortaTexto(memoria, 3000);
     state.fatos = [];
     state.memoriaPendente = false;
     diag('memória', `reescrita no turno ${state.turno + 1}: ${memoria.length} caracteres`);
@@ -2328,7 +2371,7 @@ function importSave(file){
 /* =========================================================
    CONFIGURAÇÕES
    ========================================================= */
-const SET_FIELDS = ['provider','mistralKey','mistralModel','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo'];
+const SET_FIELDS = ['provider','mistralKey','mistralModel','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','compressAt'];
 function showProv(){
   const p = $('provider').value;
   document.querySelectorAll('.prov-block').forEach(b => b.classList.toggle('on', b.dataset.prov === p));
@@ -2348,6 +2391,7 @@ function commitSettings(){
   const prev = settings;
   settings = Object.assign({}, settings);
   for (const f of SET_FIELDS) settings[f] = $(f).value;
+  settings.compressAt = clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
   settings.showHaki = $('showHaki').checked;
   migrateSettings(settings);
   settings.atualizadoEm = Date.now();
