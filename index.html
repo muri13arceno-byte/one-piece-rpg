@@ -485,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.13';
+const GAME_VERSION = '2026-12-06.14';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -606,6 +606,7 @@ const DEFAULT_DOSSIE = () => ({
   recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
   romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
+  prisao: { preso: false, por: '', onde: '', condicao: '', desde: 0 },
   conhecidos: []
 });
 
@@ -663,6 +664,7 @@ NARRAÇÃO
 22. TOM SEINEN (peso de Berserk e Vagabond): adulto, cru e cinematográfico; violência, sangue, ossos quebrando, mutilações e mortes com clareza e peso, sem suavizar; vilões cruéis de verdade, inocentes sofrem, toda vitória cobra um preço. Humor só quando a cena permite e vindo dos personagens. Palavrões quando a cena e o personagem pedirem.
 23. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; regride com traição, frieza ou desrespeito. A pessoa reage pela personalidade canônica (pode recusar); ninguém se apaixona do nada; traz ciúme, rivais, inimigos usando a pessoa, perigo e perda. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): a cena corta e continua depois.
 24. Só português do Brasil correto (grafia brasileira, sem inglês nem termos inventados, exceto nomes e termos oficiais de One Piece). Termine todo capítulo num momento de decisão. Nunca saia do papel, salvo pergunta do jogador entre [colchetes].
+25. DERROTA NEM SEMPRE É MORTE: quem vence Murilo (Marinha com Kairoseki, vice-almirante, almirante, bando mais forte, caçador de recompensas) decide pela personalidade e pelo interesse: matar, prender, sequestrar (resgate, venda a traficantes), recrutar à força ou largar. A Marinha prende para levar a uma base ou a Impel Down, com algemas de Kairoseki (anulam a fruta); piratas acorrentam no navio, pedem resgate, vendem ou tentam recrutar. Desacordado ou com stamina 0, ele pode acordar preso. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; a fruta só funciona se a condição deixar. Fugir exige plano, ajuda ou oportunidade real, nunca de graça; fuga bem-sucedida aumenta recompensa e fama.
 GANCHO OCULTO: Arlong derrotado e o Capitão Nezumi (16ª Filial) livre → ele vem confiscar o tesouro como no cânone; se sair humilhado e escapar, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões; Arlong valia 20 milhões). Morto ou preso → a Marinha investiga.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
@@ -670,6 +672,7 @@ RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—".
 - "narrativa": 4 a 6 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
+- "prisao" (opcional) só no turno em que Murilo é preso, muda de condição ou fica livre: {"preso":true,"por":"quem (pela aparência se Murilo não sabe o nome)","onde":"","condicao":"algemas de Kairoseki/cela/correntes…","desde":dia}; solto: {"preso":false}.
 - "acoes": 4 opções de até 12 palavras, variadas. "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
@@ -921,6 +924,16 @@ function mergeDossie(prev, inc, loading=false){
     p.estagio = novo >= 0 ? ROMANCE_ESTAGIOS[novo] : '';
     if (!loading && ((novo > antes && novo >= 1) || (novo < antes && antes >= 1))) events.push(`Coração: ${novo > antes ? 'aproximação' : 'afastamento'} — ${p.estagio || 'Solteiro'}`);
   }
+  if (inc.prisao && typeof inc.prisao === 'object') {
+    // Prisão: preso por quem, onde, em que condição e desde que dia; o que não veio continua como estava.
+    const p = inc.prisao, ant = d.prisao && d.prisao.preso ? d.prisao : null;
+    const preso = p.preso === true || /^(true|sim)$/i.test(String(p.preso ?? (ant ? 'true' : '')));
+    const campo = (k, n) => (str(p[k]).trim() || (ant ? ant[k] : '')).slice(0, n);
+    d.prisao = preso
+      ? { preso: true, por: campo('por', 80), onde: campo('onde', 80), condicao: campo('condicao', 100), desde: Math.max(1, Math.round(p.desde !== undefined && p.desde !== '' ? num(p.desde, d.dia) : ant ? ant.desde : d.dia)) }
+      : { preso: false, por: '', onde: '', condicao: '', desde: 0 };
+    if (!loading && preso !== !!ant) events.push(preso ? `Preso${d.prisao.por ? ' por ' + d.prisao.por : ''}` : 'Livre da prisão');
+  }
   if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
     const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
     d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
@@ -1050,6 +1063,7 @@ function renderDossie(){
       <div class="row"><span class="k">Mar</span><span class="v">${esc(d.mar)}</span></div>
       <div class="row"><span class="k">Local</span><span class="v">${esc(d.ilha)}<br><span style="color:var(--paper-dim)">${esc(d.localizacao)}</span></span></div>
       <div class="row"><span class="k">Dia</span><span class="v">Ano 1522 — Dia ${d.dia}</span></div>
+      <div class="row" id="prisaoRow"><span class="k">⛓️ Prisão</span><span class="v" ${d.prisao && d.prisao.preso ? 'style="color:var(--blood-bright)"' : ''}>${esc(prisaoTxt(d.prisao))}</span></div>
     </div>
 
     <div class="sec"><h3>Corpo</h3>
@@ -1830,11 +1844,19 @@ function encicloVerbetes(txt){
       if (!l.trim()) continue;
       const novo = /^\*\s/.test(l) || (geral && /^\d+\.\s/.test(l));
       if (novo) {
-        cur = { ordem: n++, sec: sec.titulo, palavrasSec, geral, texto: l.trim(), chaves: [] };
-        const m = !geral && l.match(/^\*\s+([^:]{2,70}?)\s*(?:\([^)]*\))?\s*:/);
+        cur = { ordem: n++, sec: sec.titulo, palavrasSec, geral, texto: l.trim(), chaves: [], ap: '' };
+        // Formato compacto: a APARÊNCIA vira a linha de aparência e o resto (personalidade, fala, objetivo…) o verbete.
+        const c = !geral && l.trim().match(/^\*\s+([^|]{2,90}?)\s+[—–]\s+(\p{Lu}[\p{Lu} ]{2,}:.*)$/u);
+        if (c) {
+          const campos = c[2].split(/\s*\|\s*/).filter(Boolean);
+          const ap = campos.find(x => /^apar[eê]ncia\s*:/i.test(x));
+          cur.ap = ap ? ap.replace(/^[^:]+:\s*/, '').trim() : '';
+          cur.texto = `* ${c[1].trim()}: ${campos.filter(x => x !== ap).join(' | ')}`;
+        }
+        const m = !geral && cur.texto.match(/^\*\s+([^:]{2,70}?)\s*(?:\([^)]*\))?\s*:/);
         if (m) {
           cur.nome = m[1].trim();
-          cur.par = (l.match(/^\*\s+[^:(]{2,70}?\s*\(([^)]*)\)\s*:/) || [])[1] || '';
+          cur.par = (cur.texto.match(/^\*\s+[^:(]{2,70}?\s*\(([^)]*)\)\s*:/) || [])[1] || '';
           for (let peca of m[1].split(/\s*(?:&|,|\/|\se\s)\s*/)) {
             peca = peca.replace(/\(.*$/, '').trim();
             if (peca.length < 3) continue;
@@ -1920,10 +1942,12 @@ function encicloRelevante(acao){
   return (linhasAp.texto ? `APARÊNCIA (use exatamente; nunca troque):\n${linhasAp.texto}\n\n` : '') + out.trim() + (indice ? `\n\nÍNDICE (quem mais existe, com aparência; sem verbete neste pedido):\n${indice}` : '');
 }
 
+// Aparência de um verbete: o da seção de aparência (formato antigo) ou o campo APARÊNCIA (formato compacto).
+const aparenciaDe = it => !it.nome ? '' : /apar[eê]ncia/i.test(it.sec) ? it.texto.replace(/^\*\s+[^:]+:\s*/, '') : (it.ap || '');
 /* Linha fixa de aparência de quem está em cena ou foi citado (tirada do verbete de aparência; senão, do verbete principal). */
 function linhasAparencia(itens, foco){
   const ap = new Map();
-  for (const it of itens) if (it.nome && /apar[eê]ncia/i.test(it.sec)) for (const k of it.chaves) if (!ap.has(k)) ap.set(k, it.texto.replace(/^\*\s+[^:]+:\s*/, ''));
+  for (const it of itens) { const a = aparenciaDe(it); if (a) for (const k of it.chaves) if (!ap.has(k)) ap.set(k, a); }
   const pessoas = [...foco.keys()].filter(it => it.nome && !it.geral).sort((a, b) => foco.get(b) - foco.get(a) || a.ordem - b.ordem);
   const vistos = new Set(), nomes = [], linhas = [];
   let total = 0;
@@ -1945,7 +1969,7 @@ function linhasAparencia(itens, foco){
 /* Índice curto: nome + 3–6 palavras de aparência, priorizando o arco atual. */
 function encicloIndice(itens, jaVeio, nota, local){
   const aparencia = new Map();
-  for (const it of itens) if (it.nome && /apar[eê]ncia/i.test(it.sec)) for (const k of it.chaves) if (!aparencia.has(k)) aparencia.set(k, it.texto.replace(/^\*\s+[^:]+:\s*/, ''));
+  for (const it of itens) { const a = aparenciaDe(it); if (a) for (const k of it.chaves) if (!aparencia.has(k)) aparencia.set(k, a); }
   const curto = t => String(t).replace(/\([^)]*\)/g, '').replace(/^[\s·]*(Em 1522|Jeito[^:]*):\s*/i, '').split(/[;.]/)[0].split(/\s+/).filter(Boolean).slice(0, 6).join(' ').replace(/,$/, '');
   const pessoas = itens.filter(it => it.nome && !it.geral && !/apar[eê]ncia/i.test(it.sec) && !jaVeio.has(it.nome));
   const prio = it => (nota.get(it) || 0) * 10 + (it.palavrasSec.some(w => temPalavra(local, w)) ? 5 : 0);
@@ -1989,7 +2013,7 @@ function quemPelaAparencia(acao, itens){
     // Pontua cada personagem pelas palavras da ação que aparecem nos verbetes dele (inclusive o de aparência).
     const pontos = new Map();
     for (const it of itens) if (it.nome && !it.geral) {
-      const t = semAcento(it.texto);
+      const t = semAcento(it.texto + ' ' + (it.ap || ''));
       const k = semAcento(it.nome).replace(/^capitao\s+/, '');
       const p = pontos.get(k) || { ws: new Set(), nome: it.nome };
       for (const w of ws) if (w.length >= 4 && temPalavra(t, w)) p.ws.add(w);
@@ -2003,6 +2027,8 @@ function quemPelaAparencia(acao, itens){
   return [...achou, ...busca];
 }
 
+const prisaoTxt = p => !p || !p.preso ? 'livre'
+  : `Preso${p.por ? ' por ' + p.por : ''}${p.onde ? ' em ' + p.onde : ''}${p.condicao ? ' (' + p.condicao + ')' : ''}${p.desde ? ' · desde o Dia ' + p.desde : ''}`;
 function dossieCompacto(){
   const d = state.dossie, h = d.haki, r = d.romance || {}, c = d.cronica || {}, f = d.fruta || {};
   const ult = (a, n) => (a || []).slice(-n).map(x => cortaTexto(x, 140)).join(' | ') || '—';
@@ -2012,6 +2038,7 @@ function dossieCompacto(){
     `Stamina ${d.stamina} · Ferimentos: ${d.ferimentos} · Condição: ${d.condicao} · Recompensa ${d.recompensa} · Berries ${d.recursos.berries} · Suprimentos: ${d.recursos.suprimentos} · Embarcação: ${d.recursos.embarcacao}`,
     `Fruta: técnicas ${JSON.stringify(f.tecnicas || [])} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
     `Haki (oculto): Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Conquistador ${hk('conquistador')}`,
+    `Prisão: ${prisaoTxt(d.prisao)}`,
     `Coração: ${r.relacionamento || 'Solteiro'} · estágio ${r.estagio || '—'} · sente: ${r.sente || '—'} · momento: ${r.momento || '—'}`,
     `Mortos: ${ult(c.mortos, 8)}`,
     `Mudanças no cânone: ${ult(c.alteracoes, 5)}`,
@@ -2202,6 +2229,7 @@ function estadoParaDossie(e){
   out.cronica = { mortos: lista(e.novosMortos), alteracoes: lista(e.novasAlteracoes), vinculos: lista(e.novosVinculos) };
   out.conhecidos = lista(e.novosNomes);
   if (e.romance && typeof e.romance === 'object') out.romance = e.romance;
+  if (e.prisao && typeof e.prisao === 'object') out.prisao = e.prisao;
   return out;
 }
 
@@ -2222,6 +2250,7 @@ function tirarCabecalho(paras){
 function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = false){
   const narrativa = tirarCabecalho(obj.narrativa.map(x => String(x)).filter(x => x.trim()));
   const veio = estadoParaDossie(obj.estado);
+  if (obj.prisao && typeof obj.prisao === 'object') veio.prisao = obj.prisao;
   if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
   const inicio = JSON.parse(JSON.stringify(state.dossie));
   inicio.fruta.nova = '';                       // o aviso de técnica nova vale só para o turno em que ela surgiu
