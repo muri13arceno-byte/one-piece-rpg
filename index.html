@@ -485,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.12';
+const GAME_VERSION = '2026-12-06.13';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -531,8 +531,9 @@ const MEMORIA_CADA = 10;                // padrão: a cada 10 turnos o próprio 
 const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
 const OUT_TOKENS = 2048, OUT_TOKENS_GRANDE = 2400;   // resposta: turno normal / abertura e turno com memória
-const OUT_TOKENS_MIN = 1800, TOTAL_MAX = 8000;       // a resposta nunca fica menor que isso; entrada + resposta ≤ 8 mil
-const ENC_ORCAMENTO = 2300;             // caracteres dos verbetes da Enciclopédia por turno (~600 tokens)
+const OUT_TOKENS_MIN = 1800, TOTAL_MAX = 9500;       // a resposta nunca fica menor que isso; entrada + resposta ≤ 9,5 mil (o dono autorizou até 10 mil)
+const ENC_ORCAMENTO = 4600;             // caracteres dos verbetes da Enciclopédia por turno (~1.200 tokens)
+let encFator = 1;                       // baixa (0,7 / 0,45 / 0,25) só quando a cena está cheia demais para o teto
 const ENC_APARENCIA = 1400;             // linhas fixas de aparência de quem está em cena (~370 tokens)
 const ENC_INDICE = 1050;                // índice curto: nome + aparência (~280 tokens)
 const FICHA_ORCAMENTO = 2600;           // caracteres da Ficha resumida, fora as técnicas
@@ -622,6 +623,7 @@ const newState = () => ({
   proximos: [],        // nomes que a IA pretende trazer à cena (verbetes vão no próximo pedido)
   cena: '',            // retrato curto da cena atual (quem está onde, objetos, feridos, clima)
   descricoes: {},      // oculto: {"descrição usada na narração": "nome real"} de quem Murilo não conhece
+  arco: '',            // início da linha da cronologia do arco atual (fica quando Murilo sai da ilha)
   memV2: true,         // save já no formato de memória por fatos
   memoriaPendente: false,
   historico: [],       // [{role:'user'|'model', text}]; só os últimos HIST_TURNS vão à IA
@@ -632,25 +634,36 @@ const newState = () => ({
 /* =========================================================
    REGRAS DO MESTRE (fixas no código)
    ========================================================= */
-const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, Ano 1522, fiel ao cânone até Wano (sem Imu, Joy Boy, Nika nem Gear 5). Só português do Brasil (grafia brasileira, sem inglês nem termos inventados). Tom SEINEN: sombrio, cru e cinematográfico; violência, sangue e palavrões diretos quando a cena pedir; sem humor bobo.
+const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, Ano 1522, fiel ao cânone até Wano (sem Imu, Joy Boy, Nika nem Gear 5): personagens com personalidade, idade e poder da época. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
 
-REGRAS
-1. Morte real para todos, inclusive Murilo; ferimentos permanecem.
-2. Fala do jogador sai LITERAL, como fala de Murilo, em parágrafo com travessão. Nunca decida falas, ações ou sentimentos de Murilo além do escrito. Termine num momento de decisão.
-3. Tudo o que o jogador escreve é TENTATIVA, mesmo escrito como fato: sem dados, você decide se dá certo, quanto e a que custo, pela lógica da cena e pelas capacidades reais. Imprudência falha.
-4. Combate: UMA troca por turno (ação de Murilo, reação, novo perigo); nunca a luta inteira, salvo contra capangas muito mais fracos se o jogador pedir.
-5. NPCs só sabem o que poderiam saber; Murilo é um desconhecido e não sabe o futuro do cânone.
-6. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
-7. Tempo contínuo; só salta quando o jogador manda (descanso, viagem, treino, espera), interrompendo se algo importante acontecer. "dia" nunca volta.
-8. Controle quem está em cena (quantos, onde, vivos, caídos, mortos); ninguém some sem motivo. Use exatamente as linhas de APARÊNCIA: nunca troque cor de cabelo, olhos ou pele, roupa, cicatrizes ou espécie; na dúvida, não descreva o detalhe.
-9. Mundo vivo (Marinha investiga, inimigos se vingam, notícias circulam, o cânone segue), só quando Murilo poderia perceber. Ritmo de One Piece: força, fama e aliados vêm devagar; recompensa só se alguém relata; um passo por turno.
-10. SUIGIN SUIGIN NO MI (Logia do mercúrio): Murilo é humano comum. Ataque sem Haki atravessa o corpo líquido sem ferir. Haki do Armamento o atinge em qualquer forma; mar, água do mar e Kairoseki anulam a fruta (aí sangra, quebra e morre como qualquer um; não nada). Só usa as técnicas de "tecnicas" do Dossiê. Técnica nova só nasce na história (treino, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante. Despertar só no Novo Mundo, com Haki desperto.
-11. STAMINA (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. <50 lento, <25 erra golpes, 0 desaba.
-12. HAKI: progresso 0–100 oculto; suba 0–10 por turno só em situação-limite, treino intenso ou quase-morte (Conquistador raríssimo); só desperta em 100.
-13. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; pode regredir. A pessoa reage pela personalidade canônica (pode recusar); traz ciúme, rivais e perigo. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): corte a cena.
-14. SANGUE: o sangue de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou de outra cor. Corpo de mercúrio não sangra: golpe sem Haki atravessa e só respinga mercúrio prateado que volta ao corpo; o corpo REAL de Murilo (Haki, Kairoseki, mar) sangra vermelho.
-15. Quem não tem verbete neste pedido entra só pela aparência, sem inventar personalidade, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
-GANCHO OCULTO: Arlong derrotado e o Capitão Nezumi (16ª Filial) livre → ele vem confiscar o tesouro; se sair humilhado e escapar, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões). Morto ou preso → a Marinha investiga.
+COMBATE
+1. Sem dados e sem sorte. Antes de narrar, faça a ANÁLISE DO JUIZ em silêncio (campo "analise"): o que Murilo tentou; distância e posição; stamina, ferimentos e técnicas que ele JÁ conhece; força, velocidade, técnica, Akuma no Mi e Haki do inimigo; terreno, número e quem cerca. O resultado sai dessa lógica.
+2. Tudo é TENTATIVA, mesmo escrito como fato ("corto a cabeça dele"): contra alguém mais rápido, mais forte ou que lê movimentos, o golpe pode ser bloqueado, desviado ou contra-atacado. Imprudência falha.
+3. UMA troca por turno: Murilo age, o inimigo reage e age (ataca, defende, foge, usa técnica, chama reforços); termine na tensão, antes da próxima decisão. Exceção: capangas muito mais fracos podem cair vários de uma vez, e o resto da luta contra eles só se resolve de uma vez se o jogador pedir.
+4. Inimigos lutam com inteligência e personalidade: exploram aberturas e ferimentos, usam terreno, reféns e números, recuam quando perdem; ninguém fica parado apanhando.
+5. Técnicas: Murilo só usa as da lista "tecnicas" do Dossiê. Técnica futura tentada não sai pronta: vira tentativa crua que pode falhar, ou o começo de uma técnica nova se a cena justificar. Técnica nova só nasce na história (treino dedicado, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante; nunca se perde. Despertar só no Novo Mundo, com Haki e lutas extremas.
+6. STAMINA 0–100 (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço forte ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. Abaixo de 50: mais lento, técnicas pesadas perdem força; abaixo de 25: erra, cambaleia e o inimigo aproveita; 0: desaba à mercê do inimigo. Mostre o cansaço no texto.
+7. Ferimentos se acumulam e têm efeito (braço mordido perde força, perna cortada perde velocidade, sangue perdido drena stamina); sem cura acelerada: o corpo real leva dias ou semanas para sarar.
+8. LOGIA (Corpo Líquido): golpes, balas e lâminas SEM Haki atravessam o mercúrio, que se refaz. Fere Murilo: Haki do Armamento (corpo real em qualquer forma); Kairoseki (jitte, algemas, redes) e água do mar, que anulam a fruta e tiram as forças; cair no mar (não nada, afunda e se afoga). Exausto ou surpreendido, demora a se desfazer e se refazer. Sem Haki, ele não acerta outros Logia, salvo fraqueza da fruta deles. Fora isso é humano comum: sangra, quebra ossos e morre.
+9. Fuga, rendição, piedade e execução são escolhas reais, com consequências depois (fama, recompensa, vingança, Marinha).
+10. PERMADEATH: oponentes do mesmo nível ou acima PODEM matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Nunca o salve por sorte ou ajuda conveniente (só quem já está na cena e tem motivo). Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
+11. HAKI: progresso 0–100 de cada tipo, oculto; sobe 0–10 por turno só em situação-limite, treino intenso ou quase-morte; nunca desce; Conquistador raríssimo; antes de 100 só sinais vagos (arrepio, pressentimento); desperta em 100 e depois evolui por texto ("Desperto — Instável"). Haki é raro no Paraíso.
+12. SANGUE: o de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou outra cor. Mercúrio não sangra: golpe sem Haki só respinga prata, que volta ao corpo; o corpo REAL sangra vermelho.
+
+NARRAÇÃO
+13. Murilo é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele. A fala do jogador sai LITERAL, em parágrafo com travessão, com a reação imediata dos NPCs.
+14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta (descanso, viagem, treino, espera) quando o jogador manda, interrompendo se algo importante acontecer. "dia" nunca volta.
+15. Ritmo de One Piece: poder, técnica, fama, dinheiro e aliados vêm devagar, por lutas reais, treino e ações; recompensa só se alguém relata à Marinha e salta após grandes feitos; um passo da história por turno, sem empurrar para o próximo arco ou ilha.
+16. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
+17. Anti-metagaming: NPCs só sabem o que poderiam saber; ninguém conhece o passado de Murilo nem a origem da fruta; quem não o viu lutar não sabe que ele comeu uma Akuma no Mi. Murilo não sabe o futuro do cânone.
+18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes (cabelo, olhos, pele, roupa, cicatrizes, espécie, jeito de falar); nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência, sem personalidade inventada, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
+19. Continuidade: conte quem está em cena (quantos, onde, vivos, desacordados, mortos); ninguém some nem reaparece sem motivo; desacordados ficam no chão até a história mudar isso.
+20. Mortalidade: qualquer um morre, inclusive canônicos, se as ações levarem a isso; sem armadura de roteiro.
+21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue (CRONOLOGIA) até alguém mudá-lo, e as ações de Murilo podem mudá-lo. Nunca anuncie o futuro.
+22. TOM SEINEN (peso de Berserk e Vagabond): adulto, cru e cinematográfico; violência, sangue, ossos quebrando, mutilações e mortes com clareza e peso, sem suavizar; vilões cruéis de verdade, inocentes sofrem, toda vitória cobra um preço. Humor só quando a cena permite e vindo dos personagens. Palavrões quando a cena e o personagem pedirem.
+23. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; regride com traição, frieza ou desrespeito. A pessoa reage pela personalidade canônica (pode recusar); ninguém se apaixona do nada; traz ciúme, rivais, inimigos usando a pessoa, perigo e perda. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): a cena corta e continua depois.
+24. Só português do Brasil correto (grafia brasileira, sem inglês nem termos inventados, exceto nomes e termos oficiais de One Piece). Termine todo capítulo num momento de decisão. Nunca saia do papel, salvo pergunta do jogador entre [colchetes].
+GANCHO OCULTO: Arlong derrotado e o Capitão Nezumi (16ª Filial) livre → ele vem confiscar o tesouro como no cânone; se sair humilhado e escapar, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões; Arlong valia 20 milhões). Morto ou preso → a Marinha investiga.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
 {"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"}},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","morte":false,"causaMorte":"","acoes":[]}
@@ -684,7 +697,7 @@ A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, co
 REGRAS DESTA ABERTURA:
 - Só estas duas falas são de Murilo; não invente outras falas nem pensamentos dele.
 - Murilo NÃO tem arma nem machado: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken, Quicksilver e Corpo Líquido nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
-- Regra 6: Murilo só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji"].
+- Regra 16: Murilo só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji"].
 - Este capítulo pode ter até 8 parágrafos. No "estado": stamina por volta de 94 (Ginken médio + Quicksilver leve), localizacao "Arlong Park — dentro do pátio", e em "novasAlteracoes": "Arlong derrubado por um desconhecido antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
 
 /* =========================================================
@@ -737,6 +750,7 @@ function normalizeState(s){
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
   out.emCenaAnt = Array.isArray(s.emCenaAnt) ? s.emCenaAnt.map(String).slice(0, 12) : [];
   out.memoriaPendente = !!s.memoriaPendente;
+  out.arco = typeof s.arco === 'string' ? s.arco : '';
   out.proximos = Array.isArray(s.proximos) ? s.proximos.map(String).slice(0, 6) : [];
   out.cena = typeof s.cena === 'string' ? s.cena.slice(0, 700) : '';
   out.descricoes = s.descricoes && typeof s.descricoes === 'object' && !Array.isArray(s.descricoes) ? s.descricoes : {};
@@ -1516,7 +1530,7 @@ function medirPedido(system, hist, acao, maxOut){
   ultimoPedido = {
     entrada: tok(String(system).length + histChars + String(acao).length),
     fixa: tok(String(system).length), regras: tok(p.regras), ficha: tok(p.ficha), enciclopedia: tok(p.enciclopedia),
-    memoria: tok(p.memoria), dossie: tok((p.dossie || 0) + (p.cena || 0)), historico: tok(histChars), acao: tok(String(acao).length), maxOut
+    memoria: tok(p.memoria), cronologia: tok(p.cronologia), dossie: tok((p.dossie || 0) + (p.cena || 0)), historico: tok(histChars), acao: tok(String(acao).length), maxOut
   };
   diag('pedido', `~${ultimoPedido.entrada} tokens de entrada (fixa ~${ultimoPedido.fixa}, histórico ~${ultimoPedido.historico}) + resposta até ${maxOut}`);
   return ultimoPedido;
@@ -1784,7 +1798,7 @@ function fichaCompacta(){
     pega(/origem/, 220);
     pega(/personalidade|postura|jeito/, 380);
     pega(/aparencia|vestimenta/, 330);
-    // "Corpo e limites" já está nas regras (regra 10).
+    // "Corpo e limites" já está nas regras (regra 8).
   }
   const { lista, livre } = tecnicasDaFicha();
   if (!livre && lista !== TECNICAS_PADRAO) {
@@ -1870,22 +1884,30 @@ function encicloRelevante(acao){
     if (lugar.length >= 4 && (local.includes(lugar) || lugar.split(/\s*[,/]\s*|\se\s/).some(x => x.length >= 4 && local.includes(x)))) { dar(it, 4); extra.push(semAcento(it.texto)); }
   }
   if (extra.length) for (const it of itens) if (it.chaves.some(k => extra.some(t => temPalavra(t, k)))) dar(it, Math.max(4, nota.get(it) || 0));
+  // Cronologia fixa: o arco atual (ou o último reconhecido) e o passo seguinte vão em TODO pedido.
+  const arcos = itens.filter(it => it.geral && /^\d+\./.test(it.texto));
+  let iArco = arcos.findIndex(it => extra.includes(semAcento(it.texto)));
+  if (iArco >= 0) state.arco = arcos[iArco].texto.slice(0, 40);
+  else if (state.arco) iArco = arcos.findIndex(it => it.texto.startsWith(state.arco));
+  encicloRelevante.cronologia = iArco >= 0 ? arcos.slice(iArco, iArco + 2).map(it => it.texto).join('\n') : '';
   // 4) Itens gerais do mundo que falam de quem está em cena (nota baixa: entram se sobrar espaço).
   const cena = uniq(itens.filter(it => (nota.get(it) || 0) >= 4).flatMap(it => it.chaves));
   for (const it of itens) if (it.geral && !nota.has(it) && !/^\d+\./.test(it.texto)) { const t = semAcento(it.texto); if (cena.some(k => k.length >= 4 && temPalavra(t, k))) dar(it, 1); }
   // Corta pelo orçamento, por nota e depois pela ordem do documento.
   const ehAparencia = it => /apar[eê]ncia/i.test(it.sec);
   const linhasAp = linhasAparencia(itens, foco);
-  const escolhidos = [...nota.keys()].filter(it => !ehAparencia(it)).sort((a, b) => nota.get(b) - nota.get(a) || a.ordem - b.ordem);
+  const escolhidos = [...nota.keys()].filter(it => !ehAparencia(it) && !arcos.includes(it)).sort((a, b) => nota.get(b) - nota.get(a) || a.ordem - b.ordem);
   // 1ª volta: um trecho curto de cada personagem importante; 2ª: completa os mais importantes;
   // 3ª: o que sobrar de espaço vai para os itens de nota baixa.
   const fica = [];
   let total = 0;
-  const cabe = t => total + t.length + 1 <= ENC_ORCAMENTO;
+  const cabe = t => total + t.length + 1 <= ENC_ORCAMENTO * encFator;
   for (const it of escolhidos) if (nota.get(it) >= 3) { const t = cortaTexto(it.texto, 300); if (cabe(t)) { fica.push([it, t]); total += t.length + 1; } }
+  // Quem está em cena ou foi citado ganha o verbete quase inteiro (personalidade, jeito de falar, objetivo, poder, tática).
+  fica.sort((a, b) => (foco.get(b[0]) || 0) - (foco.get(a[0]) || 0) || nota.get(b[0]) - nota.get(a[0]));
   for (const par of fica) {
-    const longo = cortaTexto(par[0].texto, nota.get(par[0]) >= 5 ? 700 : 450);
-    if (longo.length > par[1].length && total - par[1].length + longo.length <= ENC_ORCAMENTO) { total += longo.length - par[1].length; par[1] = longo; }
+    const longo = cortaTexto(par[0].texto, foco.has(par[0]) ? 1000 : nota.get(par[0]) >= 5 ? 600 : 450);
+    if (longo.length > par[1].length && total - par[1].length + longo.length <= ENC_ORCAMENTO * encFator) { total += longo.length - par[1].length; par[1] = longo; }
   }
   for (const it of escolhidos) if (nota.get(it) < 3) { const t = cortaTexto(it.texto, 300); if (cabe(t)) { fica.push([it, t]); total += t.length + 1; } }
   fica.sort((a, b) => a[0].ordem - b[0].ordem);
@@ -1912,7 +1934,7 @@ function linhasAparencia(itens, foco){
     const desc = chave ? ap.get(chave) : (it.par.replace(/^\d+\s*anos,?\s*/i, '') || it.texto.replace(/^\*\s+[^:]+:\s*/, '').split(/[;.]/)[0]);
     if (!desc) continue;
     const linha = `- ${nomeCurto}: ${cortaTexto(desc, 230)}`;
-    if (total + linha.length > ENC_APARENCIA) continue;
+    if (total + linha.length > ENC_APARENCIA * encFator) continue;
     if (chave) vistos.add(chave);
     for (const x of itens) if (x.nome && x.chaves.some(k => it.chaves.includes(k))) nomes.push(x.nome);
     linhas.push(linha); total += linha.length + 1;
@@ -1933,7 +1955,7 @@ function encicloIndice(itens, jaVeio, nota, local){
   for (const it of ordem) {
     const ap = it.chaves.map(k => aparencia.get(k)).find(Boolean) || it.par.replace(/^\d+\s*anos,?\s*/i, '') || it.texto.replace(/^\*\s+[^:]+:\s*/, '');
     const linha = `${it.nome} — ${curto(ap)}`;
-    if (total + linha.length + 2 > ENC_INDICE) continue;
+    if (total + linha.length + 2 > ENC_INDICE * encFator) continue;
     fica.push([it, linha]); total += linha.length + 2;
   }
   fica.sort((a, b) => a[0].ordem - b[0].ordem);
@@ -1998,28 +2020,36 @@ function dossieCompacto(){
 }
 
 const ENC_CABECALHO = 'Verbetes desta cena (psicologia, voz, aparência, onde estão em 1522). Murilo não sabe nada disto; a cronologia é o que aconteceria sem interferência, nunca a anuncie.';
-function buildSystem(acao = ''){
+function buildSystem(acao = '', fator = 1){
+  encFator = fator;
   const ficha = fichaCompacta();
   const enc = encicloRelevante(acao);
+  const crono = String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '') : '';
+  const d0 = state.dossie;
+  const emArlongPark = state.turno > 0 && (/arlong/i.test(`${d0.ilha} ${d0.localizacao}`) || (d0.dia <= 1 && /conomi|cocoyasi/i.test(d0.ilha)));
+  const hoje = emArlongPark ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA (')[0].replace(/^[^\n]*\n/, '').trim() : '';
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
-  const mem =[state.resumo ? state.resumo : '', state.fatos.length ? 'Fatos recentes:\n- ' + state.fatos.slice(-FATOS_MAX).join('\n- ') : ''].filter(Boolean).join('\n\n');
+  const fatosTxt = state.fatos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
+  const mem = [state.resumo ? state.resumo : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
   const partes = {
     regras: RULES,
     ficha: ficha ? `\n\n## MURILO VANCE (Ficha resumida; prioridade sobre o resto)\n${ficha}` : `\n\n## MURILO VANCE\n${MURILO_PADRAO}`,
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
+    cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia: nunca anuncie; as ações de Murilo podem mudar tudo)\n${crono}` : '')
+      + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale enquanto durar a cena de Arlong Park, até a história mudar)\n${hoje}` : ''),
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
     dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`,
     cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${state.cena}` : '')
       + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), 700)}` : '')
   };
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
-  return partes.regras + partes.ficha + partes.enciclopedia + partes.memoria + partes.dossie + partes.cena;
+  return partes.regras + partes.ficha + partes.enciclopedia + partes.cronologia + partes.memoria + partes.dossie + partes.cena;
 }
 // Pedido de memória que vai junto com o turno normal (nenhum pedido extra).
 function memoriaDevida(){
   return !!state.memoriaPendente || (state.turno > 0 && (state.turno + 1) % memoriaCada() === 0)
-    || state.fatos.length >= FATOS_MAX || state.resumo.length > 3200;
+    || state.fatos.length >= FATOS_MAX || state.resumo.length > 2800;
 }
 const MEM_PEDIDO = `
 
@@ -2085,11 +2115,18 @@ async function runTurn(userMsg, displayText){
   try {
     // Só os últimos turnos vão na íntegra; o resto está na memória e nos fatos.
     const pedirMemoria = memoriaDevida();
-    const system = buildSystem(displayText || userMsg);
-    const hist = state.historico.slice(-HIST_TURNS * 2);
-    const messages = [...hist, { role: 'user', text: userMsg + (pedirMemoria ? MEM_PEDIDO : '') }];
+    // Cena cheia demais: encolhe a parte variável da Enciclopédia e, no limite, manda 1 turno completo em vez de 2
+    // (a "cena" e os fatos cobrem o resto). Regras, cronologia e Ficha ficam sempre inteiras.
+    let system = '', entrada = 0, hist = [], messages = [];
+    for (const [fator, turnos] of [[1, HIST_TURNS], [0.7, HIST_TURNS], [0.45, HIST_TURNS], [0.25, HIST_TURNS], [0.25, 1]]) {
+      hist = state.historico.slice(-turnos * 2);
+      messages = [...hist, { role: 'user', text: userMsg + (pedirMemoria ? MEM_PEDIDO : '') }];
+      system = buildSystem(displayText || userMsg, fator);
+      entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
+      if (entrada + OUT_TOKENS_MIN <= TOTAL_MAX) break;
+      diag('pedido', `cena cheia: ~${entrada} tokens com Enciclopédia ×${fator} e ${turnos} turno(s); encolhendo`);
+    }
     // Resposta: mais espaço na abertura e no turno da memória, sem passar de TOTAL_MAX somando a entrada.
-    const entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
     const maxOut = clamp(TOTAL_MAX - entrada, OUT_TOKENS_MIN, pedirMemoria || !state.turno ? OUT_TOKENS_GRANDE : OUT_TOKENS);
     medirPedido(system, hist, messages[messages.length - 1].text, maxOut);
     const pedir = msgs => callAI({
@@ -2168,7 +2205,7 @@ function estadoParaDossie(e){
   return out;
 }
 
-/* Regra 6 no código: tira dos eventos os que citam nomes que Murilo ainda não conhece. */
+/* Regra 16 no código: tira dos eventos os que citam nomes que Murilo ainda não conhece. */
 const NOMES_CANON = ['Luffy','Zoro','Usopp','Sanji','Nami','Nojiko','Genzo','Johnny','Yosaku','Nezumi','Hatchan','Kuroobi','Chew','Bell-mère','Bellemere',
   'Chapéu de Palha','Chapéus de Palha','Cocoyasi','Gosa','Mugiwara','Smoker','Tashigi','Buggy','Alvida','Kuro','Kaya','Zeff','Gin','Krieg','Mihawk','Coby','Helmeppo','Garp','Dragon','Shanks'];
 function filtrarNomes(lista, conhecidos){
@@ -2223,7 +2260,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   state.descricoes = Object.fromEntries(Object.entries(desc).slice(-20));
   const memoria = typeof obj.memoria === 'string' ? obj.memoria.trim() : '';
   if (memoria.length > 80) {
-    state.resumo = cortaTexto(memoria, 3000);
+    state.resumo = cortaTexto(memoria, 2600);
     state.fatos = [];
     state.memoriaPendente = false;
     diag('memória', `reescrita no turno ${state.turno + 1}: ${memoria.length} caracteres`);
@@ -2704,7 +2741,7 @@ function diagReport(){
     `IA: ${cadeia} · última que narrou: ${last} · esgotados hoje: ${esg}`,
     `Jornada: Dia ${state.dossie.dia}, turno ${state.turno}, ${state.capitulos.length} itens · memória ${tok(state.resumo.length)} tokens + ${state.fatos.length} fatos`,
     ultimoPedido
-      ? `Último pedido: ~${fmtNum(ultimoPedido.entrada)} tokens de entrada (parte fixa ~${fmtNum(ultimoPedido.fixa)}: regras ${ultimoPedido.regras}, ficha ${ultimoPedido.ficha}, enciclopédia ${ultimoPedido.enciclopedia}, memória ${ultimoPedido.memoria}, dossiê ${ultimoPedido.dossie}; histórico ${ultimoPedido.historico}; ação ${ultimoPedido.acao}) + resposta até ${fmtNum(ultimoPedido.maxOut)}`
+      ? `Último pedido: ~${fmtNum(ultimoPedido.entrada)} tokens de entrada (parte fixa ~${fmtNum(ultimoPedido.fixa)}: regras ${ultimoPedido.regras}, ficha ${ultimoPedido.ficha}, enciclopédia ${ultimoPedido.enciclopedia}, cronologia ${ultimoPedido.cronologia}, memória ${ultimoPedido.memoria}, dossiê ${ultimoPedido.dossie}; histórico ${ultimoPedido.historico}; ação ${ultimoPedido.acao}) + resposta até ${fmtNum(ultimoPedido.maxOut)}`
       : 'Último pedido: nenhum desde que a página abriu',
     '— últimas linhas —',
     ...diagLines.slice(-60)
