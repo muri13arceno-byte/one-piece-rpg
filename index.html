@@ -485,7 +485,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-06.14';
+const GAME_VERSION = '2026-12-06.15';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -1786,6 +1786,9 @@ function secoesTxt(txt){
     const l = linhas[i];
     if (regua(l)) continue;
     if (regua(linhas[i - 1]) && regua(linhas[i + 1])) { secs.push({ titulo: l.trim(), linhas: [] }); continue; }
+    // Título numa linha só: "=== 1. Ilhas Conomi ===" ou "## 1. Ilhas Conomi".
+    const um = l.match(/^\s*={3,}\s*(\S.*?)\s*={3,}\s*$/) || l.match(/^\s*#{2,3}\s+(\S.*?)\s*#*\s*$/);
+    if (um) { secs.push({ titulo: um[1], linhas: [] }); continue; }
     secs[secs.length - 1].linhas.push(l);
   }
   return secs;
@@ -1871,6 +1874,10 @@ function encicloVerbetes(txt){
     }
   }
   encCache.src = txt; encCache.itens = itens;
+  if (txt.trim() && !itens.some(it => it.nome)) {
+    // Sem nenhum verbete: o pedido sairia sem Enciclopédia nem cronologia, e a IA inventaria os personagens.
+    diag('enciclopédia', `AVISO: Enciclopédia com ${txt.length} caracteres gerou 0 verbetes (${itens.length} itens gerais). Confira os títulos das seções (entre réguas "=====", "=== Título ===" ou "## Título") e se cada personagem começa com "* ".`);
+  }
   return itens;
 }
 const temPalavra = (texto, chave) => { const i = texto.indexOf(chave); if (i < 0) return false;
