@@ -379,8 +379,8 @@ button:disabled{cursor:not-allowed;opacity:.4}
       <div class="field">
         <label for="geminiModel">Modelo</label>
         <input type="text" id="geminiModel" list="geminiModels">
-        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.7-flash"><option value="gemini-3.5-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist>
-        <div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Ordem automática: o modelo escrito aqui vai primeiro; depois 3.6 Flash → 3.8 Flash → 3.7 Flash → 3.5 Flash → 3.5 Flash Lite → 3.1 Flash Lite, pulando sozinho quem der limite, erro ou não existir.</div>
+        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3-flash-preview"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-2.5-flash-lite"></datalist>
+        <div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Ordem automática: o modelo escrito aqui vai primeiro; depois 3.6 Flash → 3.8 Flash → 3 Flash → 4 Hydrogen → 3.5 Flash Lite → 3.1 Flash Lite → 2.5 Flash Lite, pulando sozinho quem der limite, erro ou não existir.</div>
       </div>
     </div>
 
@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-08.3';
+const GAME_VERSION = '2026-12-08.4';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -550,7 +550,12 @@ const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance',
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
-const GEMINI_ORDER = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// Plano grátis (AI Studio): 3.6/3.8 Flash, 3 Flash, 4 Hydrogen e 2.5 Flash Lite ~20 pedidos/dia; 3.5/3.1 Flash Lite ~500/dia.
+const GEMINI_ORDER = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
+// Raciocínio: Gemini 3+ usa thinkingLevel ('minimal' nos Flash, 'low' nos outros e no 4 Hydrogen, que recusa 'minimal');
+// Gemini 2.x usa thinkingBudget e vai sem configuração (o Flash Lite já não pensa por padrão).
+const geminiNivel = model => !/^gemini-[3-9]/i.test(model) ? null : /flash/i.test(model) && !/hydrogen/i.test(model) ? 'minimal' : 'low';
+const geminiNivelRecusado = new Map();   // nesta sessão: modelo → nível que deu 400 (não repete o erro a cada turno)
 // Mistral grátis: só o mistral-large-2512 tem limite por minuto que cabe num turno (~30 mil tokens).
 const DEFAULT_MISTRAL_MODEL = 'mistral-large-2512';
 const MISTRAL_FALLBACKS = ['mistral-large-2512'];
@@ -1444,11 +1449,11 @@ const GEMINI_ESPERA = { stream: 20000, semStream: 36000 };   // até a resposta 
 async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, onRetry, signal, stream = true }){
   if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
   const candidates = geminiFila();
-  const makeBody = (model, withThinking) => {
+  const makeBody = (model, nivel) => {
     const gen = { temperature: 0.95, maxOutputTokens: maxOut };
     if (json) gen.responseMimeType = 'application/json';
     // A análise oculta já faz o raciocínio; pensar pouco deixa o texto começar mais rápido.
-    if (withThinking && /^gemini-[3-9]/i.test(model)) gen.thinkingConfig = { thinkingLevel: /flash/i.test(model) ? 'minimal' : 'low' };
+    if (nivel) gen.thinkingConfig = { thinkingLevel: nivel };
     return JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: messages.map(m => ({ role: m.role === 'model' ? 'model' : 'user', parts: [{ text: m.text }] })),
@@ -1461,7 +1466,7 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
     });
   };
   // Cada modelo tem seu próprio prazo para começar a responder; o Parar continua valendo.
-  const send = async (model, withThinking) => {
+  const send = async (model, nivel) => {
     const ctl = new AbortController();
     const solta = () => ctl.abort();
     signal?.addEventListener('abort', solta, { once: true });
@@ -1471,18 +1476,28 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
       return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${stream ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
         method: 'POST', signal: ctl.signal,
         headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
-        body: makeBody(model, withThinking)
+        body: makeBody(model, nivel)
       });
     } catch (e) {
       if (estourou && !signal?.aborted) return { ok: false, status: 0, timeout: true, clone(){ return { text: async () => '' }; } };
       throw e;
     } finally { clearTimeout(timer); signal?.removeEventListener('abort', solta); }
   };
+  // 400 por causa do raciocínio: 'minimal' recusado → tenta 'low'; ainda recusado → sem thinkingConfig. Lembra na sessão.
   const sendModel = async model => {
-    let r = await send(model, true);
-    if (r.status === 400) {
+    let nivel = geminiNivel(model);
+    const rec = geminiNivelRecusado.get(model);
+    if (rec === 'minimal' && nivel === 'minimal') nivel = 'low';
+    else if (rec === 'low') nivel = null;
+    let r = await send(model, nivel);
+    while (r.status === 400 && nivel) {
       const t = await r.clone().text().catch(() => '');
-      if (/thinking/i.test(t)) r = await send(model, false);   // modelo não aceita esse nível de raciocínio
+      if (!/thinking/i.test(t)) break;
+      geminiNivelRecusado.set(model, nivel);
+      const novo = nivel === 'minimal' ? 'low' : null;
+      diag('ia', `Gemini ${model}: raciocínio '${nivel}' recusado (HTTP 400) → ${novo ? "'" + novo + "'" : 'sem thinkingConfig'}`);
+      nivel = novo;
+      r = await send(model, nivel);
     }
     return r;
   };
