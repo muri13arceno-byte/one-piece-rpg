@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-07.2';
+const GAME_VERSION = '2026-12-07.3';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -532,9 +532,9 @@ const HIST_GUARDA = 20;                 // mensagens guardadas no save (para o b
 const MEMORIA_CADA = 10;                // padrão: a cada 10 turnos o próprio turno reescreve a memória (sem pedido extra)
 const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
-const OUT_TOKENS = 2600, OUT_TOKENS_GRANDE = 3200;   // resposta: turno normal / abertura e turno com memória
+const OUT_TOKENS = 2900, OUT_TOKENS_GRANDE = 3500, OUT_TOKENS_ABERTURA = 4600;   // resposta: turno normal / turno com memória / abertura (~10 parágrafos + estado + pessoas)
 // A resposta nunca fica menor que isso (capítulo + 4 ações + estado + tripulação cabem inteiros); a abertura tem mais espaço.
-const OUT_TOKENS_MIN = 1800, OUT_TOKENS_MIN_MEM = 2100, OUT_TOKENS_MIN_ABERTURA = 3000, TOTAL_MAX = 10000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 10 mil (autorizado pelo dono)
+const OUT_TOKENS_MIN = 1900, OUT_TOKENS_MIN_MEM = 2200, OUT_TOKENS_MIN_ABERTURA = 4000, TOTAL_MAX = 11000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 11 mil (autorizado pelo dono)
 const MEMORIA_MAX = 4200;               // memória da jornada: até ~600 palavras
 const FATOS_ARQUIVO = 400;              // fatos guardados no arquivo do save (os mais novos)
 const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, curto: 45 };
@@ -595,24 +595,24 @@ const TECNICAS_PADRAO = [
   { nome: 'Senjin Ginsō', alias: ['Funeral de Mil Lâminas de Prata'], despertar: true }
 ];
 
-/* Tripulação de Murilo (Ficha, seção 8): personagens do Mestre, leais ao capitão. O Dossiê guarda o estado de cada um. */
+/* Piratas Silver Fang (Ficha, seção 8): personagens do Mestre, cruéis com inimigos e leais ao capitão. O Dossiê guarda o estado de cada um. */
 const TRIPULACAO_BASE = [
-  { nome: 'Ren Kurogane', funcao: 'espadachim', curto: 'espadachim do bando, leal' },
-  { nome: 'Leon Barrett', funcao: 'atirador', curto: 'atirador do bando, leal' },
-  { nome: 'Theo Marlowe', funcao: 'navegador', curto: 'navegador do bando, leal' },
-  { nome: 'Bruno Caldeira', funcao: 'cozinheiro', curto: 'cozinheiro do bando, leal' }
+  { nome: 'Kagemaru Shura', funcao: 'espadachim', curto: 'espadachim "Duas Luas", leal' },
+  { nome: 'Gunther Reyes', funcao: 'atirador', curto: 'atirador "Mira Sangrenta", leal' },
+  { nome: 'Silas Marlowe', funcao: 'navegador', curto: 'navegador "Bússola Negra", leal' },
+  { nome: 'Gorgo Caldera', funcao: 'cozinheiro', curto: 'cozinheiro "O Açougueiro", leal' }
 ];
 const TRIP_SITUACOES = ['ok', 'ferido', 'desacordado', 'preso', 'morto'];
 const TRIPULACAO_INICIAL = (onde = 'Arlong Park — com o capitão') => TRIPULACAO_BASE.map(t => ({ nome: t.nome, funcao: t.funcao, stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde }));
-const NAVIO_INICIAL = () => ({ nome: 'Sem nome', tipo: 'Caravela de 13 m de comprimento e 11 m de altura, um mastro, casco de madeira escura', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
-const MUNDO_BANDO = 'Bando de Murilo (sem nome)';
-const MUNDO_BANDO_TXT = 'Murilo (capitão) com Ren, Leon, Theo e Bruno, sempre juntos; caravela sem nome ancorada numa enseada de Cocoyasi.';
-const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', com: 'bando de Murilo (capitão)', situacao: 'vivo',
-  sabe: 'conhece os poderes de mercúrio dele; não sabe a origem da fruta', sente: 'lealdade e amizade ao capitão', curto: t.curto, dia });
+const NAVIO_INICIAL = () => ({ nome: 'Ainda sem nome', tipo: 'Navio de 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
+const MUNDO_BANDO = 'Piratas Silver Fang';
+const MUNDO_BANDO_TXT = 'Murilo (capitão) com Kagemaru, Gunther, Silas e Gorgo, sempre juntos; navio de velas prateadas ancorado numa enseada de Cocoyasi; ninguém procurado, a Marinha não conhece o bando.';
+const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', com: 'Piratas Silver Fang (Murilo, capitão)', situacao: 'vivo',
+  sabe: 'conhece os poderes de mercúrio dele; não sabe a origem da fruta', sente: 'lealdade total ao capitão', curto: t.curto, dia });
 
 const DEFAULT_DOSSIE = () => ({
   nome: 'Murilo Vance',
-  condicao: 'Capitão de um bando pequeno e sem nome',
+  condicao: 'Capitão dos Piratas Silver Fang',
   recompensa: 0,
   mar: 'East Blue',
   ilha: 'Ilhas Conomi',
@@ -626,7 +626,7 @@ const DEFAULT_DOSSIE = () => ({
     conquistador: { estado: 'Adormecido', progresso: 0 }
   },
   fruta: { tecnicas: TECNICAS_INICIAIS.slice(), formaAtiva: 'nenhuma', nova: '' },
-  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Navio do bando (caravela sem nome)' },
+  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Navio dos Piratas Silver Fang (velas prateadas, proa de águia)' },
   navio: NAVIO_INICIAL(),
   tripulacao: TRIPULACAO_INICIAL(),
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
@@ -712,7 +712,8 @@ NARRAÇÃO
 25. DERROTA NEM SEMPRE É MORTE: quem vence Murilo (Marinha com Kairoseki, vice-almirante, almirante, bando mais forte, caçador de recompensas) decide pela personalidade e pelo interesse: matar, prender, sequestrar (resgate, venda a traficantes), recrutar à força ou largar. A Marinha prende para levar a uma base ou a Impel Down, com algemas de Kairoseki (anulam a fruta); piratas acorrentam no navio, pedem resgate, vendem ou tentam recrutar. Desacordado ou com stamina 0, ele pode acordar preso. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; a fruta só funciona se a condição deixar. Fugir exige plano, ajuda ou oportunidade real, nunca de graça; fuga bem-sucedida aumenta recompensa e fama.
 26. IMPACTO: cada ação de Murilo tem consequência duradoura (fama, medo, gratidão, dívida, vingança, boato, jornal, Marinha investigando). NPCs LEMBRAM e reagem pelo registro de PESSOAS; quem o viu lutar ou foi ajudado nunca o trata como estranho.
 27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado na história. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações; CRONOLOGIA e "EM 1522" só valem onde eles não mudaram nada.
-28. TRIPULAÇÃO (Ficha): do MESTRE; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos").
+28. TRIPULAÇÃO (Ficha), os Piratas Silver Fang: do MESTRE; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos"). Objetivo do bando: dominar os mares. Ninguém é procurado ainda e a Marinha não conhece o bando.
+29. VILANIA PERMITIDA: Murilo e o bando podem ser cruéis, sádicos e matar inocentes quando isso serve ao objetivo; narre sem moralizar, sem sermão e sem punir por roteiro, mas com consequências reais no mundo (medo, ódio, vingança, Marinha, fama). Sangue sempre vermelho; nada sexual.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
@@ -725,14 +726,15 @@ RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 - "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
-const MURILO_PADRAO = `17 anos, 1,75 m, humano comum, atlético por anos de trabalho no mar; filho de pescador do East Blue. Comeu aos 16 a Suigin Suigin no Mi e treinou 1 ano. Sem arma; recompensa 0, totalmente desconhecido; ninguém sabe sua origem. Capitão de um bando pequeno e sem nome. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, amigável e espontâneo; com quem pisa nos fracos, o sorriso some. Haki: os três adormecidos (ele nem sabe que o Haki existe). Técnicas futuras existem e só surgem na história.
+const MURILO_PADRAO = `17 anos, 1,75 m, humano comum, atlético por anos de trabalho no mar; filho de pescador do East Blue. Comeu aos 16 a Suigin Suigin no Mi e treinou 1 ano. Sem arma; recompensa 0, totalmente desconhecido; ninguém sabe sua origem. Capitão dos Piratas Silver Fang (bando vilão; ninguém procurado ainda; a Marinha não conhece o bando). Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, amigável e espontâneo; com quem pisa nos fracos, o sorriso some. Haki: os três adormecidos (ele nem sabe que o Haki existe). Técnicas futuras existem e só surgem na história.
 
-TRIPULAÇÃO (personagens do Mestre, leais ao capitão; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue; podem se ferir, ser presos e morrer):
-- Ren Kurogane (espadachim, 19): alto e magro, cabelo preto comprido em rabo baixo, kimono azul-escuro, duas katanas | descontraído, provocador, leal | luta: Nitōryū, cortes rápidos cruzados; imprudente contra mais fortes.
-- Leon Barrett (atirador, 18): ruivo bagunçado, sardas, bandana verde, rifle longo e duas pistolas | piadista, aposta tudo, sério ao mirar | luta: tiro de precisão; fraco no corpo a corpo.
-- Theo Marlowe (navegador, 18): baixo, cabelo castanho cacheado, óculos redondos, bolsa de mapas, sansetsukon | falador, medroso no começo, firme pelos amigos | luta: sansetsukon, esquiva, usa o terreno.
-- Bruno Caldeira (cozinheiro, 20): o maior, careca, barba castanha, braços tatuados, avental, dois cutelos | risonho, protetor, chama todos de "moleque" | luta: força bruta e cutelos; lento.
-NAVIO: caravela sem nome, 13 m de comprimento e 11 m de altura, um mastro, ancorada numa enseada de Cocoyasi.`;
+TRIPULAÇÃO — Piratas Silver Fang (personagens do Mestre; conheceu-os no ano de treino; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; podem se ferir, ser presos e morrer):
+- Kagemaru Shura "Duas Luas" (espadachim, 19): alto e magro, cabelo preto comprido em rabo baixo, kimono azul-escuro, duas katanas | debochado, ri enquanto corta, leal ao capitão | luta: Nitōryū, cortes cruzados rápidos; imprudente contra mais fortes.
+- Gunther Reyes "Mira Sangrenta" (atirador, 18): ruivo bagunçado, sardas, bandana verde, rifle longo e duas pistolas | piadista, aposta quem cai primeiro, frio ao mirar | luta: tiro de precisão; fraco no corpo a corpo.
+- Silas Marlowe "Bússola Negra" (navegador, 18): baixo, cabelo castanho cacheado, óculos redondos, bolsa de mapas, sansetsukon | falador, calculista e frio quando precisa | luta: sansetsukon, esquiva, usa o terreno.
+- Gorgo Caldera "O Açougueiro" (cozinheiro, 20): o maior, careca, barba castanha, braços tatuados, avental, dois cutelos | risonho com o bando, açougueiro sem piedade com inimigos | luta: força bruta e cutelos; lento.
+OBJETIVO: dominar os mares. Plano em Cocoyasi: matar Arlong, saquear o tesouro de Arlong Park e entregar o corpo à Marinha pela recompensa (20 milhões), aproveitando que o bando ainda não é procurado; a chegada do Capitão Nezumi pode mudar o plano.
+NAVIO: ainda sem nome, 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas, ancorado numa enseada de Cocoyasi.`;
 
 const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura exata abaixo, sem pular nada:
 
@@ -744,21 +746,22 @@ O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narr
 - Os moradores de Cocoyasi, liderados por Genzo, decidiram lutar e marcham armados para Arlong Park. Na estrada, Nami tentou impedi-los, ficou para trás, cravou uma faca na própria tatuagem e pediu ajuda a Luffy, que pôs o chapéu de palha na cabeça dela. Luffy, Zoro, Usopp e Sanji seguem os moradores (Luffy está sem o chapéu, que ficou com Nami). Nami, Nojiko, Johnny e Yosaku ficam para trás.
 
 A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados; a tripulação é do Mestre e age junto):
-1. Murilo e a tripulação (Ren, Leon, Theo e Bruno) deixam a caravela ancorada numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro).
-2. O braço direito de Murilo vira uma massa de mercúrio prateado e ele dispara um Ginken (Punho de Prata), pesado como ferro maciço, contra o portão de madeira maciça — BHOOOMMM — e o portão se estraçalha, metade voando para dentro do pátio. O braço volta a ser carne. Os homens-peixe param de rir. A tripulação entra atrás dele, cada um do seu jeito (uma frase curta de cada, no máximo).
-3. Murilo entra e pergunta: "— Quem é o líder?"
-4. Ele percorre o pátio com o olhar (um polvo de seis braços com espadas, um homem-arraia de faixa preta, um homem-peixe de bico, dezenas de outros) e para no homem-tubarão de nariz serrilhado esparramado numa cadeira larga, o único que não se levantou, sorrindo. Murilo diz: "— É você."
-5. O corpo de Murilo se desfaz num jato de mercúrio rente ao chão (Quicksilver), cruza o pátio num instante, reaparece no alto, acima do homem-tubarão, e acerta um chute de cima para baixo no rosto dele: a cadeira se parte e a cabeça do homem-tubarão é cravada no piso de pedra numa cratera. Ele NÃO morre nem desmaia: é humilhado e vai se levantar furioso.
-6. Os homens-peixe gritam "ARLONG-SAN!" e alguns avançam com lanças: as pontas atravessam o corpo de Murilo, que vira mercúrio onde é atingido e se refaz em seguida, sem nenhum ferimento (Corpo Líquido). Ao mesmo tempo a tripulação se posiciona e enfrenta os oficiais e os homens-peixe, lutando ao lado do capitão: Ren encara o polvo de seis espadas, Bruno o homem-arraia de faixa preta, Leon mira o homem-peixe de bico e Theo cobre a retaguarda contra os capangas. Só a primeira troca de cada duelo, nada resolvido.
-7. Nesse instante chegam ao portão destruído os moradores armados, liderados pelo homem de rosto cicatrizado com chapéu de cata-vento, e estancam em choque. Abrindo caminho entre eles chegam quatro rapazes: um garoto de cabelo preto e colete vermelho com os punhos fechados, um espadachim de cabelo verde com o peito enfaixado, um narigudo tremendo e um loiro de terno preto que deixa o cigarro cair.
-8. Termine com o homem-tubarão cravando os dedos na pedra e começando a arrancar a cabeça do buraco. Ofereça 4 ações.
+1. Os Piratas Silver Fang (Murilo, Kagemaru, Gunther, Silas e Gorgo) ancoram o navio de velas prateadas e proa de águia numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro). O plano do bando: matar Arlong, saquear o tesouro e entregar o corpo à Marinha pela recompensa.
+2. O braço direito de Murilo vira uma massa de mercúrio prateado e o Ginken (Punho de Prata), pesado como ferro maciço, estraçalha o portão de madeira maciça — BHOOOMMM —, metade dele voando para dentro do pátio. Os homens-peixe param de rir.
+3. Pelo buraco Murilo vê, no fundo do pátio, um homem-tubarão de nariz serrilhado sentado numa cadeira larga, rindo. SEM PENSAR DUAS VEZES, Murilo dispara outro Ginken que o acerta em cheio: a cadeira explode e o homem-tubarão é cravado numa cratera no piso de pedra. Ele SOBREVIVE, NÃO desmaia e começa a se levantar furioso.
+4. Murilo ordena: "— Gunther, derruba o resto." e "— Kagemaru, mata qualquer um que chegar perto de mim."
+5. O bando entra em ação, cruel e eficiente: Gunther derruba homens-peixe a tiros; Kagemaru corta os que avançam contra o capitão; Gorgo enfrenta com os cutelos o homem-arraia de faixa preta; Silas luta com o sansetsukon contra os capangas. Mostre sangue vermelho, mortes e mutilações de capangas sem suavizar; os duelos com os oficiais ficam só na primeira troca, nada resolvido.
+6. Um polvo de seis braços e um homem-peixe de bico gritam "ARLONG-SAN!".
+7. Chegam ao portão destruído os moradores armados, liderados pelo homem de rosto cicatrizado com chapéu de cata-vento, e estancam diante do massacre. Abrindo caminho entre eles chegam quatro rapazes: um garoto de cabelo preto e colete vermelho com os punhos fechados, um espadachim de cabelo verde com o peito enfaixado, um narigudo tremendo e um loiro de terno preto que deixa o cigarro cair.
+8. Termine com o homem-tubarão arrancando a cabeça da cratera, furioso. Ofereça 4 ações.
 
 REGRAS DESTA ABERTURA:
-- Murilo só diz estas duas falas; não invente outras falas nem pensamentos dele. A tripulação pode falar (curto, cada um com sua personalidade).
-- Murilo NÃO tem arma nem machado: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken, Quicksilver e Corpo Líquido nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
-- Regra 16: Murilo já conhece pelo nome Ren, Leon, Theo e Bruno (a tripulação dele); de resto, só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji","Ren Kurogane","Leon Barrett","Theo Marlowe","Bruno Caldeira"].
-- "pessoas": a tripulação já está no registro; registre Arlong (humilhado por Murilo diante dos seus; quer matá-lo), os oficiais dele (cada um com o tripulante que o enfrenta) e quem viu a cena do portão (o homem do chapéu de cata-vento e os moradores, os quatro rapazes), cada um com o que sabe e sente de Murilo e do bando. Curto.
-- Este capítulo pode ter até 8 parágrafos. No "estado": stamina por volta de 94 (Ginken médio + Quicksilver leve), localizacao "Arlong Park — dentro do pátio", "tripulacao" com os quatro (stamina alta, 92–98, sem ferimentos, situacao "ok", onde cada um está lutando no pátio), e em "novasAlteracoes": "Arlong derrubado por um desconhecido e seu bando antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
+- Sem limite de tamanho: use quantos parágrafos a cena pedir, cada fala em parágrafo próprio.
+- Murilo só diz estas duas falas (as duas ordens); não invente outras falas, pensamentos nem sentimentos dele. A tripulação pode falar (curto, cada um com sua personalidade cruel).
+- Murilo NÃO tem arma: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken (duas vezes) nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
+- Regra 16: Murilo já conhece pelo nome Kagemaru, Gunther, Silas e Gorgo (a tripulação dele) e Arlong (o alvo do plano; a placa e o grito confirmam). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji","Kagemaru Shura","Gunther Reyes","Silas Marlowe","Gorgo Caldera"].
+- "pessoas": a tripulação já está no registro; registre Arlong (atingido por Murilo diante dos seus; quer matá-lo), os oficiais dele (cada um com o tripulante que o enfrenta) e quem viu a cena do portão (o homem do chapéu de cata-vento e os moradores, os quatro rapazes), cada um com o que sabe e sente de Murilo e do bando. Curto.
+- No "estado": stamina por volta de 92 (dois Ginken médios), localizacao "Arlong Park — dentro do pátio", "tripulacao" com os quatro (stamina alta, 92–98, sem ferimentos, situacao "ok", onde cada um está lutando no pátio), e em "novasAlteracoes": "Arlong derrubado pelos Piratas Silver Fang antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
 
 /* =========================================================
    ESTADO
@@ -827,7 +830,7 @@ function normalizeState(s){
   // A tripulação está no registro desde o Dia 1 (saves antigos também ganham, sem apagar nada).
   for (const [k, v] of Object.entries(PESSOAS_INICIAIS())) if (!out.pessoas[k]) out.pessoas[k] = v;
   out.mundo = obj(s.mundo) ? Object.fromEntries(Object.entries(s.mundo).map(([k, v]) => [String(k).slice(0, 60), String(v ?? '').slice(0, 260)]).filter(([k, v]) => k.trim() && v.trim())) : MUNDO_INICIAL();
-  if (!Object.keys(out.mundo).some(k => /bando de murilo/i.test(k))) out.mundo = { [MUNDO_BANDO]: MUNDO_BANDO_TXT, ...out.mundo };
+  if (!Object.keys(out.mundo).some(k => /silver fang|bando de murilo/i.test(k))) out.mundo = { [MUNDO_BANDO]: MUNDO_BANDO_TXT, ...out.mundo };
   out.eventos = Array.isArray(s.eventos) ? s.eventos.filter(e => e && e.id && e.texto).map(e => ({ id: String(e.id), texto: String(e.texto).slice(0, 300), status: str(e.status, 'pendente'), nota: str(e.nota).slice(0, 120), arco: str(e.arco), dia: num(e.dia, 0) })) : [];
   out.arcosEventos = Array.isArray(s.arcosEventos) ? s.arcosEventos.map(String) : [];
   out.fatosArquivo = Array.isArray(s.fatosArquivo) ? s.fatosArquivo.map(String).slice(-FATOS_ARQUIVO) : out.fatos.slice();
@@ -995,7 +998,7 @@ function mergeTripulacao(d, inc, loading, events){
   }
   d.tripulacao = base;
 }
-// Linha da tripulação no pedido; quem está igual (situação, stamina, ferimentos, lugar) vai junto: "Ren, Leon ok, stamina 100 (pátio)".
+// Linha da tripulação no pedido; quem está igual (situação, stamina, ferimentos, lugar) vai junto: "Kagemaru, Gunther ok, stamina 100 (pátio)".
 function tripTxt(lista){
   const grupos = new Map();
   for (const t of lista || []) {
@@ -1136,7 +1139,7 @@ function renderStory(){
       <div class="kicker">Ano 1522 · Era dos Piratas · Dia 1</div>
       <h2>O Viajante<br>Sem Nome</h2>
       ${ORNAMENT}
-      <p class="sub" style="margin-top:18px">East Blue. Uma caravela sem nome, quatro companheiros leais, um capitão desarmado que sorri fácil e um corpo que vira prata líquida.</p>
+      <p class="sub" style="margin-top:18px">East Blue. Velas prateadas, uma águia na proa, quatro piratas cruéis e leais, um capitão desarmado e um corpo que vira prata líquida.</p>
       <button class="big" id="startBtn">Começar a Jornada</button>
       <p class="hint">${hasKey() ? 'Pronto para zarpar.' : 'Antes, cole sua API Key em Configurações.'}</p>
     </div>`;
@@ -2044,13 +2047,13 @@ function tripulacaoDaFicha(secs){
   if (compacto.fichaCurta) {
     // Cena cheia: uma linha só por tripulante (função, jeito, luta); a aparência completa volta quando a cena esvazia.
     const curta = membros.map(t => `${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}; ${pedacos(String(t.campos.personalidade || '').split(/[.]/)[0], 28)}; ${pedacos(String(t.campos.combate || '').split(/\.\s/)[0], 30)})`);
-    return `TRIPULAÇÃO (do Mestre; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue): ${curta.join('; ')}${navio.length ? `. NAVIO: ${pedacos(navio.join(', '), 60)}` : ''}`;
+    return `TRIPULAÇÃO — Piratas Silver Fang (do Mestre; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis com inimigos, leais ao capitão): ${curta.join('; ')}${navio.length ? `. NAVIO: ${pedacos(navio.join(', '), 60)}` : ''}`;
   }
   const linhas = membros.map(t => {
     const f = t.campos, pf = fraco(f.combate);
     return `- ${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}): ${pedacos(f.aparencia, k(70))} | ${pedacos(String(f.personalidade || '').split(/[.]/)[0], k(40))} | luta: ${pedacos(String(f.combate || '').split(/\.\s/)[0], k(55))}${pf ? '; fraco: ' + pedacos(pf, 30) : ''}`;
   });
-  return `TRIPULAÇÃO (do Mestre; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue):\n${linhas.join('\n')}${navio.length ? `\nNAVIO: ${pedacos(navio.join(', ').replace(/^\s*caravela/i, 'caravela'), k(90))}` : ''}`;
+  return `TRIPULAÇÃO — Piratas Silver Fang (do Mestre; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis com inimigos, leais ao capitão):\n${linhas.join('\n')}${navio.length ? `\nNAVIO: ${pedacos(navio.join(', ').replace(/^\s*caravela/i, 'caravela'), k(90))}` : ''}`;
 }
 // A Ficha já traz a tripulação: os verbetes dela na Enciclopédia (seção 2B) não são repetidos no pedido.
 const fichaTemTripulacao = () => /TRIPULA[ÇC][ÃA]O/i.test(String(settings.ctxFicha || '')) && !!tripulacaoDaFicha((fichaCache.src === String(settings.ctxFicha || '').trim() && fichaCache.secs ? fichaCache.secs : secoesTxt(settings.ctxFicha)).filter(x => x.titulo));
@@ -2111,7 +2114,7 @@ function encicloRelevante(acao){
   const txt = String(settings.ctxEnciclo || '').trim();
   if (!txt) return '';
   const semTrip = fichaTemTripulacao();
-  const itens = encicloVerbetes(txt).filter(it => !(semTrip && /tripula/i.test(it.sec)));
+  const itens = encicloVerbetes(txt).filter(it => !(semTrip && /tripula|silver fang|bando de murilo/i.test(it.sec)));
   const d = state.dossie, c = d.cronica || {};
   const caps = state.capitulos.filter(x => x && x.tipo === 'cap').slice(-HIST_TURNS);
   // Quem o jogador citou só pela aparência: 1) mapa de descrições que a IA devolve; 2) busca por palavras nos verbetes.
@@ -2646,7 +2649,7 @@ async function runTurn(userMsg, displayText){
       diag('pedido', `cena cheia: ~${entrada} tokens no último nível; capítulo curto pedido`);
     }
     // Resposta: mais espaço na abertura e no turno da memória, sem passar de TOTAL_MAX somando a entrada.
-    const maxOut = Math.max(Math.min(TOTAL_MAX - entrada, pedirMemoria || !state.turno ? OUT_TOKENS_GRANDE : OUT_TOKENS), 1000);   // cena cheia ao extremo: capítulo curto (CENA_CHEIA_CURTA)
+    const maxOut = Math.max(Math.min(TOTAL_MAX - entrada, !state.turno ? OUT_TOKENS_ABERTURA : pedirMemoria ? OUT_TOKENS_GRANDE : OUT_TOKENS), 1000);   // cena cheia ao extremo: capítulo curto (CENA_CHEIA_CURTA)
     medirPedido(system, hist, messages[messages.length - 1].text, maxOut, nivelUsado);
     const pedir = msgs => callAI({
       system, messages: msgs, json: true, maxOut, signal: controller.signal,
@@ -2703,7 +2706,7 @@ async function runTurn(userMsg, displayText){
   }
 }
 /* Reparo curto: só as 4 escolhas (~1.000 tokens de entrada, até 300 de saída). Falhou ou foi parado → escolhas padrão. */
-const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão de um bando pequeno). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas, de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Ren que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
+const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas, de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
   const narr = (obj.narrativa || []).slice(-2).map(p => cortaTexto(p, 600)).join('\n');
@@ -2829,7 +2832,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   }
   for (const t of dossie.tripulacao || []) {
     const k = acharPessoa(t.nome) || chavePessoa(t.nome);
-    const p = state.pessoas[k] || (state.pessoas[k] = limpaPessoa({ com: 'bando de Murilo (capitão)', curto: `${t.funcao || 'tripulante'} do bando` }, t.nome));
+    const p = state.pessoas[k] || (state.pessoas[k] = limpaPessoa({ com: 'Piratas Silver Fang (Murilo, capitão)', curto: `${t.funcao || 'tripulante'} do bando` }, t.nome));
     p.situacao = t.situacao === 'ok' ? 'vivo' : t.situacao;
     if (t.onde) p.onde = cortaTexto(t.onde, PESSOA_CAMPOS.onde - 2);
   }
