@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-08.2';
+const GAME_VERSION = '2026-12-08.3';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -811,7 +811,7 @@ function normalizeState(s){
     if (/viajante solit/i.test(out.dossie.condicao)) out.dossie.condicao = DEFAULT_DOSSIE().condicao;
   }
   out.historico = Array.isArray(s.historico) ? s.historico.filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string') : [];
-  out.capitulos = Array.isArray(s.capitulos) ? s.capitulos : [];
+  out.capitulos = Array.isArray(s.capitulos) ? s.capitulos.map(c => c && typeof c === 'object' && c.eventos !== undefined ? { ...c, eventos: listaTextos(c.eventos) } : c) : [];
   out.acoes = Array.isArray(s.acoes) ? s.acoes.map(String).filter(x => x.trim()).slice(0, 4) : [];
   // Save salvo sem as 4 escolhas (bug da 2026-12-07.1): completa com escolhas genéricas para os botões 1–4 voltarem.
   if (out.acoes.length < 4 && !s.morto && out.capitulos.some(c => c && c.tipo === 'cap')) out.acoes = completaAcoes(out.acoes, out.dossie);
@@ -843,7 +843,7 @@ function normalizeState(s){
     if (out.historico.length > HIST_TURNS * 2) {
       const ultimaComp = out.capitulos.map(c => c && c.tipo === 'aviso' && /^Memória comprimida/.test(String(c.texto))).lastIndexOf(true);
       const caps = out.capitulos.slice(ultimaComp + 1).filter(c => c && c.tipo === 'cap').slice(0, -HIST_TURNS);
-      let lista = caps.map(c => `Dia ${c.dia} — ${str(c.titulo, 'Sem título')}${Array.isArray(c.eventos) && c.eventos.length ? ': ' + c.eventos.join('; ') : ''}`).join('\n');
+      let lista = caps.map(c => `Dia ${c.dia} — ${str(c.titulo, 'Sem título')}${Array.isArray(c.eventos) && c.eventos.length ? ': ' + listaTextos(c.eventos).join('; ') : ''}`).join('\n');
       if (lista.length > 2000) lista = '…' + lista.slice(-2000);
       if (lista) out.resumo = (out.resumo ? out.resumo + '\n\n' : '') + 'Capítulos anteriores (títulos e marcos):\n' + lista;
       out.memoriaPendente = true;
@@ -862,6 +862,21 @@ const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const num = (v, d=0) => { const n = Number(String(v).replace(/[^\d.-]/g,'')); return Number.isFinite(n) ? n : d; };
 const fmtNum = n => Number(n || 0).toLocaleString('pt-BR');
 const str = (v, d='') => (v === null || v === undefined || v === '') ? d : String(v);
+/* Texto legível de qualquer valor vindo da IA ou de um save: objeto → texto/descrição/nome…; nada legível → ''.
+   Nunca devolve "[object Object]". */
+function textoDe(v, fundo = 0){
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string') return /^\[object \w+\]$/.test(v.trim()) ? '' : v.trim();
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (fundo > 2 || typeof v !== 'object') return '';
+  if (Array.isArray(v)) return v.map(x => textoDe(x, fundo + 1)).filter(Boolean).join('; ');
+  for (const k of ['texto','descricao','descrição','evento','titulo','título','nome','resumo','nota','desc','valor']) {
+    const t = textoDe(v[k], fundo + 1);
+    if (t) { const extra = textoDe(v.causa ?? v.motivo ?? v.detalhe, fundo + 1); return extra && k === 'nome' ? `${t} — ${extra}` : t; }
+  }
+  return Object.values(v).map(x => typeof x === 'string' && !/^\[object /.test(x) ? x.trim() : '').filter(Boolean).join(' — ');
+}
+function listaTextos(l){ return (Array.isArray(l) ? l : (l === null || l === undefined || l === '') ? [] : [l]).map(x => textoDe(x)).filter(Boolean); }
 let toastTimer;
 function toast(msg){
   const t = $('toast'); t.textContent = msg; t.classList.add('on');
@@ -982,15 +997,15 @@ function mergeTripulacao(d, inc, loading, events){
   const lista = Array.isArray(inc) ? inc : (inc && typeof inc === 'object') ? Object.entries(inc).map(([nome, v]) => ({ ...(v && typeof v === 'object' ? v : { situacao: v }), nome: (v && v.nome) || nome })) : [];
   if (loading) base.length = 0;   // save: a lista guardada vale inteira
   for (const v of lista) {
-    if (!v || typeof v !== 'object' || !str(v.nome).trim()) continue;
+    if (!v || typeof v !== 'object' || !textoDe(v.nome)) continue;
     let i = acharTripulante(base, v.nome);
-    if (i < 0) { if (!loading && lista === inc && base.length >= 12) continue; base.push({ nome: str(v.nome).trim().slice(0, 50), funcao: '', stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde: '' }); i = base.length - 1; }
+    if (i < 0) { if (!loading && lista === inc && base.length >= 12) continue; base.push({ nome: textoDe(v.nome).slice(0, 50), funcao: '', stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde: '' }); i = base.length - 1; }
     const t = base[i], antes = t.situacao;
-    if (str(v.funcao).trim()) t.funcao = str(v.funcao).trim().slice(0, 30);
+    if (textoDe(v.funcao)) t.funcao = textoDe(v.funcao).slice(0, 30);
     if (v.stamina !== undefined && v.stamina !== '') t.stamina = clamp(Math.round(num(v.stamina, t.stamina)), 0, 100);
-    if (str(v.ferimentos).trim()) t.ferimentos = str(v.ferimentos).trim().slice(0, 120);
-    if (str(v.onde).trim()) t.onde = str(v.onde).trim().slice(0, 80);
-    if (v.situacao !== undefined) t.situacao = !loading && antes === 'morto' ? 'morto' : tripSituacao(v.situacao, antes || 'ok');   // morte é para sempre
+    if (textoDe(v.ferimentos)) t.ferimentos = textoDe(v.ferimentos).slice(0, 120);
+    if (textoDe(v.onde)) t.onde = textoDe(v.onde).slice(0, 80);
+    if (v.situacao !== undefined) t.situacao = !loading && antes === 'morto' ? 'morto' : tripSituacao(textoDe(v.situacao), antes || 'ok');   // morte é para sempre
     if (!TRIP_SITUACOES.includes(t.situacao)) t.situacao = 'ok';
     if (t.situacao === 'morto') t.stamina = 0;
     if (!loading && antes !== t.situacao && ['morto', 'preso', 'desacordado'].includes(t.situacao))
@@ -1025,7 +1040,7 @@ function mergeDossie(prev, inc, loading=false){
   inc = inc || {};
   const d = JSON.parse(JSON.stringify(prev));
   const events = [];
-  for (const k of ['nome','condicao','mar','ilha','localizacao','ferimentos']) if (inc[k]) d[k] = String(inc[k]);
+  for (const k of ['nome','condicao','mar','ilha','localizacao','ferimentos']) if (textoDe(inc[k])) d[k] = textoDe(inc[k]);
   if (inc.recompensa !== undefined) d.recompensa = Math.max(0, num(inc.recompensa, d.recompensa));
   if (inc.dia !== undefined) d.dia = Math.max(d.dia, Math.round(num(inc.dia, d.dia)));
   if (inc.stamina !== undefined) d.stamina = clamp(Math.round(num(inc.stamina, d.stamina)), 0, 100);
@@ -1047,10 +1062,10 @@ function mergeDossie(prev, inc, loading=false){
   mergeFruta(d, inc.fruta, loading, events);
   if (inc.recursos) {
     if (inc.recursos.berries !== undefined) d.recursos.berries = Math.max(0, num(inc.recursos.berries, d.recursos.berries));
-    if (inc.recursos.suprimentos) d.recursos.suprimentos = String(inc.recursos.suprimentos);
-    if (inc.recursos.embarcacao) d.recursos.embarcacao = String(inc.recursos.embarcacao);
+    if (textoDe(inc.recursos.suprimentos)) d.recursos.suprimentos = textoDe(inc.recursos.suprimentos);
+    if (textoDe(inc.recursos.embarcacao)) d.recursos.embarcacao = textoDe(inc.recursos.embarcacao);
   }
-  if (Array.isArray(inc.conhecidos)) d.conhecidos = uniq([...(d.conhecidos || []), ...inc.conhecidos]);
+  if (Array.isArray(inc.conhecidos)) d.conhecidos = uniq(listaTextos([...(d.conhecidos || []), ...inc.conhecidos]));
   if (inc.romance && typeof inc.romance === 'object') {
     // Estágio do romance: sobe no máximo um degrau por turno; pode descer quanto for.
     const r = inc.romance, p = d.romance;
@@ -1078,12 +1093,12 @@ function mergeDossie(prev, inc, loading=false){
   }
   if (inc.navio && typeof inc.navio === 'object') {
     d.navio = d.navio || NAVIO_INICIAL();
-    for (const [k, max] of [['nome', 60], ['tipo', 140], ['estado', 120]]) if (str(inc.navio[k]).trim()) d.navio[k] = str(inc.navio[k]).trim().slice(0, max);
+    for (const [k, max] of [['nome', 60], ['tipo', 140], ['estado', 120]]) if (textoDe(inc.navio[k])) d.navio[k] = textoDe(inc.navio[k]).slice(0, max);
   }
   if (inc.tripulacao) mergeTripulacao(d, inc.tripulacao, loading, events);
   if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
-    const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
-    d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
+    const add = listaTextos(inc.cronica[k]);
+    d.cronica[k] = uniq(listaTextos([...(d.cronica[k] || []), ...add]));   // crônica permanente
   }
   return loading ? d : { dossie: d, events };
 }
@@ -1120,7 +1135,7 @@ function headHTML(c){
 }
 function chapterHTML(c, streaming=false){
   const paras = (c.narrativa || []).map(fmtPara).join('');
-  const ev = (c.eventos || []).map(e => `<div class="event">${esc(e)}</div>`).join('');
+  const ev = listaTextos(c.eventos).map(e => `<div class="event">${esc(e)}</div>`).join('');
   const ia = c.ia ? `<div class="ch-ia">narrado por ${esc(c.ia)}</div>` : '';
   return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}${ia}`;
 }
@@ -2155,7 +2170,7 @@ function encicloRelevante(acao){
   const fontes = [
     [6, [...(state.emCena || []), ...(state.emCenaAnt || []), ...(state.proximos || []), ...alvos, acao || ''].join(' | ')],
     [5, [...(d.conhecidos || []), d.romance?.relacionamento, ...(c.vinculos || []).slice(-8)].join(' | ')],
-    [4, caps.map(x => `${x.titulo} ${(x.narrativa || []).join(' ')} ${(x.eventos || []).join(' ')}`).join(' | ') + ' | ' + (state.fatos || []).join(' | ')],
+    [4, caps.map(x => `${x.titulo} ${(x.narrativa || []).join(' ')} ${listaTextos(x.eventos).join(' ')}`).join(' | ') + ' | ' + (state.fatos || []).join(' | ')],
     [3, [...(c.mortos || []).slice(-8), ...(c.alteracoes || []).slice(-6)].join(' | ')],
     [2, state.resumo || '']
   ].map(([p, t]) => [p, semAcento(t)]);
@@ -2774,7 +2789,7 @@ function retryText(i = {}){
 /* Converte o bloco "estado" (curto, com só as novidades da crônica) no formato do Dossiê. */
 function estadoParaDossie(e){
   if (!e || typeof e !== 'object') return {};
-  const lista = v => Array.isArray(v) ? v : (v ? [v] : []);
+  const lista = listaTextos;
   const out = {};
   for (const k of ['stamina','ferimentos','condicao','localizacao','recompensa','haki']) if (e[k] !== undefined) out[k] = e[k];
   if (e.fruta && typeof e.fruta === 'object') out.fruta = e.fruta;
@@ -2797,7 +2812,7 @@ function filtrarNomes(lista, conhecidos){
   const sabe = (conhecidos || []).map(c => String(c).toLowerCase());
   const conhece = n => { n = n.toLowerCase(); return sabe.some(c => c.includes(n) || (c.length >= 3 && n.includes(c))); };
   const rx = n => new RegExp('(^|[^\\p{L}])' + n + '(?![\\p{L}])', 'iu');
-  return lista.map(String).filter(ev => !NOMES_CANON.some(n => rx(n).test(ev) && !conhece(n)));
+  return listaTextos(lista).filter(ev => !NOMES_CANON.some(n => rx(n).test(ev) && !conhece(n)));
 }
 /* Tira o 1º parágrafo quando ele só repete data e local ("Ano 1522 da Era dos Piratas — Dia 1 — East Blue…"). */
 function tirarCabecalho(paras){
@@ -2832,7 +2847,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   if (obj.ilha && !(obj.dossie && obj.dossie.ilha)) dossie.ilha = String(obj.ilha);
   state.dossie = dossie;
 
-  const eventos = uniq([...filtrarNomes(Array.isArray(obj.eventos) ? obj.eventos : [], dossie.conhecidos), ...events]);
+  const eventos = uniq(listaTextos([...filtrarNomes(listaTextos(obj.eventos), dossie.conhecidos), ...events]));
   const cap = { tipo: 'cap', mar: obj.mar || dossie.mar, ilha: obj.ilha || dossie.ilha, titulo: obj.titulo || 'Sem título', dia: dossie.dia, narrativa, eventos };
   if (narrador) cap.ia = narrador;
 
