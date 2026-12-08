@@ -379,7 +379,8 @@ button:disabled{cursor:not-allowed;opacity:.4}
       <div class="field">
         <label for="geminiModel">Modelo</label>
         <input type="text" id="geminiModel" list="geminiModels">
-        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"></datalist>
+        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.7-flash"><option value="gemini-3.5-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"></datalist>
+        <div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Ordem automática: o modelo escrito aqui vai primeiro; depois 3.6 Flash → 3.8 Flash → 3.7 Flash → 3.5 Flash → 3.5 Flash Lite → 3.1 Flash Lite, pulando sozinho quem der limite, erro ou não existir.</div>
       </div>
     </div>
 
@@ -485,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-07.1';
+const GAME_VERSION = '2026-12-07.2';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -531,8 +532,9 @@ const HIST_GUARDA = 20;                 // mensagens guardadas no save (para o b
 const MEMORIA_CADA = 10;                // padrão: a cada 10 turnos o próprio turno reescreve a memória (sem pedido extra)
 const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
-const OUT_TOKENS = 2200, OUT_TOKENS_GRANDE = 2900;   // resposta: turno normal / abertura e turno com memória
-const OUT_TOKENS_MIN = 1800, OUT_TOKENS_MIN_MEM = 2200, TOTAL_MAX = 10000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 10 mil (autorizado pelo dono)
+const OUT_TOKENS = 2600, OUT_TOKENS_GRANDE = 3200;   // resposta: turno normal / abertura e turno com memória
+// A resposta nunca fica menor que isso (capítulo + 4 ações + estado + tripulação cabem inteiros); a abertura tem mais espaço.
+const OUT_TOKENS_MIN = 1800, OUT_TOKENS_MIN_MEM = 2100, OUT_TOKENS_MIN_ABERTURA = 3000, TOTAL_MAX = 10000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 10 mil (autorizado pelo dono)
 const MEMORIA_MAX = 4200;               // memória da jornada: até ~600 palavras
 const FATOS_ARQUIVO = 400;              // fatos guardados no arquivo do save (os mais novos)
 const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, curto: 45 };
@@ -548,7 +550,7 @@ const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance',
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
-const GEMINI_FALLBACKS = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const GEMINI_ORDER = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 // Mistral grátis: só o mistral-large-2512 tem limite por minuto que cabe num turno (~30 mil tokens).
 const DEFAULT_MISTRAL_MODEL = 'mistral-large-2512';
 const MISTRAL_FALLBACKS = ['mistral-large-2512'];
@@ -593,9 +595,24 @@ const TECNICAS_PADRAO = [
   { nome: 'Senjin Ginsō', alias: ['Funeral de Mil Lâminas de Prata'], despertar: true }
 ];
 
+/* Tripulação de Murilo (Ficha, seção 8): personagens do Mestre, leais ao capitão. O Dossiê guarda o estado de cada um. */
+const TRIPULACAO_BASE = [
+  { nome: 'Ren Kurogane', funcao: 'espadachim', curto: 'espadachim do bando, leal' },
+  { nome: 'Leon Barrett', funcao: 'atirador', curto: 'atirador do bando, leal' },
+  { nome: 'Theo Marlowe', funcao: 'navegador', curto: 'navegador do bando, leal' },
+  { nome: 'Bruno Caldeira', funcao: 'cozinheiro', curto: 'cozinheiro do bando, leal' }
+];
+const TRIP_SITUACOES = ['ok', 'ferido', 'desacordado', 'preso', 'morto'];
+const TRIPULACAO_INICIAL = (onde = 'Arlong Park — com o capitão') => TRIPULACAO_BASE.map(t => ({ nome: t.nome, funcao: t.funcao, stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde }));
+const NAVIO_INICIAL = () => ({ nome: 'Sem nome', tipo: 'Caravela de 13 m de comprimento e 11 m de altura, um mastro, casco de madeira escura', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
+const MUNDO_BANDO = 'Bando de Murilo (sem nome)';
+const MUNDO_BANDO_TXT = 'Murilo (capitão) com Ren, Leon, Theo e Bruno, sempre juntos; caravela sem nome ancorada numa enseada de Cocoyasi.';
+const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', com: 'bando de Murilo (capitão)', situacao: 'vivo',
+  sabe: 'conhece os poderes de mercúrio dele; não sabe a origem da fruta', sente: 'lealdade e amizade ao capitão', curto: t.curto, dia });
+
 const DEFAULT_DOSSIE = () => ({
   nome: 'Murilo Vance',
-  condicao: 'Viajante Solitário — Sem Filiação',
+  condicao: 'Capitão de um bando pequeno e sem nome',
   recompensa: 0,
   mar: 'East Blue',
   ilha: 'Ilhas Conomi',
@@ -609,11 +626,13 @@ const DEFAULT_DOSSIE = () => ({
     conquistador: { estado: 'Adormecido', progresso: 0 }
   },
   fruta: { tecnicas: TECNICAS_INICIAIS.slice(), formaAtiva: 'nenhuma', nova: '' },
-  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Pequeno barco a vela' },
+  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Navio do bando (caravela sem nome)' },
+  navio: NAVIO_INICIAL(),
+  tripulacao: TRIPULACAO_INICIAL(),
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
   romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
   prisao: { preso: false, por: '', onde: '', condicao: '', desde: 0 },
-  conhecidos: []
+  conhecidos: TRIPULACAO_BASE.map(t => t.nome)
 });
 
 const newState = () => ({
@@ -631,7 +650,7 @@ const newState = () => ({
   cena: '',            // retrato curto da cena atual (quem está onde, objetos, feridos, clima)
   descricoes: {},      // oculto: {"descrição usada na narração": "nome real"} de quem Murilo não conhece
   arco: '',            // início da linha da cronologia do arco atual (fica quando Murilo sai da ilha)
-  pessoas: {},         // memória por personagem: {chave: {nome, desc, onde, com, situacao, sabe, sente, deve, curto, dia}} — para sempre
+  pessoas: PESSOAS_INICIAIS(),   // memória por personagem: {chave: {nome, desc, onde, com, situacao, sabe, sente, deve, curto, dia}} — para sempre
   mundo: MUNDO_INICIAL(),   // onde estão os bandos/personagens importantes AGORA e o que mudou no cânone
   eventos: [],         // eventos canônicos pendentes: [{id, texto, status, nota, arco, dia}]
   arcosEventos: [],    // arcos cujos eventos já foram tirados da cronologia
@@ -646,12 +665,15 @@ const newState = () => ({
 
 /* Estado do mundo no Dia 1 (a IA atualiza em "mundo" quando algo muda). */
 const MUNDO_INICIAL = () => ({
+  [MUNDO_BANDO]: MUNDO_BANDO_TXT,
   'Chapéus de Palha': 'JUNTOS nas Ilhas Conomi atrás de Nami: Luffy (capitão, sem recompensa), Zoro (peito cortado por Mihawk), Usopp e Sanji; navio Going Merry ancorado; Johnny e Yosaku com eles. Nami ainda não entrou.',
   'Piratas de Arlong': 'Arlong Park, Ilhas Conomi: Arlong, Hatchan, Kuroobi, Chew, Momoo e dezenas de homens-peixe.',
   'Nezumi e a 16ª Filial': 'Nezumi confiscou o dinheiro de Nami hoje; vivo, com soldados, perto de Cocoyasi, fora de cena.',
   'Marinha em Loguetown': 'Capitão Smoker e Sargento Tashigi na base de Loguetown.',
   'Buggy e Alvida': 'aliados no East Blue, longe das Ilhas Conomi.'
 });
+// Registro de pessoas do Dia 1: a tripulação já está nele (chave = nome em minúsculas, como chavePessoa faria).
+const PESSOAS_INICIAIS = () => Object.fromEntries(TRIPULACAO_BASE.map(t => [t.nome.toLowerCase(), pessoaTripulante(t)]));
 // Gancho do Nezumi (antes uma linha fixa das regras): agora é evento pendente até a IA marcar.
 const EVENTO_NEZUMI = 'Arlong caído e Nezumi livre → Nezumi e a 16ª Filial voltam a Cocoyasi atrás do dinheiro de Nami; humilhado e solto, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões; Arlong valia 20 milhões). Morto ou preso → a Marinha investiga.';
 
@@ -690,18 +712,27 @@ NARRAÇÃO
 25. DERROTA NEM SEMPRE É MORTE: quem vence Murilo (Marinha com Kairoseki, vice-almirante, almirante, bando mais forte, caçador de recompensas) decide pela personalidade e pelo interesse: matar, prender, sequestrar (resgate, venda a traficantes), recrutar à força ou largar. A Marinha prende para levar a uma base ou a Impel Down, com algemas de Kairoseki (anulam a fruta); piratas acorrentam no navio, pedem resgate, vendem ou tentam recrutar. Desacordado ou com stamina 0, ele pode acordar preso. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; a fruta só funciona se a condição deixar. Fugir exige plano, ajuda ou oportunidade real, nunca de graça; fuga bem-sucedida aumenta recompensa e fama.
 26. IMPACTO: cada ação de Murilo tem consequência duradoura (fama, medo, gratidão, dívida, vingança, boato, jornal, Marinha investigando). NPCs LEMBRAM e reagem pelo registro de PESSOAS; quem o viu lutar ou foi ajudado nunca o trata como estranho.
 27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado na história. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações; CRONOLOGIA e "EM 1522" só valem onde eles não mudaram nada.
+28. TRIPULAÇÃO (Ficha): do MESTRE; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos").
 
-RESPOSTA: SOMENTE JSON válido, sem markdown, nesta ordem:
-{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"}},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":"","acoes":[]}
-- "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—".
+RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
+{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
+- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções variadas de até 12 palavras para o fim deste capítulo.
+- "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—"; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
 - "narrativa": 4 a 6 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
 - "prisao" (opcional) só no turno em que Murilo é preso, muda de condição ou fica livre: {"preso":true,"por":"quem (pela aparência se Murilo não sabe o nome)","onde":"","condicao":"algemas de Kairoseki/cela/correntes…","desde":dia}; solto: {"preso":false}.
-- "acoes": 4 opções de até 12 palavras, variadas. "morte": true só se Murilo morreu de vez, com "causaMorte".`;
+- "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
-const MURILO_PADRAO = `17 anos, 1,75 m, humano comum, atlético por anos de trabalho no mar; filho de pescador do East Blue. Comeu aos 16 a Suigin Suigin no Mi e treinou 1 ano sozinho. Sem arma, sem bando, recompensa 0, totalmente desconhecido; ninguém sabe sua origem. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, amigável e espontâneo; com quem pisa nos fracos, o sorriso some. Haki: os três adormecidos (ele nem sabe que o Haki existe). Técnicas futuras existem e só surgem na história.`;
+const MURILO_PADRAO = `17 anos, 1,75 m, humano comum, atlético por anos de trabalho no mar; filho de pescador do East Blue. Comeu aos 16 a Suigin Suigin no Mi e treinou 1 ano. Sem arma; recompensa 0, totalmente desconhecido; ninguém sabe sua origem. Capitão de um bando pequeno e sem nome. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, amigável e espontâneo; com quem pisa nos fracos, o sorriso some. Haki: os três adormecidos (ele nem sabe que o Haki existe). Técnicas futuras existem e só surgem na história.
+
+TRIPULAÇÃO (personagens do Mestre, leais ao capitão; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue; podem se ferir, ser presos e morrer):
+- Ren Kurogane (espadachim, 19): alto e magro, cabelo preto comprido em rabo baixo, kimono azul-escuro, duas katanas | descontraído, provocador, leal | luta: Nitōryū, cortes rápidos cruzados; imprudente contra mais fortes.
+- Leon Barrett (atirador, 18): ruivo bagunçado, sardas, bandana verde, rifle longo e duas pistolas | piadista, aposta tudo, sério ao mirar | luta: tiro de precisão; fraco no corpo a corpo.
+- Theo Marlowe (navegador, 18): baixo, cabelo castanho cacheado, óculos redondos, bolsa de mapas, sansetsukon | falador, medroso no começo, firme pelos amigos | luta: sansetsukon, esquiva, usa o terreno.
+- Bruno Caldeira (cozinheiro, 20): o maior, careca, barba castanha, braços tatuados, avental, dois cutelos | risonho, protetor, chama todos de "moleque" | luta: força bruta e cutelos; lento.
+NAVIO: caravela sem nome, 13 m de comprimento e 11 m de altura, um mastro, ancorada numa enseada de Cocoyasi.`;
 
 const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura exata abaixo, sem pular nada:
 
@@ -712,22 +743,22 @@ O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narr
 - Nami foi até Arlong Park cobrar o acordo; Arlong riu e disse que quem levou o dinheiro foi a Marinha. Ela saiu de lá antes de Murilo chegar.
 - Os moradores de Cocoyasi, liderados por Genzo, decidiram lutar e marcham armados para Arlong Park. Na estrada, Nami tentou impedi-los, ficou para trás, cravou uma faca na própria tatuagem e pediu ajuda a Luffy, que pôs o chapéu de palha na cabeça dela. Luffy, Zoro, Usopp e Sanji seguem os moradores (Luffy está sem o chapéu, que ficou com Nami). Nami, Nojiko, Johnny e Yosaku ficam para trás.
 
-A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados):
-1. Murilo atraca o pequeno barco numa enseada, segue a pé pela estrada e chega ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro).
-2. O braço direito de Murilo vira uma massa de mercúrio prateado e ele dispara um Ginken (Punho de Prata), pesado como ferro maciço, contra o portão de madeira maciça — BHOOOMMM — e o portão se estraçalha, metade voando para dentro do pátio. O braço volta a ser carne. Os homens-peixe param de rir.
+A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados; a tripulação é do Mestre e age junto):
+1. Murilo e a tripulação (Ren, Leon, Theo e Bruno) deixam a caravela ancorada numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro).
+2. O braço direito de Murilo vira uma massa de mercúrio prateado e ele dispara um Ginken (Punho de Prata), pesado como ferro maciço, contra o portão de madeira maciça — BHOOOMMM — e o portão se estraçalha, metade voando para dentro do pátio. O braço volta a ser carne. Os homens-peixe param de rir. A tripulação entra atrás dele, cada um do seu jeito (uma frase curta de cada, no máximo).
 3. Murilo entra e pergunta: "— Quem é o líder?"
 4. Ele percorre o pátio com o olhar (um polvo de seis braços com espadas, um homem-arraia de faixa preta, um homem-peixe de bico, dezenas de outros) e para no homem-tubarão de nariz serrilhado esparramado numa cadeira larga, o único que não se levantou, sorrindo. Murilo diz: "— É você."
 5. O corpo de Murilo se desfaz num jato de mercúrio rente ao chão (Quicksilver), cruza o pátio num instante, reaparece no alto, acima do homem-tubarão, e acerta um chute de cima para baixo no rosto dele: a cadeira se parte e a cabeça do homem-tubarão é cravada no piso de pedra numa cratera. Ele NÃO morre nem desmaia: é humilhado e vai se levantar furioso.
-6. Os homens-peixe gritam "ARLONG-SAN!" e alguns avançam com lanças: as pontas atravessam o corpo de Murilo, que vira mercúrio onde é atingido e se refaz em seguida, sem nenhum ferimento (Corpo Líquido).
+6. Os homens-peixe gritam "ARLONG-SAN!" e alguns avançam com lanças: as pontas atravessam o corpo de Murilo, que vira mercúrio onde é atingido e se refaz em seguida, sem nenhum ferimento (Corpo Líquido). Ao mesmo tempo a tripulação se posiciona e enfrenta os oficiais e os homens-peixe, lutando ao lado do capitão: Ren encara o polvo de seis espadas, Bruno o homem-arraia de faixa preta, Leon mira o homem-peixe de bico e Theo cobre a retaguarda contra os capangas. Só a primeira troca de cada duelo, nada resolvido.
 7. Nesse instante chegam ao portão destruído os moradores armados, liderados pelo homem de rosto cicatrizado com chapéu de cata-vento, e estancam em choque. Abrindo caminho entre eles chegam quatro rapazes: um garoto de cabelo preto e colete vermelho com os punhos fechados, um espadachim de cabelo verde com o peito enfaixado, um narigudo tremendo e um loiro de terno preto que deixa o cigarro cair.
 8. Termine com o homem-tubarão cravando os dedos na pedra e começando a arrancar a cabeça do buraco. Ofereça 4 ações.
 
 REGRAS DESTA ABERTURA:
-- Só estas duas falas são de Murilo; não invente outras falas nem pensamentos dele.
+- Murilo só diz estas duas falas; não invente outras falas nem pensamentos dele. A tripulação pode falar (curto, cada um com sua personalidade).
 - Murilo NÃO tem arma nem machado: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken, Quicksilver e Corpo Líquido nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
-- Regra 16: Murilo só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji"].
-- "pessoas": registre Arlong (humilhado por Murilo diante dos seus; quer matá-lo), os oficiais dele e quem viu a cena do portão (o homem do chapéu de cata-vento e os moradores, os quatro rapazes), cada um com o que sabe e sente de Murilo.
-- Este capítulo pode ter até 8 parágrafos. No "estado": stamina por volta de 94 (Ginken médio + Quicksilver leve), localizacao "Arlong Park — dentro do pátio", e em "novasAlteracoes": "Arlong derrubado por um desconhecido antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
+- Regra 16: Murilo já conhece pelo nome Ren, Leon, Theo e Bruno (a tripulação dele); de resto, só aprende o nome "Arlong" (placa e grito dos homens-peixe). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji","Ren Kurogane","Leon Barrett","Theo Marlowe","Bruno Caldeira"].
+- "pessoas": a tripulação já está no registro; registre Arlong (humilhado por Murilo diante dos seus; quer matá-lo), os oficiais dele (cada um com o tripulante que o enfrenta) e quem viu a cena do portão (o homem do chapéu de cata-vento e os moradores, os quatro rapazes), cada um com o que sabe e sente de Murilo e do bando. Curto.
+- Este capítulo pode ter até 8 parágrafos. No "estado": stamina por volta de 94 (Ginken médio + Quicksilver leve), localizacao "Arlong Park — dentro do pátio", "tripulacao" com os quatro (stamina alta, 92–98, sem ferimentos, situacao "ok", onde cada um está lutando no pátio), e em "novasAlteracoes": "Arlong derrubado por um desconhecido e seu bando antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
 
 /* =========================================================
    ESTADO
@@ -771,9 +802,16 @@ function normalizeState(s){
   const base = newState();
   const out = Object.assign(base, s);
   out.dossie = mergeDossie(DEFAULT_DOSSIE(), s.dossie || {}, true);
+  // Save de antes da tripulação (2026-12-07.2): o bando da Ficha entra no Dossiê, esperando no navio.
+  if (!(s.dossie && Array.isArray(s.dossie.tripulacao)) && num(s.turno, 0) > 0) {
+    out.dossie.tripulacao = TRIPULACAO_INICIAL('no navio do bando, ancorado perto de Murilo');
+    if (/viajante solit/i.test(out.dossie.condicao)) out.dossie.condicao = DEFAULT_DOSSIE().condicao;
+  }
   out.historico = Array.isArray(s.historico) ? s.historico.filter(m => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string') : [];
   out.capitulos = Array.isArray(s.capitulos) ? s.capitulos : [];
-  out.acoes = Array.isArray(s.acoes) ? s.acoes.slice(0, 4).map(String) : [];
+  out.acoes = Array.isArray(s.acoes) ? s.acoes.map(String).filter(x => x.trim()).slice(0, 4) : [];
+  // Save salvo sem as 4 escolhas (bug da 2026-12-07.1): completa com escolhas genéricas para os botões 1–4 voltarem.
+  if (out.acoes.length < 4 && !s.morto && out.capitulos.some(c => c && c.tipo === 'cap')) out.acoes = completaAcoes(out.acoes, out.dossie);
   out.resumo = typeof s.resumo === 'string' ? s.resumo : '';
   out.fatos = Array.isArray(s.fatos) ? s.fatos.map(String).filter(x => x.trim()).slice(-30) : [];
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
@@ -786,7 +824,10 @@ function normalizeState(s){
   const obj = v => v && typeof v === 'object' && !Array.isArray(v);
   out.pessoas = {};
   if (obj(s.pessoas)) for (const [k, v] of Object.entries(s.pessoas)) if (obj(v)) out.pessoas[k] = limpaPessoa(v, v.nome || k);
+  // A tripulação está no registro desde o Dia 1 (saves antigos também ganham, sem apagar nada).
+  for (const [k, v] of Object.entries(PESSOAS_INICIAIS())) if (!out.pessoas[k]) out.pessoas[k] = v;
   out.mundo = obj(s.mundo) ? Object.fromEntries(Object.entries(s.mundo).map(([k, v]) => [String(k).slice(0, 60), String(v ?? '').slice(0, 260)]).filter(([k, v]) => k.trim() && v.trim())) : MUNDO_INICIAL();
+  if (!Object.keys(out.mundo).some(k => /bando de murilo/i.test(k))) out.mundo = { [MUNDO_BANDO]: MUNDO_BANDO_TXT, ...out.mundo };
   out.eventos = Array.isArray(s.eventos) ? s.eventos.filter(e => e && e.id && e.texto).map(e => ({ id: String(e.id), texto: String(e.texto).slice(0, 300), status: str(e.status, 'pendente'), nota: str(e.nota).slice(0, 120), arco: str(e.arco), dia: num(e.dia, 0) })) : [];
   out.arcosEventos = Array.isArray(s.arcosEventos) ? s.arcosEventos.map(String) : [];
   out.fatosArquivo = Array.isArray(s.fatosArquivo) ? s.fatosArquivo.map(String).slice(-FATOS_ARQUIVO) : out.fatos.slice();
@@ -914,6 +955,69 @@ function mergeFruta(d, f, loading, events){
     d.fruta.formaAtiva = t && !d.fruta.tecnicas.some(x => normTec(x) === normTec(t.nome)) ? 'nenhuma' : forma;
   }
 }
+/* Tripulação: cada membro {nome, funcao, stamina 0–100, ferimentos, situacao, onde}. Vem só quem mudou (lista ou
+   objeto por nome); o nome casa pelo primeiro nome. Morte é permanente. */
+const tripSituacao = (v, ant = 'ok') => {
+  const t = semAcentoBasico(v);
+  if (!t) return ant;
+  if (/mort|falec/.test(t)) return 'morto';
+  if (/pres|captur|algem|acorrent|cela/.test(t)) return 'preso';
+  if (/desacord|inconsc|desmai|nocaute/.test(t)) return 'desacordado';
+  if (/ferid|machuc|sangr/.test(t)) return 'ferido';
+  if (/^ok|bem|ilesa?o?|inteir|livre|acordad|pronto/.test(t)) return 'ok';
+  return ant;
+};
+const semAcentoBasico = t => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function acharTripulante(lista, nome){
+  const n = semAcentoBasico(nome).replace(/\([^)]*\)/g, '').trim();
+  if (!n) return -1;
+  const primeiro = n.split(/\s+/)[0];
+  return lista.findIndex(t => { const x = semAcentoBasico(t.nome); return x === n || x.split(/\s+/)[0] === primeiro || x.includes(n); });
+}
+function mergeTripulacao(d, inc, loading, events){
+  const base = Array.isArray(d.tripulacao) ? d.tripulacao.map(t => ({ ...t })) : TRIPULACAO_INICIAL();
+  const lista = Array.isArray(inc) ? inc : (inc && typeof inc === 'object') ? Object.entries(inc).map(([nome, v]) => ({ ...(v && typeof v === 'object' ? v : { situacao: v }), nome: (v && v.nome) || nome })) : [];
+  if (loading) base.length = 0;   // save: a lista guardada vale inteira
+  for (const v of lista) {
+    if (!v || typeof v !== 'object' || !str(v.nome).trim()) continue;
+    let i = acharTripulante(base, v.nome);
+    if (i < 0) { if (!loading && lista === inc && base.length >= 12) continue; base.push({ nome: str(v.nome).trim().slice(0, 50), funcao: '', stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde: '' }); i = base.length - 1; }
+    const t = base[i], antes = t.situacao;
+    if (str(v.funcao).trim()) t.funcao = str(v.funcao).trim().slice(0, 30);
+    if (v.stamina !== undefined && v.stamina !== '') t.stamina = clamp(Math.round(num(v.stamina, t.stamina)), 0, 100);
+    if (str(v.ferimentos).trim()) t.ferimentos = str(v.ferimentos).trim().slice(0, 120);
+    if (str(v.onde).trim()) t.onde = str(v.onde).trim().slice(0, 80);
+    if (v.situacao !== undefined) t.situacao = !loading && antes === 'morto' ? 'morto' : tripSituacao(v.situacao, antes || 'ok');   // morte é para sempre
+    if (!TRIP_SITUACOES.includes(t.situacao)) t.situacao = 'ok';
+    if (t.situacao === 'morto') t.stamina = 0;
+    if (!loading && antes !== t.situacao && ['morto', 'preso', 'desacordado'].includes(t.situacao))
+      events.push(`${t.nome} ${t.situacao === 'morto' ? 'morreu' : t.situacao === 'preso' ? 'foi preso' : 'caiu desacordado'}`);
+  }
+  d.tripulacao = base;
+}
+// Linha da tripulação no pedido; quem está igual (situação, stamina, ferimentos, lugar) vai junto: "Ren, Leon ok, stamina 100 (pátio)".
+function tripTxt(lista){
+  const grupos = new Map();
+  for (const t of lista || []) {
+    const fer = t.ferimentos && !/^nenhum/i.test(t.ferimentos) ? `, ${t.ferimentos}` : '';
+    const chave = t.situacao === 'morto' ? 'morto' : `${t.situacao}, stamina ${t.stamina}${fer}${t.onde ? ` (${t.onde})` : ''}`;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(t.nome.split(' ')[0]);
+  }
+  return [...grupos].map(([c, ns]) => `${ns.join(', ')} ${c}`).join(' | ');
+}
+// Escolhas que faltaram (a IA não mandou 4): completa sem pedido extra, com opções que servem em qualquer cena.
+function completaAcoes(lista, d = state.dossie){
+  const vivos = (d && Array.isArray(d.tripulacao) ? d.tripulacao : []).filter(t => !['morto', 'preso'].includes(t.situacao));
+  const padrao = [
+    'Observo a cena com atenção antes de agir',
+    'Ataco o inimigo mais perigoso à minha frente',
+    vivos.length ? 'Dou ordens à tripulação para cobrir meus flancos' : 'Falo com quem está mais perto de mim',
+    'Recuo um passo e avalio a situação com calma',
+    'Falo com quem está mais perto de mim'
+  ];
+  return uniq([...(lista || []), ...padrao]).slice(0, 4);
+}
 function mergeDossie(prev, inc, loading=false){
   inc = inc || {};
   const d = JSON.parse(JSON.stringify(prev));
@@ -969,6 +1073,11 @@ function mergeDossie(prev, inc, loading=false){
       : { preso: false, por: '', onde: '', condicao: '', desde: 0 };
     if (!loading && preso !== !!ant) events.push(preso ? `Preso${d.prisao.por ? ' por ' + d.prisao.por : ''}` : 'Livre da prisão');
   }
+  if (inc.navio && typeof inc.navio === 'object') {
+    d.navio = d.navio || NAVIO_INICIAL();
+    for (const [k, max] of [['nome', 60], ['tipo', 140], ['estado', 120]]) if (str(inc.navio[k]).trim()) d.navio[k] = str(inc.navio[k]).trim().slice(0, max);
+  }
+  if (inc.tripulacao) mergeTripulacao(d, inc.tripulacao, loading, events);
   if (inc.cronica) for (const k of ['mortos','alteracoes','vinculos']) {
     const add = Array.isArray(inc.cronica[k]) ? inc.cronica[k] : [];
     d.cronica[k] = uniq([...(d.cronica[k] || []), ...add]);   // crônica permanente
@@ -1027,7 +1136,7 @@ function renderStory(){
       <div class="kicker">Ano 1522 · Era dos Piratas · Dia 1</div>
       <h2>O Viajante<br>Sem Nome</h2>
       ${ORNAMENT}
-      <p class="sub" style="margin-top:18px">East Blue. Um barco pequeno, um rapaz desarmado que sorri fácil e um corpo que vira prata líquida.</p>
+      <p class="sub" style="margin-top:18px">East Blue. Uma caravela sem nome, quatro companheiros leais, um capitão desarmado que sorri fácil e um corpo que vira prata líquida.</p>
       <button class="big" id="startBtn">Começar a Jornada</button>
       <p class="hint">${hasKey() ? 'Pronto para zarpar.' : 'Antes, cole sua API Key em Configurações.'}</p>
     </div>`;
@@ -1107,6 +1216,14 @@ function renderDossie(){
       <div class="row"><span class="k">Ferimentos</span><span class="v">${esc(d.ferimentos)}</span></div>
     </div>
 
+    <div class="sec" id="tripSec"><h3>⚓ Tripulação</h3>
+      ${(d.tripulacao || []).length ? d.tripulacao.map(t => {
+        const cor = t.situacao === 'morto' ? 'var(--paper-faint)' : t.situacao === 'ok' ? '' : 'var(--blood-bright)';
+        const fer = t.ferimentos && !/^nenhum/i.test(t.ferimentos) ? ' · ' + esc(t.ferimentos) : '';
+        return `<div class="row"><span class="k">${esc(t.nome)}<br><span style="color:var(--paper-dim);font-size:.85em">${esc(t.funcao || 'tripulante')}</span></span><span class="v" ${cor ? `style="color:${cor}"` : ''}>${t.situacao === 'morto' ? '✝ morto' : `${t.stamina}% · ${esc(t.situacao)}`}${fer}${t.onde && t.situacao !== 'morto' ? `<br><span style="color:var(--paper-dim)">${esc(t.onde)}</span>` : ''}</span></div>`;
+      }).join('') : `<ul class="list"><li class="empty">Sem tripulação.</li></ul>`}
+    </div>
+
     <div class="sec"><h3>Haki</h3>
       ${hakiRow('Armamento', d.haki.armamento)}
       ${hakiRow('Observação', d.haki.observacao)}
@@ -1124,6 +1241,7 @@ function renderDossie(){
       <div class="row"><span class="k">Berries</span><span class="v">${fmtNum(d.recursos.berries)}</span></div>
       <div class="row"><span class="k">Suprimentos</span><span class="v">${esc(d.recursos.suprimentos)}</span></div>
       <div class="row"><span class="k">Embarcação</span><span class="v">${esc(d.recursos.embarcacao)}</span></div>
+      <div class="row" id="navioRow"><span class="k">Navio</span><span class="v">${esc(str(d.navio?.nome, 'Sem nome'))}<br><span style="color:var(--paper-dim)">${esc(str(d.navio?.tipo, ''))}${d.navio?.estado ? ' · ' + esc(d.navio.estado) : ''}</span></span></div>
     </div>
 
     <div class="sec"><h3>Crônica Permanente</h3>
@@ -1213,6 +1331,19 @@ function markExhausted(model, prov = 'gemini'){
   const set = exhaustedToday(prov); set.add(model);
   try { localStorage.setItem(quotaLS(prov), JSON.stringify({ dia: quotaDay(prov), key: keyTag(settings[PROV_KEY[prov]]), modelos: [...set] })); } catch {}
 }
+// Modelos do Gemini que deram 404 (não existem para esta key): não são tentados de novo no mesmo dia.
+const LS_SEM_MODELO = 'opRpg.modeloInexistente.gemini.v1';
+function semModeloHoje(){
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_SEM_MODELO) || 'null');
+    if (!o || o.dia !== quotaDay('gemini') || o.key !== keyTag(settings.geminiKey)) return new Set();
+    return new Set(Array.isArray(o.modelos) ? o.modelos : []);
+  } catch { return new Set(); }
+}
+function markSemModelo(model){
+  const set = semModeloHoje(); set.add(model);
+  try { localStorage.setItem(LS_SEM_MODELO, JSON.stringify({ dia: quotaDay('gemini'), key: keyTag(settings.geminiKey), modelos: [...set] })); } catch {}
+}
 const QUOTA_GONE_MSG = 'A cota grátis de hoje acabou. Volta por volta das 5h (horário de Brasília). Para não depender disso: ative o faturamento no Google AI Studio ou use uma key de outro projeto.';
 const quotaGoneError = (detail = '') => new ApiError(QUOTA_GONE_MSG, detail);
 const MISTRAL_GONE_MSG = 'A Mistral recusou por limite da conta (cota esgotada ou plano sem API). Confira em console.mistral.ai.';
@@ -1287,11 +1418,14 @@ const chatMessages = (system, messages) =>
 const deltaText = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && x.type === 'text' && typeof x.text === 'string') ? x.text : '').join('') : '';
 
 /* ---------- Gemini ---------- */
+// Ordem automática: o modelo escrito nas Configurações (se houver) vai primeiro e depois esta lista, sem repetir.
+// 429 (por minuto ou do dia), erro de servidor, 400 ou tempo esgotado → passa sozinho para o próximo.
+// 404 (modelo não existe) → pula e não tenta de novo naquele dia. Cota do dia → registrada como esgotada hoje.
+const geminiFila = () => [...new Set([(settings.geminiModel || '').trim(), ...GEMINI_ORDER].filter(Boolean))];
+const GEMINI_ESPERA = { stream: 20000, semStream: 36000 };   // até a resposta começar, por modelo (ms)
 async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, onRetry, signal, stream = true }){
   if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
-  // Modelo escolhido primeiro; se o Google o aposentar (404), tenta os atuais e guarda o que funcionar.
-  const chosen = (settings.geminiModel || DEFAULT_GEMINI_MODEL).trim();
-  const candidates = [...new Set([chosen, ...GEMINI_FALLBACKS])];
+  const candidates = geminiFila();
   const makeBody = (model, withThinking) => {
     const gen = { temperature: 0.95, maxOutputTokens: maxOut };
     if (json) gen.responseMimeType = 'application/json';
@@ -1308,11 +1442,24 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
       ]
     });
   };
-  const send = (model, withThinking) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${stream ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
-    method: 'POST', signal,
-    headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
-    body: makeBody(model, withThinking)
-  });
+  // Cada modelo tem seu próprio prazo para começar a responder; o Parar continua valendo.
+  const send = async (model, withThinking) => {
+    const ctl = new AbortController();
+    const solta = () => ctl.abort();
+    signal?.addEventListener('abort', solta, { once: true });
+    let estourou = false;
+    const timer = setTimeout(() => { estourou = true; ctl.abort(); }, stream ? GEMINI_ESPERA.stream : GEMINI_ESPERA.semStream);
+    try {
+      return await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${stream ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
+        method: 'POST', signal: ctl.signal,
+        headers: { 'Content-Type': 'application/json', 'X-goog-api-key': settings.geminiKey.trim() },
+        body: makeBody(model, withThinking)
+      });
+    } catch (e) {
+      if (estourou && !signal?.aborted) return { ok: false, status: 0, timeout: true, clone(){ return { text: async () => '' }; } };
+      throw e;
+    } finally { clearTimeout(timer); signal?.removeEventListener('abort', solta); }
+  };
   const sendModel = async model => {
     let r = await send(model, true);
     if (r.status === 400) {
@@ -1321,88 +1468,73 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
     }
     return r;
   };
-  // Cada pedido gasta a cota grátis (minúscula), então as repetições são contadas a dedo:
-  //  404 → modelo aposentado: tenta o próximo e guarda o que funcionar.
-  //  429 por minuto → espera o retryDelay UMA vez (com contagem) e tenta 1 vez só.
-  //  429 diário → marca o modelo como esgotado hoje e tenta cada reserva ainda não esgotada, 1 vez cada.
-  //  503/500 → 2 repetições curtas (2 s, 5 s) e depois 1 tentativa num modelo reserva.
-  // Trocas por 429/503 valem só neste turno (não são salvas).
-  const exhausted = exhaustedToday('gemini');
-  const queue = candidates.filter(m => !exhausted.has(m));
-  if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje: ' + candidates.join(', '));
-  // Pular um modelo esgotado hoje também é troca temporária (amanhã ele volta).
-  let resp = null, used = chosen, tempSwitch = queue[0] !== chosen, minuteWaitUsed = false, overloadSwitched = false, firstFail = null, lastRaw = '';
-  let idx = 0, tries5xx = 0;
-  while (idx < queue.length) {
-    const model = queue[idx];
-    diag('ia', `Gemini ${model}: enviando`);
+  // Pulados hoje: cota do dia esgotada ou modelo inexistente (404). Amanhã voltam.
+  const esgotados = exhaustedToday('gemini'), inexistentes = semModeloHoje();
+  const queue = candidates.filter(m => !esgotados.has(m) && !inexistentes.has(m));
+  callGemini.tentativas = [];
+  const anota = (model, txt) => { callGemini.tentativas.push(`${model} ${txt}`); diag('ia', `Gemini ${model} → ${txt}`); };
+  if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje ou não existem: ' + candidates.join(', '));
+  let resp = null, used = queue[0], lastRaw = '', lastFail = null, keyFail = null;
+  const porMinuto = [];   // modelos que deram 429 por minuto: no fim, UMA espera com contagem e 1 nova tentativa
+  let semResposta = 0;    // modelos que não começaram a responder: depois de alguns, para (a internet pode ser o problema)
+  const proximo = (model, i, kind, extra = {}) => { if (i + 1 < queue.length) onRetry({ model, status: extra.status, kind, next: queue[i + 1], ...extra }); };
+  for (let i = 0; i < queue.length; i++) {
+    const model = queue[i];
+    diag('ia', `Gemini ${model}: enviando (${i + 1}/${queue.length})`);
     resp = await sendModel(model);
     used = model;
-    diag('ia', `Gemini ${model} → HTTP ${resp.status}`);
-    if (resp.ok) break;
+    if (resp.ok) { anota(model, 'OK'); break; }
     const s = resp.status;
     lastRaw = await resp.clone().text().catch(() => '');
-    if (s === 404) { idx++; tries5xx = 0; continue; }
+    lastFail = resp;
+    if (resp.timeout) { anota(model, 'sem resposta a tempo'); if (++semResposta >= (stream ? 3 : 1)) break; proximo(model, i, 'timeout'); continue; }
+    if (s === 404) { markSemModelo(model); anota(model, 'HTTP 404 (não existe; pulado hoje)'); proximo(model, i, 'notfound', { status: 404 }); continue; }
     if (s === 429) {
       const q = quotaInfo(lastRaw);
-      if (q.kind === 'minute' && !minuteWaitUsed) {
-        minuteWaitUsed = true;
-        const secs = Math.max(1, Math.ceil(q.delay ?? 60));
-        for (let left = secs; left > 0; left--) {
-          onRetry({ model, status: 429, kind: 'minute', seconds: left });
-          await waitMs(1000, signal);
-        }
-        continue;   // mesma tentativa, uma vez só
-      }
-      if (q.kind === 'day') {
-        markExhausted(model, 'gemini');
-        if (!firstFail) firstFail = { kind: 'day' };
-        idx++; tries5xx = 0; tempSwitch = true;
-        if (idx < queue.length) onRetry({ model, status: 429, kind: 'day', next: queue[idx] });
-        continue;
-      }
-      break;   // segundo 429 por minuto: para e avisa
+      if (q.kind === 'day') { markExhausted(model, 'gemini'); anota(model, 'HTTP 429 (cota do dia)'); proximo(model, i, 'day', { status: 429 }); continue; }
+      porMinuto.push({ model, delay: q.delay });
+      anota(model, `HTTP 429 (por minuto${q.delay != null ? ', ' + Math.ceil(q.delay) + ' s' : ''})`);
+      proximo(model, i, 'minuteNext', { status: 429 });
+      continue;
     }
-    if (s === 503 || s === 500) {
-      if (!firstFail) firstFail = { kind: 'overload', resp };
-      if (!overloadSwitched && tries5xx < RETRY_DELAYS.length) {
-        const ms = RETRY_DELAYS[tries5xx++];
-        onRetry({ model, status: s, kind: 'overload', seconds: Math.round(ms / 1000) });
-        await waitMs(ms, signal);
-        continue;
-      }
-      if (!overloadSwitched && idx + 1 < queue.length) {
-        overloadSwitched = true; tempSwitch = true;
-        idx++; tries5xx = 0;
-        onRetry({ model, status: s, kind: 'overload', switching: true, next: queue[idx] });
-        continue;
-      }
-      break;
-    }
-    break;   // 400/401/403 etc.: não adianta repetir
+    if (s === 401 || s === 403) { anota(model, `HTTP ${s} (key)`); keyFail = resp; break; }   // key recusada: os outros modelos também recusariam
+    anota(model, `HTTP ${s}`);
+    proximo(model, i, s >= 500 ? 'overload' : 'error', { status: s, switching: true });
+  }
+  // Todos falharam e algum só tinha limite por minuto: espera UMA vez (com contagem) e tenta esse modelo de novo.
+  if (!resp.ok && !keyFail && porMinuto.length) {
+    const alvo = porMinuto.reduce((a, b) => (b.delay ?? 60) < (a.delay ?? 60) ? b : a);
+    const secs = Math.max(1, Math.min(60, Math.ceil(alvo.delay ?? 60)));
+    for (let left = secs; left > 0; left--) { onRetry({ model: alvo.model, status: 429, kind: 'minute', seconds: left }); await waitMs(1000, signal); }
+    diag('ia', `Gemini ${alvo.model}: enviando de novo depois da espera`);
+    resp = await sendModel(alvo.model); used = alvo.model;
+    if (resp.ok) anota(alvo.model, 'OK (depois da espera)');
+    else { lastRaw = await resp.clone().text().catch(() => ''); lastFail = resp; anota(alvo.model, resp.timeout ? 'sem resposta a tempo' : `HTTP ${resp.status}`); }
   }
   if (!resp.ok) {
-    const s = resp.status;
-    if (s === 429 && quotaInfo(lastRaw).kind === 'day' && candidates.every(m => exhaustedToday('gemini').has(m)))
+    if (keyFail) throw await httpError(keyFail, 'gemini');
+    if (candidates.every(m => exhaustedToday('gemini').has(m) || semModeloHoje().has(m)))
       throw quotaGoneError(`HTTP 429 — cota diária esgotada em: ${candidates.join(', ')}`);
-    // Se o modelo principal estava sobrecarregado e a reserva também falhou, a causa real é a sobrecarga.
-    if (firstFail?.kind === 'overload' && s !== 401 && s !== 403) throw await httpError(firstFail.resp, 'gemini');
-    throw await httpError(resp, 'gemini');
+    const resumo = callGemini.tentativas.join(' → ');
+    if (lastFail && lastFail.timeout) throw Object.assign(new ApiError('Nenhum modelo do Gemini respondeu a tempo. Toque em Tentar de novo.', resumo), { timeout: true, semBytes: true });
+    const e = await httpError(lastFail, 'gemini');
+    e.detail = [e.detail, resumo].filter(Boolean).join(' | ');
+    throw e;
   }
-  if (used !== chosen && !tempSwitch) {
-    settings.geminiModel = used; settings.atualizadoEm = Date.now();
-    saveSettings(); cloudPushSettings();
-    toast(`Modelo atualizado para ${used}.`);
-  }
-  let blocked = null;
+  let blocked = null, fim = '';
   await readBody(resp, stream, null, d => {
     if (d.error) blocked = d.error.message || 'Erro da API.';
     if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
     const c = d.candidates?.[0];
     if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) out.push(part.text);
+    if (c?.finishReason) fim = c.finishReason;
+    if (d.usageMetadata) callGemini.uso = d.usageMetadata;
     if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
       blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
   });
+  const u = callGemini.uso || {};
+  diag('ia', `Gemini ${used}: fim ${fim || '?'}${u.candidatesTokenCount != null ? ` · saída ${u.candidatesTokenCount}${u.thoughtsTokenCount ? ' + raciocínio ' + u.thoughtsTokenCount : ''} de ${maxOut}` : ''}`);
+  if (fim === 'MAX_TOKENS') diag('ia', 'AVISO: a resposta bateu no limite de tokens (o fim do JSON pode ter sido cortado)');
   if (blocked && !extractJSON(out.text)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
   return used;
 }
@@ -1745,15 +1877,29 @@ function leTurno(full){
   obj.narrativa = obj.narrativa.map(String).filter(x => x.trim());
   if (salvo) {
     // Parou no meio da narrativa: o último parágrafo pode estar cortado.
-    if (!Array.isArray(obj.acoes) && obj.narrativa.length > 1 && !/[.!?…"”»)]\s*$/.test(obj.narrativa[obj.narrativa.length - 1])) obj.narrativa.pop();
+    const narrFechada = /"narrativa"\s*:\s*\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]/.test(String(full));
+    if (!narrFechada && obj.narrativa.length > 1 && !/[.!?…"”»)]\s*$/.test(obj.narrativa[obj.narrativa.length - 1])) obj.narrativa.pop();
     if (obj.narrativa.length < 2) return null;
     diag('turno', `JSON cortado salvo: ${obj.narrativa.length} parágrafos${Array.isArray(obj.acoes) ? '' : ', sem ações'}`);
   }
   if (!obj.narrativa.length) return null;
+  if (salvo) obj.cortado = true;
   if (!Array.isArray(obj.acoes)) obj.acoes = typeof obj.acoes === 'string' ? [obj.acoes] : [];
+  obj.acoes = limpaAcoes(obj.acoes);
+  // Ações cortadas no meio da lista: aproveita as que chegaram inteiras.
+  if (obj.acoes.length < 4) {
+    const arr = partialStringArray(String(full), 'acoes') || [];
+    const fechada = /"acoes"\s*:\s*\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]/.test(String(full));
+    obj.acoes = limpaAcoes([...obj.acoes, ...(fechada ? arr : arr.slice(0, -1))]);   // a última pode estar cortada
+  }
   return obj;
 }
-const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, com "analise", "estado", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos) e "acoes".';
+// Ações: texto curto, sem número na frente, sem repetir, no máximo 4.
+function limpaAcoes(lista){
+  return uniq((Array.isArray(lista) ? lista : []).map(a => typeof a === 'string' ? a : a && typeof a === 'object' ? str(a.texto || a.acao || a.opcao || Object.values(a)[0]) : str(a))
+    .map(a => a.replace(/^\s*(?:\d+\s*[.)\-–—:]|[-•*])\s*/, '').replace(/\s+/g, ' ').trim()).filter(a => a.length >= 2)).slice(0, 4);
+}
+const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "acoes" (4 opções), "estado", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos) e o resto.';
 function partialString(buf, key){
   const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
   if (!m) return null;
@@ -1847,24 +1993,67 @@ function fichaCompacta(){
       const corpo = sec.linhas.map(l => l.trim()).filter(Boolean).join('\n');
       if (corpo) partes.push(`${sec.titulo.replace(/^\d+\.\s*/, '')}:\n${cortaTexto(corpo, max)}`);
     };
-    pega(/dados/, 450);
-    pega(/origem/, 220);
-    pega(/personalidade|postura|jeito/, 380);
-    pega(/aparencia|vestimenta/, 330);
+    pega(/dados/, Math.round(450 * (compacto.ficha || 1)));
+    pega(/origem/, Math.round(220 * (compacto.ficha || 1)));
+    pega(/personalidade|postura|jeito/, Math.round(380 * (compacto.ficha || 1)));
+    pega(/aparencia|vestimenta/, Math.round(330 * (compacto.ficha || 1)));
     // "Corpo e limites" já está nas regras (regra 8).
+    const trip = tripulacaoDaFicha(secs);
+    if (trip) partes.push(trip);
   }
   const { lista, livre } = tecnicasDaFicha();
   if (!livre && lista !== TECNICAS_PADRAO) {
     const sabe = (state.dossie.fruta?.tecnicas || []).map(normTec);
     const conhece = t => [t.nome, ...t.alias].some(x => sabe.includes(normTec(x)));
     const sabidas = lista.filter(conhece);
-    const linha = t => cortaTexto(String(t.texto || t.nome).replace(/\s*\([^)]*[　-鿿][^)]*\)/g, m => m.replace(/[　-鿿]+,?\s*/g, '')), 170);
+    const linha = t => cortaTexto(String(t.texto || t.nome).replace(/\s*\([^)]*[　-鿿][^)]*\)/g, m => m.replace(/[　-鿿]+,?\s*/g, '')), compacto.fichaCurta ? 125 : 170);
     if (sabidas.length) partes.push(`TÉCNICAS QUE MURILO JÁ SABE:\n${sabidas.map(t => '- ' + linha(t)).join('\n')}`);
     const prox = lista.find(t => !t.despertar && !conhece(t));
     partes.push(`Técnicas futuras e Despertar estão na Ficha e só surgem na história, uma por vez (Despertar bloqueado até o Novo Mundo).${prox ? ` A próxima possível é ${linha(prox)}` : ''}`);
   }
   return partes.join('\n\n');
 }
+
+/* Tripulação e navio da Ficha (seção "TRIPULAÇÃO E NAVIO"), curtos: nome, função, aparência em poucas palavras,
+   personalidade, estilo de luta; e o navio. Sem a seção, nada (a regra 28 e o Dossiê ainda falam do bando). */
+function tripulacaoDaFicha(secs){
+  const sec = secs.find(x => /tripula|navio/.test(semAcento(x.titulo)));
+  if (!sec) return '';
+  const membros = [], navio = [];
+  let cur = null, emNavio = false;
+  for (const l0 of sec.linhas) {
+    const l = l0.trim();
+    if (!l || /^\(instru/i.test(l)) continue;
+    if (/^navio/i.test(semAcento(l))) { emNavio = true; cur = null; continue; }
+    if (emNavio) { navio.push(l.replace(/^\*\s*/, '')); continue; }
+    const m = l.match(/^\*\s*(.+?)\s+[—–-]\s+(.+)$/);
+    if (m) { cur = { nome: m[1].trim(), funcao: m[2].trim(), campos: {} }; membros.push(cur); continue; }
+    const c = cur && l.match(/^([A-ZÇÃÁÉÍÓÚÊÔ ]{4,}):\s*(.+)$/);
+    if (c) cur.campos[semAcento(c[1]).trim()] = c[2].trim();
+  }
+  if (!membros.length) return '';
+  const k = n => Math.max(20, Math.round(n * (compacto.ficha || 1)));   // cena cheia ao extremo: tudo mais curto, ninguém sai
+  // Pedaços inteiros (separados por vírgula/ponto e vírgula) até o limite: "alto e magro, cabelo preto…, duas katanas".
+  const pedacos = (t, max) => {
+    const ps = String(t || '').replace(/\([^)]*\)/g, '').replace(/[.]+$/, '').split(/\s*[,;]\s*/).filter(Boolean);
+    let out = '';
+    for (const p of ps) { const n = out ? `${out}, ${p}` : p; if (n.length > max && out) break; out = n; if (out.length > max) break; }
+    return out.trim();
+  };
+  const fraco = t => (String(t || '').match(/ponto fraco:\s*([^.]+)/i) || [])[1];
+  if (compacto.fichaCurta) {
+    // Cena cheia: uma linha só por tripulante (função, jeito, luta); a aparência completa volta quando a cena esvazia.
+    const curta = membros.map(t => `${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}; ${pedacos(String(t.campos.personalidade || '').split(/[.]/)[0], 28)}; ${pedacos(String(t.campos.combate || '').split(/\.\s/)[0], 30)})`);
+    return `TRIPULAÇÃO (do Mestre; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue): ${curta.join('; ')}${navio.length ? `. NAVIO: ${pedacos(navio.join(', '), 60)}` : ''}`;
+  }
+  const linhas = membros.map(t => {
+    const f = t.campos, pf = fraco(f.combate);
+    return `- ${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}): ${pedacos(f.aparencia, k(70))} | ${pedacos(String(f.personalidade || '').split(/[.]/)[0], k(40))} | luta: ${pedacos(String(f.combate || '').split(/\.\s/)[0], k(55))}${pf ? '; fraco: ' + pedacos(pf, 30) : ''}`;
+  });
+  return `TRIPULAÇÃO (do Mestre; sem fruta nem Haki; nível dos Chapéus de Palha no East Blue):\n${linhas.join('\n')}${navio.length ? `\nNAVIO: ${pedacos(navio.join(', ').replace(/^\s*caravela/i, 'caravela'), k(90))}` : ''}`;
+}
+// A Ficha já traz a tripulação: os verbetes dela na Enciclopédia (seção 2B) não são repetidos no pedido.
+const fichaTemTripulacao = () => /TRIPULA[ÇC][ÃA]O/i.test(String(settings.ctxFicha || '')) && !!tripulacaoDaFicha((fichaCache.src === String(settings.ctxFicha || '').trim() && fichaCache.secs ? fichaCache.secs : secoesTxt(settings.ctxFicha)).filter(x => x.titulo));
 
 /* Enciclopédia por relevância: só os verbetes de quem está em cena, de quem Murilo conhece,
    dos inimigos e vínculos, do lugar atual e do que a ação e os últimos capítulos citam. */
@@ -1921,7 +2110,8 @@ const temPalavra = (texto, chave) => { const i = texto.indexOf(chave); if (i < 0
 function encicloRelevante(acao){
   const txt = String(settings.ctxEnciclo || '').trim();
   if (!txt) return '';
-  const itens = encicloVerbetes(txt);
+  const semTrip = fichaTemTripulacao();
+  const itens = encicloVerbetes(txt).filter(it => !(semTrip && /tripula/i.test(it.sec)));
   const d = state.dossie, c = d.cronica || {};
   const caps = state.capitulos.filter(x => x && x.tipo === 'cap').slice(-HIST_TURNS);
   // Quem o jogador citou só pela aparência: 1) mapa de descrições que a IA devolve; 2) busca por palavras nos verbetes.
@@ -2201,7 +2391,10 @@ function pessoasPedido(acao, alvos = []){
   const marcados = todos.map(p => [p, prio(p)]).sort((a, b) => b[1] - a[1] || (b[0].dia || 0) - (a[0].dia || 0));
   const cena = [], outros = [];
   let extra = 0;
+  // Tripulantes: o estado deles já vai no DOSSIÊ e o perfil na Ficha; no registro, só a linha curta.
+  const daTrip = new Set((state.dossie.tripulacao || []).map(t => chavePessoa(t.nome)));
   for (const [p, n] of marcados) {
+    if (daTrip.has(chavePessoa(p.nome))) { if (!fichaTemTripulacao() || p.deve) outros.push(p); continue; }
     const l = linhaPessoa(p);
     if (n === 3 || (n && extra + l.length <= compacto.extra)) { cena.push(l); if (n < 3) extra += l.length; }
     else outros.push(p);
@@ -2213,7 +2406,8 @@ function pessoasPedido(acao, alvos = []){
     nomesCena: marcados.filter(([p, n]) => n === 3).map(([p]) => p.nome)
   };
 }
-const mundoTxt = () => Object.entries(state.mundo || {}).map(([k, v]) => `- ${k}: ${v}`).join('\n');
+// O bando de Murilo já vai inteiro no DOSSIÊ (linha da tripulação); no MUNDO do pedido só entra se a história o mudou.
+const mundoTxt = () => Object.entries(state.mundo || {}).filter(([k, v]) => !(k === MUNDO_BANDO && v === MUNDO_BANDO_TXT && (state.dossie.tripulacao || []).length)).map(([k, v]) => `- ${k}: ${compacto.mundo ? cortaTexto(v, compacto.mundo) : v}`).join('\n');
 function eventosTxt(){
   const pend = state.eventos.filter(e => e.status === 'pendente');
   const feitos = state.eventos.filter(e => e.status !== 'pendente');
@@ -2235,6 +2429,7 @@ function dossieCompacto(){
     `Fruta: técnicas ${JSON.stringify(f.tecnicas || [])} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
     `Haki (oculto): Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Conquistador ${hk('conquistador')}`,
     `Prisão: ${prisaoTxt(d.prisao)}`,
+    `Tripulação: ${tripTxt(d.tripulacao) || 'nenhuma'} · Navio: ${str(d.navio?.nome, 'Sem nome')}${d.navio?.estado ? ', ' + d.navio.estado : ''}`,
     `Coração: ${r.relacionamento || 'Solteiro'} · estágio ${r.estagio || '—'} · sente: ${r.sente || '—'} · momento: ${r.momento || '—'}`,
     // Listas inteiras (nada some do pedido); se crescerem, cada item é encurtado.
     `Mortos (todos): ${listaInteira(c.mortos, 1200 * compacto.listas)}`,
@@ -2268,11 +2463,12 @@ const COMPACTO = [   // por nível c: orçamento (caracteres) dos registros comp
   { extra: 1500, listas: 0.8,  outros: 1300, desc: 550, cena: 650, campo: 1 },
   { extra: 800,  listas: 0.65, outros: 1100, desc: 450, cena: 600, campo: 0.85 },
   { extra: 0,    listas: 0.5,  outros: 900,  desc: 350, cena: 500, campo: 0.7 },
-  { extra: 0,    listas: 0.4,  outros: 700,  desc: 250, cena: 420, campo: 0.55 },
-  { extra: 0,    listas: 0.25, outros: 450,  desc: 150, cena: 300, campo: 0.4, fatos: 600 }
+  { extra: 0,    listas: 0.4,  outros: 700,  desc: 250, cena: 420, campo: 0.55, ficha: 0.75, mundo: 200, fichaCurta: true },
+  { extra: 0,    listas: 0.25, outros: 450,  desc: 150, cena: 300, campo: 0.4, fatos: 600, ficha: 0.55, mundo: 140, fichaCurta: true }
 ];
 let compacto = COMPACTO[0];
-const NIVEIS_MEMORIA = 10;              // turno de memória só até este nível de corte; mais cheio que isso, ela espera
+const NIVEIS_MEMORIA = 10;
+const NIVEL_MEMORIA_EXTRA = { ...NIVEIS[NIVEIS.length - 1], c: 4 };              // turno de memória só até este nível de corte; mais cheio que isso, ela espera
 // Histórico enviado: os últimos N turnos completos (o "estado" e as ações só no mais recente; parágrafo enorme encurtado)
 // e, antes deles, um resumo literal curto de alguns turnos anteriores.
 const SEM_INSTRUCAO = t => String(t).replace(/\n\nResponda apenas com o JSON completo[\s\S]*$/, '');
@@ -2363,7 +2559,7 @@ function compactModelText(obj){
   // O "estado" vai junto: se a IA não o vê nos turnos anteriores, ela para de mandá-lo.
   // Parágrafo enorme não estoura o pedido seguinte (a cena e os fatos guardam os detalhes).
   const narrativa = (obj.narrativa || []).map(p => cortaTexto(p, 700));
-  return JSON.stringify({ estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa, acoes: obj.acoes });
+  return JSON.stringify({ acoes: obj.acoes, estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa });
 }
 
 /* =========================================================
@@ -2376,7 +2572,7 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com Stamina e mortes deste turno), depois a narrativa.`;
+  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois "acoes" (4 opções), depois o bloco "estado" (obrigatório, com Stamina, tripulação e mortes deste turno), depois a narrativa.`;
   runTurn(userMsg, text);
 }
 
@@ -2423,15 +2619,17 @@ async function runTurn(userMsg, displayText){
     // completos, parágrafos longos dos turnos antigos). Regras, Ficha, pessoas em cena, mundo, eventos, cronologia e memória ficam.
     let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0;
     const monta = (comMemoria, ate = NIVEIS.length - 1) => {
-      const outMin = comMemoria ? OUT_TOKENS_MIN_MEM : OUT_TOKENS_MIN;
+      const outMin = !state.turno ? OUT_TOKENS_MIN_ABERTURA : comMemoria ? OUT_TOKENS_MIN_MEM : OUT_TOKENS_MIN;
       const extra = (comMemoria ? MEM_PEDIDO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
-      for (let n = 0; n <= ate; n++) {
+      // Turno de memória: depois do nível 10, um último degrau com os parágrafos curtos do nível 11 mas sem encurtar fatos e registros.
+      const lista = comMemoria ? [...NIVEIS.slice(0, ate + 1), NIVEL_MEMORIA_EXTRA] : NIVEIS.slice(0, ate + 1);
+      for (let n = 0; n < lista.length; n++) {
         nivelUsado = n;
-        hist = montaHistorico(NIVEIS[n]).hist;
+        hist = montaHistorico(lista[n]).hist;
         // Turno de memória em cena cheia (último nível): o "estado" do turno anterior sai do histórico (é o mesmo do DOSSIÊ ATUAL).
         if (comMemoria && n >= NIVEIS.length - 2 && hist.length) { const o = extractJSON(hist[hist.length - 1].text); if (o) { delete o.estado; hist[hist.length - 1] = { role: 'model', text: JSON.stringify(o) }; } }
         messages = [...hist, { role: 'user', text: userMsg + extra }];
-        system = buildSystem(displayText || userMsg, NIVEIS[n]);
+        system = buildSystem(displayText || userMsg, lista[n]);
         entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
         if (entrada + outMin <= TOTAL_MAX) return true;
       }
@@ -2453,7 +2651,7 @@ async function runTurn(userMsg, displayText){
     const pedir = msgs => callAI({
       system, messages: msgs, json: true, maxOut, signal: controller.signal,
       onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
-      onProvider: nome => { narrador = nome; },
+      onProvider: (nome, modelo) => { narrador = modelo && nome === 'Gemini' ? `${nome} · ${modelo}` : nome; },
       onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
     let obj = leTurno(await pedir(messages));
@@ -2468,6 +2666,11 @@ async function runTurn(userMsg, displayText){
       if (raf) cancelAnimationFrame(raf);
     }
     if (!obj) throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
+    if (obj.acoes.length < 4) {
+      // O capítulo chegou sem as 4 escolhas (resposta cortada): pede SÓ as escolhas num pedido curtinho; se nem isso vier, completa aqui.
+      chEl.innerHTML = `<div class="loading">Escolhendo as opções do próximo passo <i>…</i></div>`;
+      obj.acoes = await pedeSoAcoes(obj, controller.signal);
+    }
     applyTurn(obj, userMsg, displayText, narrador, pedirMemoria);
     chEl.remove(); if (actEl) actEl.remove();
     const items = state.capitulos.slice(displayText ? -2 : -1);
@@ -2499,12 +2702,36 @@ async function runTurn(userMsg, displayText){
     controller = null;
   }
 }
+/* Reparo curto: só as 4 escolhas (~1.000 tokens de entrada, até 300 de saída). Falhou ou foi parado → escolhas padrão. */
+const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão de um bando pequeno). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas, de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Ren que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
+async function pedeSoAcoes(obj, signal){
+  const tem = limpaAcoes(obj.acoes);
+  const narr = (obj.narrativa || []).slice(-2).map(p => cortaTexto(p, 600)).join('\n');
+  const d = state.dossie;
+  const pedido = `FIM DO CAPÍTULO "${str(obj.titulo, '')}":\n${narr}${obj.cena ? `\n\nCENA: ${cortaTexto(String(obj.cena), 500)}` : ''}\n\nNOMES QUE MURILO CONHECE: ${uniq([...(d.conhecidos || []), ...((obj.estado && obj.estado.novosNomes) || [])]).join(', ') || '(nenhum)'}\nTRIPULAÇÃO: ${(d.tripulacao || []).map(t => `${t.nome} (${t.situacao})`).join(', ')}${tem.length ? `\nJÁ ESCOLHIDAS (não repita): ${tem.join(' | ')}` : ''}\n\nResponda só com o JSON das 4 ações.`;
+  const antes = callAI.last, tentativas = callGemini.tentativas;
+  try {
+    diag('turno', `capítulo sem as 4 escolhas (${tem.length}): pedido curto só das escolhas`);
+    const txt = await callAI({ system: ACOES_REPARO_SYS, messages: [{ role: 'user', text: pedido }], json: true, maxOut: 300, signal });
+    const o = extractJSON(txt) || fechaJSON(txt) || {};
+    const veio = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : Array.isArray(o) ? o : []);
+    diag('turno', `escolhas do reparo: ${veio.length}`);
+    return completaAcoes([...tem, ...veio].slice(0, 4));
+  } catch (e) {
+    diag('turno', `reparo das escolhas falhou (${e && e.message || e}): escolhas padrão`);
+    return completaAcoes(tem);
+  } finally { callAI.last = antes; callGemini.tentativas = tentativas; }
+}
 // Texto da espera enquanto a IA é chamada de novo.
 function retryText(i = {}){
   if (i.kind === 'nostream') return `${i.provider} não começou a responder — pedindo a resposta inteira de uma vez`;
   if (i.kind === 'provider') return `${i.provider} não respondeu — passando para ${i.next}`;
   if (i.kind === 'minute') return `Limite por minuto — tentando em ${i.seconds}s…`;
   if (i.kind === 'day') return `A cota de hoje do ${i.model} acabou — tentando o ${i.next}`;
+  if (i.kind === 'minuteNext') return `${i.model} no limite por minuto — tentando o ${i.next}`;
+  if (i.kind === 'notfound') return `${i.model} não existe — tentando o ${i.next}`;
+  if (i.kind === 'timeout') return `${i.model} não respondeu — tentando o ${i.next}`;
+  if (i.kind === 'error') return `${i.model} deu erro — tentando o ${i.next}`;
   if (i.switching) return `Servidor cheio — tentando o modelo reserva ${i.next}`;
   if (i.kind === 'overload') return `O mar está agitado (servidor cheio) — tentando de novo em ${i.seconds}s`;
   return 'O mar está agitado… tentando de novo';
@@ -2524,6 +2751,8 @@ function estadoParaDossie(e){
   out.conhecidos = lista(e.novosNomes);
   if (e.romance && typeof e.romance === 'object') out.romance = e.romance;
   if (e.prisao && typeof e.prisao === 'object') out.prisao = e.prisao;
+  if (e.tripulacao && typeof e.tripulacao === 'object') out.tripulacao = e.tripulacao;
+  if (e.navio && typeof e.navio === 'object') out.navio = e.navio;
   return out;
 }
 
@@ -2593,6 +2822,17 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   if (state.reconstruir && mudaramPessoas.length) state.reconstruir = false;
   // Quem morreu na crônica fica "morto" no registro.
   for (const m of veio.cronica?.mortos || []) { const k = chavePessoa(String(m).split(/\s[—–-]\s|,|:|\(/)[0]); if (state.pessoas[k]) state.pessoas[k].situacao = 'morto'; }
+  // Tripulação: morte na crônica marca o tripulante como morto; a situação e o lugar de cada um vão também para o registro de pessoas.
+  for (const m of veio.cronica?.mortos || []) {
+    const i = acharTripulante(dossie.tripulacao || [], String(m).split(/\s[—–-]\s|,|:|\(/)[0]);
+    if (i >= 0 && dossie.tripulacao[i].situacao !== 'morto') { dossie.tripulacao[i].situacao = 'morto'; dossie.tripulacao[i].stamina = 0; }
+  }
+  for (const t of dossie.tripulacao || []) {
+    const k = acharPessoa(t.nome) || chavePessoa(t.nome);
+    const p = state.pessoas[k] || (state.pessoas[k] = limpaPessoa({ com: 'bando de Murilo (capitão)', curto: `${t.funcao || 'tripulante'} do bando` }, t.nome));
+    p.situacao = t.situacao === 'ok' ? 'vivo' : t.situacao;
+    if (t.onde) p.onde = cortaTexto(t.onde, PESSOA_CAMPOS.onde - 2);
+  }
   // Quem esteve em cena fica mais um turno na lista (a IA pode tê-lo citado no capítulo anterior).
   if (Array.isArray(obj.emCena)) { state.emCenaAnt = (state.emCena || []).slice(0, 12); state.emCena = uniq(obj.emCena.map(String)).slice(0, 12); }
   state.proximos = Array.isArray(obj.proximos) ? uniq(obj.proximos.map(String)).slice(0, 6) : [];
@@ -2605,14 +2845,16 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   for (const [k, v] of Object.entries(desc)) { const n = semAcento(v); if (sabe.some(c => c && (c.includes(n) || n.includes(c)))) delete desc[k]; }
   state.descricoes = Object.fromEntries(Object.entries(desc).slice(-20));
   const memoria = typeof obj.memoria === 'string' ? obj.memoria.trim() : '';
-  if (memoria.length > 80) {
+  if (memoria.length > 80 && obj.cortado) diag('memória', 'resposta cortada: a memória nova pode estar incompleta e não substitui a atual (fica pendente)');
+  if (memoria.length > 80 && !obj.cortado) {
     state.resumo = cortaTexto(memoria, MEMORIA_MAX);
     guardaFatosNaoCobertos();
     state.memoriaPendente = false;
     diag('memória', `reescrita no turno ${state.turno + 1}: ${memoria.length} caracteres`);
     toast('Memória da jornada atualizada.');
   } else if (pedirMemoria) state.memoriaPendente = true;   // não veio: pede de novo no próximo turno
-  state.acoes = (Array.isArray(obj.acoes) ? obj.acoes : []).map(String).filter(Boolean).slice(0, 4);
+  state.acoes = limpaAcoes(obj.acoes);
+  if (state.acoes.length < 4 && obj.morte !== true) state.acoes = completaAcoes(state.acoes, dossie);   // todo turno tem as 4 escolhas
   state.turno++;
 
   if (obj.morte === true) {
@@ -3079,6 +3321,7 @@ function diagReport(){
   const modelos = { mistral: settings.mistralModel, gemini: settings.geminiModel, openrouter: settings.openrouterModel, anthropic: settings.anthropicModel };
   const cadeia = providerChain().map(p => `${PROV_NAMES[p]} (${modelos[p] || '?'})`).join(' → ') || 'nenhuma key';
   const esg = ['gemini', 'mistral'].map(p => { const s = [...exhaustedToday(p)]; return s.length ? `${PROV_NAMES[p]}: ${s.join(', ')}` : ''; }).filter(Boolean).join('; ') || 'nenhum';
+  const inex = [...semModeloHoje()].join(', ') || 'nenhum';
   const last = callAI.last ? `${PROV_NAMES[callAI.last.provider]} ${callAI.last.model}` : '—';
   return [
     `Versão do jogo: ${GAME_VERSION} · service worker: ${swv}`,
@@ -3086,6 +3329,8 @@ function diagReport(){
     `Login: ${!FIREBASE_CONFIG ? 'desligado' : cloud.user ? 'conectado' : cloud.fb ? 'sem conta' : 'Firebase não carregou'}${cloud.localOnly ? ' · jogando só com o save local' : ''} · nuvem: ${$('syncStatus').textContent || '—'}`,
     `Tela: ${gateOpen() ? 'acesso (' + $('gateMsg').textContent + ')' : 'jogo'} · turno em andamento: ${busy ? 'sim' : 'não'}`,
     `IA: ${cadeia} · última que narrou: ${last} · esgotados hoje: ${esg}`,
+    `Gemini (ordem automática): ${geminiFila().join(' → ')} · inexistentes hoje: ${inex}`,
+    `Gemini no último pedido: ${(callGemini.tentativas || []).join(' → ') || '—'}${callAI.last && callAI.last.provider === 'gemini' ? ' · respondeu: ' + callAI.last.model : ''}`,
     `Jornada: Dia ${state.dossie.dia}, turno ${state.turno}, ${state.capitulos.length} itens · memória ${tok(state.resumo.length)} tokens + ${state.fatos.length} fatos`,
     ultimoPedido
       ? `Último pedido: ~${fmtNum(ultimoPedido.entrada)} tokens de entrada (parte fixa ~${fmtNum(ultimoPedido.fixa)}: regras ${ultimoPedido.regras}, ficha ${ultimoPedido.ficha}, enciclopédia ${ultimoPedido.enciclopedia}, cronologia ${ultimoPedido.cronologia}, pessoas ${ultimoPedido.pessoas}, mundo e eventos ${ultimoPedido.mundo}, memória ${ultimoPedido.memoria}, dossiê ${ultimoPedido.dossie}; histórico ${ultimoPedido.turnos} turnos ${ultimoPedido.historico}; corte nível ${ultimoPedido.nivel}; ação ${ultimoPedido.acao}) + resposta até ${fmtNum(ultimoPedido.maxOut)}`
