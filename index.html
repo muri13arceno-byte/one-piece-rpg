@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-08.1';
+const GAME_VERSION = '2026-12-08.2';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -1477,19 +1477,57 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
   callGemini.tentativas = [];
   const anota = (model, txt) => { callGemini.tentativas.push(`${model} ${txt}`); diag('ia', `Gemini ${model} → ${txt}`); };
   if (!queue.length) throw quotaGoneError('Todos os modelos já esgotaram a cota hoje ou não existem: ' + candidates.join(', '));
-  let resp = null, used = queue[0], lastRaw = '', lastFail = null, keyFail = null;
+  let resp = null, used = queue[0], lastRaw = '', lastFail = null, keyFail = null, corpoFalhou = null, sucesso = false;
+  let blocked = null, fim = '';
   const porMinuto = [];   // modelos que deram 429 por minuto: no fim, UMA espera com contagem e 1 nova tentativa
   let semResposta = 0;    // modelos que não começaram a responder: depois de alguns, para (a internet pode ser o problema)
-  const proximo = (model, i, kind, extra = {}) => { if (i + 1 < queue.length) onRetry({ model, status: extra.status, kind, next: queue[i + 1], ...extra }); };
+  const proximo = (model, i, kind, extra = {}) => { if (onRetry && i + 1 < queue.length) onRetry({ model, status: extra.status, kind, next: queue[i + 1], ...extra }); };
+  // Lê o corpo de uma resposta 200. Erro DENTRO do corpo (ex.: "high demand" depois do HTTP 200) sem JSON aproveitável
+  // conta como falha daquele modelo: o texto parcial é descartado e a fila segue.
+  const leCorpo = async model => {
+    blocked = null; fim = ''; callGemini.uso = null;
+    let erroCorpo = null;
+    await readBody(resp, stream, null, d => {
+      if (d.error) { erroCorpo = d.error; blocked = d.error.message || 'Erro da API.'; }
+      if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
+      const c = d.candidates?.[0];
+      if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) out.push(part.text);
+      if (c?.finishReason) fim = c.finishReason;
+      if (d.usageMetadata) callGemini.uso = d.usageMetadata;
+      if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
+        blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
+    });
+    if (erroCorpo && !extractJSON(out.text)) { out.text = ''; return erroCorpo; }
+    return null;
+  };
+  // Erro no corpo de um 200: classifica como se fosse o status HTTP daquele modelo.
+  const falhaCorpo = (model, i, e) => {
+    const code = Number(e.code) || 0, st = String(e.status || '');
+    corpoFalhou = { model, msg: String(e.message || 'Erro da API.'), code, st };
+    anota(model, `erro no corpo: ${code || ''}${st ? ' ' + st : ''}`.replace(/:\s+$/, ': sem código').trim());
+    if (code === 429 || /RESOURCE_EXHAUSTED/i.test(st)) {
+      const q = quotaInfo(JSON.stringify({ error: e }));
+      if (q.kind === 'day') { markExhausted(model, 'gemini'); proximo(model, i, 'day', { status: 429 }); return; }
+      porMinuto.push({ model, delay: q.delay });
+      proximo(model, i, 'minuteNext', { status: 429 });
+      return;
+    }
+    proximo(model, i, code >= 500 || /UNAVAILABLE|INTERNAL|demand|overload/i.test(st + ' ' + corpoFalhou.msg) || !code ? 'overload' : 'error', { status: code || 503, switching: true });
+  };
   for (let i = 0; i < queue.length; i++) {
     const model = queue[i];
     diag('ia', `Gemini ${model}: enviando (${i + 1}/${queue.length})`);
     resp = await sendModel(model);
     used = model;
-    if (resp.ok) { anota(model, 'OK'); break; }
+    if (resp.ok) {
+      const e = await leCorpo(model);
+      if (!e) { anota(model, 'OK'); sucesso = true; break; }
+      falhaCorpo(model, i, e);
+      continue;
+    }
     const s = resp.status;
     lastRaw = await resp.clone().text().catch(() => '');
-    lastFail = resp;
+    lastFail = resp; corpoFalhou = null;
     if (resp.timeout) { anota(model, 'sem resposta a tempo'); if (++semResposta >= (stream ? 3 : 1)) break; proximo(model, i, 'timeout'); continue; }
     if (s === 404) { markSemModelo(model); anota(model, 'HTTP 404 (não existe; pulado hoje)'); proximo(model, i, 'notfound', { status: 404 }); continue; }
     if (s === 429) {
@@ -1505,36 +1543,29 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
     proximo(model, i, s >= 500 ? 'overload' : 'error', { status: s, switching: true });
   }
   // Todos falharam e algum só tinha limite por minuto: espera UMA vez (com contagem) e tenta esse modelo de novo.
-  if (!resp.ok && !keyFail && porMinuto.length) {
+  if (!sucesso && !keyFail && porMinuto.length) {
     const alvo = porMinuto.reduce((a, b) => (b.delay ?? 60) < (a.delay ?? 60) ? b : a);
     const secs = Math.max(1, Math.min(60, Math.ceil(alvo.delay ?? 60)));
-    for (let left = secs; left > 0; left--) { onRetry({ model: alvo.model, status: 429, kind: 'minute', seconds: left }); await waitMs(1000, signal); }
+    for (let left = secs; left > 0; left--) { onRetry?.({ model: alvo.model, status: 429, kind: 'minute', seconds: left }); await waitMs(1000, signal); }
     diag('ia', `Gemini ${alvo.model}: enviando de novo depois da espera`);
     resp = await sendModel(alvo.model); used = alvo.model;
-    if (resp.ok) anota(alvo.model, 'OK (depois da espera)');
-    else { lastRaw = await resp.clone().text().catch(() => ''); lastFail = resp; anota(alvo.model, resp.timeout ? 'sem resposta a tempo' : `HTTP ${resp.status}`); }
+    if (resp.ok) {
+      const e = await leCorpo(alvo.model);
+      if (!e) { anota(alvo.model, 'OK (depois da espera)'); sucesso = true; }
+      else falhaCorpo(alvo.model, queue.length, e);
+    } else { lastRaw = await resp.clone().text().catch(() => ''); lastFail = resp; corpoFalhou = null; anota(alvo.model, resp.timeout ? 'sem resposta a tempo' : `HTTP ${resp.status}`); }
   }
-  if (!resp.ok) {
+  if (!sucesso) {
     if (keyFail) throw await httpError(keyFail, 'gemini');
     if (candidates.every(m => exhaustedToday('gemini').has(m) || semModeloHoje().has(m)))
       throw quotaGoneError(`HTTP 429 — cota diária esgotada em: ${candidates.join(', ')}`);
     const resumo = callGemini.tentativas.join(' → ');
+    if (corpoFalhou) throw new ApiError(`Nenhum modelo do Gemini conseguiu responder agora (o último disse: "${corpoFalhou.msg}"). Tentativas: ${resumo}. Toque em Tentar de novo daqui a pouco.`, resumo);
     if (lastFail && lastFail.timeout) throw Object.assign(new ApiError('Nenhum modelo do Gemini respondeu a tempo. Toque em Tentar de novo.', resumo), { timeout: true, semBytes: true });
     const e = await httpError(lastFail, 'gemini');
     e.detail = [e.detail, resumo].filter(Boolean).join(' | ');
     throw e;
   }
-  let blocked = null, fim = '';
-  await readBody(resp, stream, null, d => {
-    if (d.error) blocked = d.error.message || 'Erro da API.';
-    if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
-    const c = d.candidates?.[0];
-    if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) out.push(part.text);
-    if (c?.finishReason) fim = c.finishReason;
-    if (d.usageMetadata) callGemini.uso = d.usageMetadata;
-    if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
-      blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
-  });
   const u = callGemini.uso || {};
   diag('ia', `Gemini ${used}: fim ${fim || '?'}${u.candidatesTokenCount != null ? ` · saída ${u.candidatesTokenCount}${u.thoughtsTokenCount ? ' + raciocínio ' + u.thoughtsTokenCount : ''} de ${maxOut}` : ''}`);
   if (fim === 'MAX_TOKENS') diag('ia', 'AVISO: a resposta bateu no limite de tokens (o fim do JSON pode ter sido cortado)');
