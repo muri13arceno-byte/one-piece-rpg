@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-07.3';
+const GAME_VERSION = '2026-12-08.1';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -604,7 +604,7 @@ const TRIPULACAO_BASE = [
 ];
 const TRIP_SITUACOES = ['ok', 'ferido', 'desacordado', 'preso', 'morto'];
 const TRIPULACAO_INICIAL = (onde = 'Arlong Park — com o capitão') => TRIPULACAO_BASE.map(t => ({ nome: t.nome, funcao: t.funcao, stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde }));
-const NAVIO_INICIAL = () => ({ nome: 'Ainda sem nome', tipo: 'Navio de 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
+const NAVIO_INICIAL = () => ({ nome: 'Eagle', tipo: 'Navio de 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
 const MUNDO_BANDO = 'Piratas Silver Fang';
 const MUNDO_BANDO_TXT = 'Murilo (capitão) com Kagemaru, Gunther, Silas e Gorgo, sempre juntos; navio de velas prateadas ancorado numa enseada de Cocoyasi; ninguém procurado, a Marinha não conhece o bando.';
 const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', com: 'Piratas Silver Fang (Murilo, capitão)', situacao: 'vivo',
@@ -626,7 +626,7 @@ const DEFAULT_DOSSIE = () => ({
     conquistador: { estado: 'Adormecido', progresso: 0 }
   },
   fruta: { tecnicas: TECNICAS_INICIAIS.slice(), formaAtiva: 'nenhuma', nova: '' },
-  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Navio dos Piratas Silver Fang (velas prateadas, proa de águia)' },
+  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Eagle, navio dos Piratas Silver Fang (velas prateadas, proa de águia)' },
   navio: NAVIO_INICIAL(),
   tripulacao: TRIPULACAO_INICIAL(),
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
@@ -734,7 +734,7 @@ TRIPULAÇÃO — Piratas Silver Fang (personagens do Mestre; conheceu-os no ano 
 - Silas Marlowe "Bússola Negra" (navegador, 18): baixo, cabelo castanho cacheado, óculos redondos, bolsa de mapas, sansetsukon | falador, calculista e frio quando precisa | luta: sansetsukon, esquiva, usa o terreno.
 - Gorgo Caldera "O Açougueiro" (cozinheiro, 20): o maior, careca, barba castanha, braços tatuados, avental, dois cutelos | risonho com o bando, açougueiro sem piedade com inimigos | luta: força bruta e cutelos; lento.
 OBJETIVO: dominar os mares. Plano em Cocoyasi: matar Arlong, saquear o tesouro de Arlong Park e entregar o corpo à Marinha pela recompensa (20 milhões), aproveitando que o bando ainda não é procurado; a chegada do Capitão Nezumi pode mudar o plano.
-NAVIO: ainda sem nome, 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas, ancorado numa enseada de Cocoyasi.`;
+NAVIO: Eagle, 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas, ancorado numa enseada de Cocoyasi.`;
 
 const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura exata abaixo, sem pular nada:
 
@@ -746,7 +746,7 @@ O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narr
 - Os moradores de Cocoyasi, liderados por Genzo, decidiram lutar e marcham armados para Arlong Park. Na estrada, Nami tentou impedi-los, ficou para trás, cravou uma faca na própria tatuagem e pediu ajuda a Luffy, que pôs o chapéu de palha na cabeça dela. Luffy, Zoro, Usopp e Sanji seguem os moradores (Luffy está sem o chapéu, que ficou com Nami). Nami, Nojiko, Johnny e Yosaku ficam para trás.
 
 A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados; a tripulação é do Mestre e age junto):
-1. Os Piratas Silver Fang (Murilo, Kagemaru, Gunther, Silas e Gorgo) ancoram o navio de velas prateadas e proa de águia numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro). O plano do bando: matar Arlong, saquear o tesouro e entregar o corpo à Marinha pela recompensa.
+1. Os Piratas Silver Fang (Murilo, Kagemaru, Gunther, Silas e Gorgo) ancoram o Eagle, navio de velas prateadas e proa de águia numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro). O plano do bando: matar Arlong, saquear o tesouro e entregar o corpo à Marinha pela recompensa.
 2. O braço direito de Murilo vira uma massa de mercúrio prateado e o Ginken (Punho de Prata), pesado como ferro maciço, estraçalha o portão de madeira maciça — BHOOOMMM —, metade dele voando para dentro do pátio. Os homens-peixe param de rir.
 3. Pelo buraco Murilo vê, no fundo do pátio, um homem-tubarão de nariz serrilhado sentado numa cadeira larga, rindo. SEM PENSAR DUAS VEZES, Murilo dispara outro Ginken que o acerta em cheio: a cadeira explode e o homem-tubarão é cravado numa cratera no piso de pedra. Ele SOBREVIVE, NÃO desmaia e começa a se levantar furioso.
 4. Murilo ordena: "— Gunther, derruba o resto." e "— Kagemaru, mata qualquer um que chegar perto de mim."
