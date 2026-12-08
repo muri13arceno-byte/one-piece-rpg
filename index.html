@@ -377,10 +377,10 @@ button:disabled{cursor:not-allowed;opacity:.4}
         <input type="password" id="geminiKey" placeholder="AIza…">
       </div>
       <div class="field">
-        <label for="geminiModel">Modelo</label>
-        <input type="text" id="geminiModel" list="geminiModels">
-        <datalist id="geminiModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3-flash-preview"><option value="gemini-4-hydrogen"><option value="gemini-3.5-flash-lite"><option value="gemini-3.1-flash-lite"><option value="gemini-2.5-flash-lite"></datalist>
-        <div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Ordem automática: o modelo escrito aqui vai primeiro; depois 3.6 Flash → 3.8 Flash → 3 Flash → 4 Hydrogen → 3.5 Flash Lite → 3.1 Flash Lite → 2.5 Flash Lite, pulando sozinho quem der limite, erro ou não existir.</div>
+        <label for="geminiModelSel">Modelo</label>
+        <select id="geminiModelSel"></select>
+        <input type="text" id="geminiModel" placeholder="id do modelo, ex.: gemini-3.6-flash" style="display:none;margin-top:6px">
+        <div class="hint" style="font-size:12px;opacity:.7;margin-top:4px">Ordem automática: o modelo escolhido aqui vai primeiro; depois 3.6 Flash → 3.8 Flash → 3 Flash → 4 Hydrogen → 3.5 Flash Lite → 3.1 Flash Lite → 2.5 Flash Lite, pulando sozinho quem der limite, erro ou não existir.</div>
       </div>
     </div>
 
@@ -486,7 +486,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-08.4';
+const GAME_VERSION = '2026-12-08.5';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -554,14 +554,27 @@ const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const GEMINI_ORDER = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
 // Raciocínio: Gemini 3+ usa thinkingLevel ('minimal' nos Flash, 'low' nos outros e no 4 Hydrogen, que recusa 'minimal');
 // Gemini 2.x usa thinkingBudget e vai sem configuração (o Flash Lite já não pensa por padrão).
-const geminiNivel = model => !/^gemini-[3-9]/i.test(model) ? null : /flash/i.test(model) && !/hydrogen/i.test(model) ? 'minimal' : 'low';
+// Lite pensa 'low' (com 'minimal' o texto saía raso); Flash completo 'minimal'; 4 Hydrogen e não-Flash 'low'.
+const geminiNivel = model => !/^gemini-[3-9]/i.test(model) ? null : /flash/i.test(model) && !/lite|hydrogen/i.test(model) ? 'minimal' : 'low';
+// Menu do Modelo nas Configurações: escolhido vai primeiro e a cadeia automática continua depois (geminiFila).
+const GEMINI_MENU = [
+  ['gemini-3.6-flash', 'Automático (3.6 Flash primeiro)'],
+  ['gemini-3.6-flash', 'Gemini 3.6 Flash · 20/dia'],
+  ['gemini-3.8-flash', 'Gemini 3.8 Flash · 20/dia'],
+  ['gemini-3-flash-preview', 'Gemini 3 Flash · 20/dia'],
+  ['gemini-4-hydrogen', 'Gemini 4 Hydrogen · 20/dia'],
+  ['gemini-3.5-flash-lite', 'Gemini 3.5 Flash-Lite · 500/dia'],
+  ['gemini-3.1-flash-lite', 'Gemini 3.1 Flash-Lite · 500/dia'],
+  ['gemini-2.5-flash-lite', 'Gemini 2.5 Flash Lite · 20/dia']
+];
+const GEMINI_OUTRO = '__outro';
 const geminiNivelRecusado = new Map();   // nesta sessão: modelo → nível que deu 400 (não repete o erro a cada turno)
 // Mistral grátis: só o mistral-large-2512 tem limite por minuto que cabe num turno (~30 mil tokens).
 const DEFAULT_MISTRAL_MODEL = 'mistral-large-2512';
 const MISTRAL_FALLBACKS = ['mistral-large-2512'];
 const migrateSettings = s => {
   // Modelos que o Google já aposentou para contas novas: trocados pelo padrão atual.
-  if (/^gemini-(1|2)\./i.test(String(s.geminiModel || ''))) s.geminiModel = DEFAULT_GEMINI_MODEL;
+  if (/^gemini-(1|2)\./i.test(String(s.geminiModel || '')) && !/^gemini-2\.5-flash-lite/i.test(String(s.geminiModel))) s.geminiModel = DEFAULT_GEMINI_MODEL;
   // O campo de memória agora atualiza a memória dentro do turno: o antigo padrão (30) vira 10, uma vez só.
   if (!s.memoriaCadaV2) { if (!s.compressAt || Number(s.compressAt) === 30) s.compressAt = MEMORIA_CADA; s.memoriaCadaV2 = true; }
   // Na primeira vez que aparece uma key da Mistral, ela vira a IA principal (uma vez só; depois vale a escolha).
@@ -719,12 +732,13 @@ NARRAÇÃO
 27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado na história. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações; CRONOLOGIA e "EM 1522" só valem onde eles não mudaram nada.
 28. TRIPULAÇÃO (Ficha), os Piratas Silver Fang: do MESTRE; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos"). Objetivo do bando: dominar os mares. Ninguém é procurado ainda e a Marinha não conhece o bando.
 29. VILANIA PERMITIDA: Murilo e o bando podem ser cruéis, sádicos e matar inocentes quando isso serve ao objetivo; narre sem moralizar, sem sermão e sem punir por roteiro, mas com consequências reais no mundo (medo, ódio, vingança, Marinha, fama). Sangue sempre vermelho; nada sexual.
+30. ESTILO: prosa rica e cinematográfica de mangá; frases variadas (curtas no impacto, longas na descrição); sentidos (som, cheiro, sangue, calor); reações e falas com a personalidade de cada um; português correto. Risada só a canônica de quem a tem (Arlong: "Shahahaha"); nunca invente onomatopeia de risada.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
-- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções variadas de até 12 palavras para o fim deste capítulo.
+- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções variadas de até 12 palavras para o fim deste capítulo; cada uma é uma AÇÃO de Murilo, sem travessão nem aspas, nunca uma fala ("Avançar contra o homem-tubarão com uma lâmina de mercúrio").
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—"; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
-- "narrativa": 4 a 6 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
+- "narrativa": 4 a 7 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
 - "prisao" (opcional) só no turno em que Murilo é preso, muda de condição ou fica livre: {"preso":true,"por":"quem (pela aparência se Murilo não sabe o nome)","onde":"","condicao":"algemas de Kairoseki/cela/correntes…","desde":dia}; solto: {"preso":false}.
@@ -761,7 +775,7 @@ A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, co
 8. Termine com o homem-tubarão arrancando a cabeça da cratera, furioso. Ofereça 4 ações.
 
 REGRAS DESTA ABERTURA:
-- Sem limite de tamanho: use quantos parágrafos a cena pedir, cada fala em parágrafo próprio.
+- Tamanho: 8 a 12 parágrafos (mais, se a cena pedir), cada fala em parágrafo próprio.
 - Murilo só diz estas duas falas (as duas ordens); não invente outras falas, pensamentos nem sentimentos dele. A tripulação pode falar (curto, cada um com sua personalidade cruel).
 - Murilo NÃO tem arma: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken (duas vezes) nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
 - Regra 16: Murilo já conhece pelo nome Kagemaru, Gunther, Silas e Gorgo (a tripulação dele) e Arlong (o alvo do plano; a placa e o grito confirmam). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji","Kagemaru Shura","Gunther Reyes","Silas Marlowe","Gorgo Caldera"].
@@ -1961,7 +1975,10 @@ function leTurno(full){
 // Ações: texto curto, sem número na frente, sem repetir, no máximo 4.
 function limpaAcoes(lista){
   return uniq((Array.isArray(lista) ? lista : []).map(a => typeof a === 'string' ? a : a && typeof a === 'object' ? str(a.texto || a.acao || a.opcao || Object.values(a)[0]) : str(a))
-    .map(a => a.replace(/^\s*(?:\d+\s*[.)\-–—:]|[-•*])\s*/, '').replace(/\s+/g, ' ').trim()).filter(a => a.length >= 2)).slice(0, 4);
+    .map(a => a.replace(/^\s*(?:\d+\s*[.)\-–—:]|[-•*])\s*/, '').replace(/\s+/g, ' ').trim())
+    // Escolha escrita como fala ("— Kagemaru, cobre…" ou entre aspas): tira o travessão e as aspas.
+    .map(a => a.replace(/^[—–-]\s*/, '').replace(/^["“'«]\s*([\s\S]*?)\s*["”'»]$/, '$1').replace(/^[—–-]\s*/, '').trim())
+    .filter(a => a.length >= 2)).slice(0, 4);
 }
 const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "acoes" (4 opções), "estado", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos) e o resto.';
 function partialString(buf, key){
@@ -3069,8 +3086,27 @@ function sizeLabel(){
   $('sizeFicha').textContent = $('ctxFicha').value ? `${fmtNum($('ctxFicha').value.length)} caracteres` : '';
   $('sizeEnciclo').textContent = $('ctxEnciclo').value ? `${fmtNum($('ctxEnciclo').value.length)} caracteres` : '';
 }
+// Menu do Modelo (Gemini): a lista fixa ou "Outro…" com o campo de texto (id que não está na lista).
+// "Automático" e "3.6 Flash" gravam o mesmo id; o menu mostra "Automático" para ele.
+function montaMenuGemini(){
+  const sel = $('geminiModelSel');
+  sel.innerHTML = GEMINI_MENU.map(([v, t], i) => `<option value="${i ? v : ''}">${esc(t)}</option>`).join('') + `<option value="${GEMINI_OUTRO}">Outro…</option>`;
+}
+function syncMenuGemini(){
+  const v = String($('geminiModel').value || '').trim(), sel = $('geminiModelSel');
+  const naLista = !v || v === DEFAULT_GEMINI_MODEL || GEMINI_MENU.some(([id]) => id === v);
+  sel.value = !v || v === DEFAULT_GEMINI_MODEL ? '' : naLista ? v : GEMINI_OUTRO;
+  $('geminiModel').style.display = naLista ? 'none' : '';
+}
+function escolheMenuGemini(){
+  const sel = $('geminiModelSel'), campo = $('geminiModel');
+  if (sel.value === GEMINI_OUTRO) { campo.style.display = ''; if (GEMINI_MENU.some(([id]) => id === campo.value.trim())) campo.value = ''; campo.focus?.(); return; }
+  campo.style.display = 'none';
+  campo.value = sel.value || DEFAULT_GEMINI_MODEL;
+}
 function openSettings(){
   for (const f of SET_FIELDS) $(f).value = settings[f];
+  montaMenuGemini(); syncMenuGemini();
   $('showHaki').checked = !!settings.showHaki;
   showProv(); sizeLabel();
   $('settingsModal').classList.add('open');
@@ -3444,6 +3480,7 @@ $('diagCopy').onclick = copyDiag;
 $('setCancel').onclick = closeSettings;
 $('setSave').onclick = commitSettings;
 $('provider').onchange = showProv;
+$('geminiModelSel').onchange = escolheMenuGemini;
 $('ctxFicha').oninput = sizeLabel;
 $('ctxEnciclo').oninput = sizeLabel;
 $('fileFicha').onchange = e => loadTxt(e.target, 'ctxFicha');
