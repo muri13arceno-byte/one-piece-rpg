@@ -198,6 +198,13 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .haki-row{padding:4px 0}
 .haki-row .row{padding:0}
 .awake{color:var(--gold)!important;font-weight:600}
+.estilo-trocar{margin-top:8px;padding:7px 12px;border:1px solid var(--line);background:none;color:var(--paper);font:inherit;font-size:14px;cursor:pointer}
+.estilo-trocar:hover:not(:disabled){border-color:var(--blood)}
+.estilo-trocar:disabled{opacity:.45;cursor:default}
+.estilos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin:14px 0}
+.estilos button{padding:10px 12px;border:1px solid var(--line);background:var(--ink-3);color:var(--paper);font:inherit;text-align:left;cursor:pointer}
+.estilos button:hover,.estilos button.on{border-color:var(--blood-bright)}
+.estilos small{display:block;margin-top:3px;color:var(--paper-dim);font-size:13px;line-height:1.35}
 .list{list-style:none}
 .list li{padding:3px 0 3px 14px;position:relative;color:var(--paper)}
 .list li::before{content:"";position:absolute;left:0;top:.72em;width:6px;height:1px;background:var(--blood)}
@@ -248,6 +255,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
 #gate .death-card .big:disabled{opacity:.4}
 #gateMsg{min-height:1.5em;margin:18px 0 26px;font-style:italic;color:var(--paper-dim)}
 #gateLocal{margin-top:14px}
+.death-card .summary{max-width:380px;margin:0 auto 26px;text-align:left;font-size:15px;border-top:1px solid #4a1a1a;padding-top:12px}
 .diag-link{display:block;margin:26px auto 0;font-size:12px;letter-spacing:.12em;color:var(--paper-faint);opacity:.7;text-decoration:underline}
 #diagModal{z-index:80}
 #diagText{max-height:52vh;overflow:auto;margin-top:12px;padding:10px;background:rgba(0,0,0,.35);border:1px solid var(--line);font-size:11px;line-height:1.45;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
@@ -342,6 +350,28 @@ button:disabled{cursor:not-allowed;opacity:.4}
   </div>
 </div>
 
+<!-- Treino -->
+<div class="modal-bg" id="treinoModal">
+  <div class="modal" role="dialog" aria-labelledby="treinoTitle">
+    <h2 id="treinoTitle">O que treinar</h2>
+    <p>Treinar gasta um turno e cansa. Quanto mais resistência, menos stamina você perde.</p>
+    <h3>Físico</h3>
+    <div class="estilos" id="treinoFisico"></div>
+    <h3>Combate</h3>
+    <div class="estilos" id="treinoCombate"></div>
+    <h3>Pontos fracos</h3>
+    <div class="estilos" id="treinoFracos"></div>
+    <div class="field">
+      <label for="treinoOutro">Outro ponto fraco</label>
+      <input id="treinoOutro" type="text" maxlength="90" placeholder="Ex.: guarda baixa do lado esquerdo, impaciência">
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="tbtn" id="treinoFechar">Fechar</button>
+      <button type="button" class="tbtn" id="treinoUsar">Treinar este</button>
+    </div>
+  </div>
+</div>
+
 <!-- Configurações -->
 <div class="modal-bg" id="settingsModal">
   <div class="modal" role="dialog" aria-labelledby="setTitle">
@@ -418,14 +448,21 @@ button:disabled{cursor:not-allowed;opacity:.4}
       <label for="ctxEnciclo">Enciclopédia Psicológica de One Piece</label>
       <textarea id="ctxEnciclo" placeholder="Cole aqui a enciclopédia ou carregue um .txt"></textarea>
       <div class="inline"><input type="file" id="fileEnciclo" accept=".txt,text/plain"><span id="sizeEnciclo"></span></div>
-      <div class="help">A cada rodada vai à IA só um resumo da Ficha (com as técnicas que Murilo já sabe) e os verbetes da Enciclopédia de quem está em cena. Os textos completos ficam salvos.</div>
+      <div class="help">A cada rodada vai à IA só um resumo da Ficha (com as técnicas que Murilo já sabe) e os verbetes da Enciclopédia de quem está em cena. Os textos completos ficam salvos. O que você mudar na Ficha vale a partir do turno seguinte.</div>
     </div>
 
+    <div class="field">
+      <label for="ctxRegras">Regras Extras</label>
+      <textarea id="ctxRegras" placeholder="Regras suas para o Mestre (opcional)"></textarea>
+      <div class="inline"><input type="file" id="fileRegras" accept=".txt,text/plain"><span id="sizeRegras"></span></div>
+      <div class="help">Vão à IA em todo turno (até 1.600 caracteres).</div>
+    </div>
 
     <div class="field">
       <label for="compressAt">Comprimir memória automaticamente a cada (turnos)</label>
       <input type="number" id="compressAt" min="5" max="50" step="1">
       <div class="help">A memória é reescrita dentro do próprio turno, sem gastar pedido extra. Padrão: 10.</div>
+      <div class="inline"><button class="tbtn" id="btnRestore" type="button">Restaurar cópia anterior à atualização da memória</button></div>
     </div>
 
     <div class="field">
@@ -473,6 +510,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
     <h2 id="deathName">Murilo Vance</h2>
     <div class="where" id="deathWhere"></div>
     <div class="cause" id="deathCause"></div>
+    <div class="summary" id="deathSummary"></div>
     <div class="note">Permadeath: o save deste navegador foi apagado. Saves de personagens mortos não podem ser importados.</div>
     <button class="big" id="deathNew">Nova Jornada</button>
   </div>
@@ -486,7 +524,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-08.5';
+const GAME_VERSION = '2026-12-22.1';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -523,6 +561,7 @@ function withTimeout(p, ms, etapa){
 
 const LS_SETTINGS = 'opRpg.settings.v1';
 const LS_SAVE = 'opRpg.save.v1';
+const LS_BACKUP = 'opRpg.backup.v1';   // cópia do save feita antes de a memória ser reescrita
 const SAVE_VERSION = 1;
 // Tamanho de cada pedido à IA (cota grátis: poucos tokens por minuto). Conta ~3,8 caracteres por token.
 const CHARS_POR_TOKEN = 3.8;
@@ -537,7 +576,7 @@ const OUT_TOKENS = 2900, OUT_TOKENS_GRANDE = 3500, OUT_TOKENS_ABERTURA = 4600;  
 const OUT_TOKENS_MIN = 1900, OUT_TOKENS_MIN_MEM = 2200, OUT_TOKENS_MIN_ABERTURA = 4000, TOTAL_MAX = 11000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 11 mil (autorizado pelo dono)
 const MEMORIA_MAX = 4200;               // memória da jornada: até ~600 palavras
 const FATOS_ARQUIVO = 400;              // fatos guardados no arquivo do save (os mais novos)
-const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, curto: 45 };
+const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, luta: 40, curto: 45 };
 const ENC_ORCAMENTO = 4600;             // caracteres dos verbetes da Enciclopédia por turno (~1.200 tokens)
 let encFator = 1;                       // baixa só quando a cena está cheia demais para o teto
 // Corte da Enciclopédia em cena cheia (nessa ordem): índice geral, verbetes de quem está fora de cena, e só então o tamanho dos de cena.
@@ -545,6 +584,7 @@ let encModo = { indice: true, fora: true, focoMax: 1000 };
 const ENC_APARENCIA = 1400;             // linhas fixas de aparência de quem está em cena (~370 tokens)
 const ENC_INDICE = 1050;                // índice curto: nome + aparência (~280 tokens)
 const FICHA_ORCAMENTO = 2600;           // caracteres da Ficha resumida, fora as técnicas
+const REGRAS_EXTRAS_MAX = 1600;         // Regras Extras do jogador, no máximo
 const tok = n => Math.round(Number(n || 0) / CHARS_POR_TOKEN);
 const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance', 'Namoro'];
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
@@ -587,7 +627,7 @@ const DEFAULT_SETTINGS = {
   geminiKey: '', geminiModel: DEFAULT_GEMINI_MODEL,
   openrouterKey: '', openrouterModel: 'google/gemini-2.5-flash',
   anthropicKey: '', anthropicModel: 'claude-sonnet-5-5',
-  ctxFicha: '', ctxEnciclo: '',
+  ctxFicha: '', ctxEnciclo: '', ctxRegras: '',
   compressAt: MEMORIA_CADA,
   showHaki: false,
   atualizadoEm: 0
@@ -612,6 +652,34 @@ const TECNICAS_PADRAO = [
   { nome: 'Gin no Umi', alias: ['Mar de Prata'], despertar: true },
   { nome: 'Senjin Ginsō', alias: ['Funeral de Mil Lâminas de Prata'], despertar: true }
 ];
+
+/* Treinos: nome mostrado. */
+const TREINOS = { fruta: 'Controle da fruta', luta: 'Luta de treino', forca: 'Força', resistencia: 'Resistência', agilidade: 'Agilidade', reflexos: 'Reflexos', fraqueza: 'Pontos fracos' };
+/* Físico (0–100, 10 pontos = 1 nível) e pontos fracos (0–100 até superar). */
+const FISICO = {
+  forca: ['Força', 'Agarra, empurra e bate mais forte com o corpo real.', 'levanto peso, puxo corda e golpeio até o braço falhar'],
+  resistencia: ['Resistência', 'Perde menos stamina em luta, viagem e trabalho.', 'corro e luto sem parar até o fôlego acabar'],
+  agilidade: ['Agilidade', 'Pés rápidos: entra, sai e sobe melhor.', 'treino pés, saltos e mudanças de direção'],
+  reflexos: ['Reflexos', 'Vê o golpe chegar: esquiva e apara melhor.', 'peço que me ataquem para eu esquivar']
+};
+const COMBATE_TREINO = {
+  fruta: ['Controle da fruta', 'Repete as técnicas que já sabe. Com prática, a próxima da Ficha pode nascer.', 'Treino o controle da fruta: repito as técnicas que já sei até ficarem mais rápidas e precisas'],
+  luta: ['Luta de treino', 'Combate de treino com alguém: melhora agilidade e reflexos.', 'Faço uma luta de treino com quem aceitar me enfrentar']
+};
+const FISICO_NOMES = ['fraco', 'comum', 'comum', 'firme', 'firme', 'forte', 'forte', 'excepcional', 'excepcional', 'excepcional', 'no limite humano'];
+const FISICO_INICIAL = () => ({ forca: 50, resistencia: 50, agilidade: 50, reflexos: 40 });   // Ficha: forte, resistente e ágil por treino
+const nivelDe = p => Math.floor((p || 0) / 10);
+const FRAQUEZA_PASSO = 20, FRAQUEZAS_MAX = 8, FRUTA_SESSOES = 3;
+/* Limites da fruta não são ponto fraco: treino nenhum os tira. */
+const LIMITE_DA_FRUTA = /kairoseki|\bhaki\b|\bnad(?:ar|o|a)\b|agua do mar|cair no mar|akuma|logia/;
+function limpaFisico(f){
+  const out = FISICO_INICIAL();
+  if (f && typeof f === 'object') for (const k of Object.keys(FISICO)) if (f[k] !== undefined) out[k] = clamp(Math.round(num(f[k], out[k])), 0, 100);
+  return out;
+}
+function limpaFraquezas(l){
+  return (Array.isArray(l) ? l : []).filter(x => x && textoDe(x.nome)).map(x => ({ nome: textoDe(x.nome).slice(0, 90), prog: clamp(Math.round(num(x.prog, 0)), 0, 100), daFicha: !!x.daFicha })).slice(0, 24);
+}
 
 /* Piratas Silver Fang (Ficha, seção 8): personagens do Mestre, cruéis com inimigos e leais ao capitão. O Dossiê guarda o estado de cada um. */
 const TRIPULACAO_BASE = [
@@ -647,6 +715,8 @@ const DEFAULT_DOSSIE = () => ({
   recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Eagle, navio dos Piratas Silver Fang (velas prateadas, proa de águia)' },
   navio: NAVIO_INICIAL(),
   tripulacao: TRIPULACAO_INICIAL(),
+  fisico: FISICO_INICIAL(),
+  fraquezas: [],            // [{nome, prog 0–100, daFicha}]; em 100, superado
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
   romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
   prisao: { preso: false, por: '', onde: '', condicao: '', desde: 0 },
@@ -678,7 +748,8 @@ const newState = () => ({
   memoriaPendente: false,
   historico: [],       // [{role:'user'|'model', text}]; só os últimos HIST_TURNS vão à IA
   capitulos: [],       // itens exibidos: {tipo:'cap'|'acao'|'aviso'|'evento', ...}
-  acoes: []
+  acoes: [],
+  treinos: []          // sessões de treino já feitas: [{tipo, dia, turno}]
 });
 
 /* Estado do mundo no Dia 1 (a IA atualiza em "mundo" quando algo muda). */
@@ -710,13 +781,13 @@ COMBATE
 7. Ferimentos se acumulam e têm efeito (braço mordido perde força, perna cortada perde velocidade, sangue perdido drena stamina); sem cura acelerada: o corpo real leva dias ou semanas para sarar.
 8. LOGIA (Corpo Líquido): golpes, balas e lâminas SEM Haki atravessam o mercúrio, que se refaz. Fere Murilo: Haki do Armamento (corpo real em qualquer forma); Kairoseki (jitte, algemas, redes) e água do mar, que anulam a fruta e tiram as forças; cair no mar (não nada, afunda e se afoga). Exausto ou surpreendido, demora a se desfazer e se refazer. Sem Haki, ele não acerta outros Logia, salvo fraqueza da fruta deles. Fora isso é humano comum: sangra, quebra ossos e morre.
 9. Fuga, rendição, piedade e execução são escolhas reais, com consequências depois (fama, recompensa, vingança, Marinha).
-10. PERMADEATH: oponentes do mesmo nível ou acima PODEM matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Nunca o salve por sorte ou ajuda conveniente (só quem já está na cena e tem motivo). Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
+10. PERMADEATH: oponentes do mesmo nível ou acima PODEM matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Antes de um perigo mortal o mundo dá sinais claros, e uma das 4 ações é uma saída prudente; depois disso, nunca o salve por sorte ou ajuda conveniente (só quem já está na cena e tem motivo). Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
 11. HAKI: progresso 0–100 de cada tipo, oculto; sobe 0–10 por turno só em situação-limite, treino intenso ou quase-morte; nunca desce; Conquistador raríssimo; antes de 100 só sinais vagos (arrepio, pressentimento); desperta em 100 e depois evolui por texto ("Desperto — Instável"). Haki é raro no Paraíso.
 12. SANGUE: o de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou outra cor. Mercúrio não sangra: golpe sem Haki só respinga prata, que volta ao corpo; o corpo REAL sangra vermelho.
 
 NARRAÇÃO
 13. Murilo é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele. A fala do jogador sai LITERAL, em parágrafo com travessão, com a reação imediata dos NPCs.
-14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta (descanso, viagem, treino, espera) quando o jogador manda, interrompendo se algo importante acontecer. "dia" nunca volta.
+14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta (descanso, viagem, treino, espera) quando o jogador manda, interrompendo se algo importante acontecer. Tempo morto (navegar, comer, dormir, esperar) cabe em 1 ou 2 frases, nunca num capítulo inteiro. "dia" nunca volta.
 15. Ritmo de One Piece: poder, técnica, fama, dinheiro e aliados vêm devagar, por lutas reais, treino e ações; recompensa só se alguém relata à Marinha e salta após grandes feitos; um passo da história por turno, sem empurrar para o próximo arco ou ilha.
 16. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
 17. Anti-metagaming: NPCs só sabem o que poderiam saber; ninguém conhece o passado de Murilo nem a origem da fruta; quem não o viu lutar não sabe que ele comeu uma Akuma no Mi. Murilo não sabe o futuro do cânone.
@@ -733,14 +804,15 @@ NARRAÇÃO
 28. TRIPULAÇÃO (Ficha), os Piratas Silver Fang: do MESTRE; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos"). Objetivo do bando: dominar os mares. Ninguém é procurado ainda e a Marinha não conhece o bando.
 29. VILANIA PERMITIDA: Murilo e o bando podem ser cruéis, sádicos e matar inocentes quando isso serve ao objetivo; narre sem moralizar, sem sermão e sem punir por roteiro, mas com consequências reais no mundo (medo, ódio, vingança, Marinha, fama). Sangue sempre vermelho; nada sexual.
 30. ESTILO: prosa rica e cinematográfica de mangá; frases variadas (curtas no impacto, longas na descrição); sentidos (som, cheiro, sangue, calor); reações e falas com a personalidade de cada um; português correto. Risada só a canônica de quem a tem (Arlong: "Shahahaha"); nunca invente onomatopeia de risada.
+31. FÍSICO, PONTOS FRACOS E TREINO: o DOSSIÊ traz força, resistência, agilidade e reflexos do corpo REAL de Murilo (nível 0–10; 1–2 comum, 5–6 forte, 10 limite humano; a fruta conta à parte) e os PONTOS FRACOS dele; use-os no juiz. Inimigos atentos EXPLORAM os ainda não superados; os superados não o prejudicam. Só o JOGADOR decide treinar. A sessão mostra exercício concreto, esforço, erro e melhora visível; preencha "treinou" (força, resistência, agilidade, reflexos, fruta, luta ou ponto fraco); se algo a impediu, "não". Falha que se REPETE em cena pode virar "novasFraquezas" (no máximo 1, raro).
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
-{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
-- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções variadas de até 12 palavras para o fim deste capítulo; cada uma é uma AÇÃO de Murilo, sem travessão nem aspas, nunca uma fala ("Avançar contra o homem-tubarão com uma lâmina de mercúrio").
+{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
+- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções de até 12 palavras para o fim deste capítulo, que levem a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é uma AÇÃO de Murilo, sem travessão nem aspas, nunca uma fala ("Avançar contra o homem-tubarão com uma lâmina de mercúrio").
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—"; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
 - "narrativa": 4 a 7 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
-- "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
+- "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
 - "prisao" (opcional) só no turno em que Murilo é preso, muda de condição ou fica livre: {"preso":true,"por":"quem (pela aparência se Murilo não sabe o nome)","onde":"","condicao":"algemas de Kairoseki/cela/correntes…","desde":dia}; solto: {"preso":false}.
 - "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
@@ -835,6 +907,10 @@ function normalizeState(s){
   // Save salvo sem as 4 escolhas (bug da 2026-12-07.1): completa com escolhas genéricas para os botões 1–4 voltarem.
   if (out.acoes.length < 4 && !s.morto && out.capitulos.some(c => c && c.tipo === 'cap')) out.acoes = completaAcoes(out.acoes, out.dossie);
   out.resumo = typeof s.resumo === 'string' ? s.resumo : '';
+  out.dossie.fisico = limpaFisico(s.dossie && s.dossie.fisico);
+  out.dossie.fraquezas = limpaFraquezas(s.dossie && s.dossie.fraquezas);
+  out.treinos = Array.isArray(s.treinos) ? s.treinos.filter(t => t && TREINOS[t.tipo]).map(t => ({ tipo: t.tipo, dia: num(t.dia, 1), turno: num(t.turno, 0) })).slice(-60) : [];
+  out.tecTurno = num(s.tecTurno, 0);
   out.fatos = Array.isArray(s.fatos) ? s.fatos.map(String).filter(x => x.trim()).slice(-30) : [];
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
   out.emCenaAnt = Array.isArray(s.emCenaAnt) ? s.emCenaAnt.map(String).slice(0, 12) : [];
@@ -1257,8 +1333,16 @@ function renderDossie(){
       ${(d.tripulacao || []).length ? d.tripulacao.map(t => {
         const cor = t.situacao === 'morto' ? 'var(--paper-faint)' : t.situacao === 'ok' ? '' : 'var(--blood-bright)';
         const fer = t.ferimentos && !/^nenhum/i.test(t.ferimentos) ? ' · ' + esc(t.ferimentos) : '';
-        return `<div class="row"><span class="k">${esc(t.nome)}<br><span style="color:var(--paper-dim);font-size:.85em">${esc(t.funcao || 'tripulante')}</span></span><span class="v" ${cor ? `style="color:${cor}"` : ''}>${t.situacao === 'morto' ? '✝ morto' : `${t.stamina}% · ${esc(t.situacao)}`}${fer}${t.onde && t.situacao !== 'morto' ? `<br><span style="color:var(--paper-dim)">${esc(t.onde)}</span>` : ''}</span></div>`;
+        const luta = (state.pessoas[acharPessoa(t.nome)] || {}).luta;
+        return `<div class="row"><span class="k">${esc(t.nome)}<br><span style="color:var(--paper-dim);font-size:.85em">${esc(t.funcao || 'tripulante')}${luta ? ` · luta com ${esc(luta.toLowerCase())}` : ''}</span></span><span class="v" ${cor ? `style="color:${cor}"` : ''}>${t.situacao === 'morto' ? '✝ morto' : `${t.stamina}% · ${esc(t.situacao)}`}${fer}${t.onde && t.situacao !== 'morto' ? `<br><span style="color:var(--paper-dim)">${esc(t.onde)}</span>` : ''}</span></div>`;
       }).join('') : `<ul class="list"><li class="empty">Sem tripulação.</li></ul>`}
+    </div>
+
+    <div class="sec"><h3>Físico e Treino</h3>
+      ${Object.keys(FISICO).map(k => { const p = d.fisico[k]; return `<div class="row"><span class="k">${FISICO[k][0]}</span><span class="v">Nível ${nivelDe(p)} · ${FISICO_NOMES[nivelDe(p)]}</span></div><div class="bar"><i style="width:${p >= 100 ? 100 : p % 10 * 10}%"></i></div>`; }).join('')}
+      <div class="sub-h">Pontos fracos</div>${d.fraquezas.length ? `<ul class="list">${d.fraquezas.map(x => `<li class="${x.prog >= 100 ? 'awake' : ''}">${esc(x.nome)} · ${x.prog >= 100 ? 'superado' : x.prog + '%'}</li>`).join('')}</ul>` : '<ul class="list"><li class="empty">Nenhum conhecido.</li></ul>'}
+      <div class="sub-h">Treinos feitos</div>${listHTML(Object.keys(TREINOS).filter(fezTreino).map(t => { const n = state.treinos.filter(x => x.tipo === t).length; return `${TREINOS[t]} · ${n} ${n === 1 ? 'sessão' : 'sessões'}`; }), 'Nenhum treino ainda.')}
+      <button type="button" class="estilo-trocar" id="treinoAbrir" ${state.capitulos.length && !busy && !state.morto ? '' : 'disabled'}>Treinar</button>
     </div>
 
     <div class="sec"><h3>Haki</h3>
@@ -1289,8 +1373,9 @@ function renderDossie(){
       <div class="sub-h">Nomes conhecidos</div>${listHTML(d.conhecidos, 'Murilo não conhece ninguém.')}
     </div>
     <div class="sec" style="font-size:12px;color:var(--paper-faint);text-align:center;font-family:var(--cond);letter-spacing:.2em">
-      TURNO ${state.turno} ${state.resumo ? '· MEMÓRIA COMPRIMIDA' : ''}
+      TURNO ${state.turno} ${state.resumo ? '· MEMÓRIA COMPRIMIDA' : ''} · v${esc(GAME_VERSION)}
     </div>`;
+  $('treinoAbrir').onclick = abreTreino;
 }
 function renderAll(){ renderStory(); renderChoices(); renderDossie(); }
 
@@ -1612,7 +1697,7 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
   }
   const u = callGemini.uso || {};
   diag('ia', `Gemini ${used}: fim ${fim || '?'}${u.candidatesTokenCount != null ? ` · saída ${u.candidatesTokenCount}${u.thoughtsTokenCount ? ' + raciocínio ' + u.thoughtsTokenCount : ''} de ${maxOut}` : ''}`);
-  if (fim === 'MAX_TOKENS') diag('ia', 'AVISO: a resposta bateu no limite de tokens (o fim do JSON pode ter sido cortado)');
+  if (fim === 'MAX_TOKENS') diag('ia', 'AVISO: a resposta bateu no limite de tokens (o fim do JSON pode ter sido cortado)'), ultimoPedido && (ultimoPedido.maxTokens = true);
   if (blocked && !extractJSON(out.text)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
   return used;
 }
@@ -1788,9 +1873,9 @@ function medirPedido(system, hist, acao, maxOut, nivel = 0){
   const histChars = hist.reduce((a, m) => a + String(m.text).length, 0);
   ultimoPedido = {
     entrada: tok(String(system).length + histChars + String(acao).length),
-    fixa: tok(String(system).length), regras: tok(p.regras), ficha: tok(p.ficha), enciclopedia: tok(p.enciclopedia),
+    fixa: tok(String(system).length), regras: tok((p.regras || 0) + (p.extras || 0)), ficha: tok(p.ficha), enciclopedia: tok(p.enciclopedia),
     memoria: tok(p.memoria), cronologia: tok(p.cronologia), dossie: tok((p.dossie || 0) + (p.cena || 0)), historico: tok(histChars + (p.recentes || 0)), acao: tok(String(acao).length), maxOut,
-    pessoas: tok(p.pessoas), mundo: tok(p.mundo), nivel, turnos: hist.length / 2
+    pessoas: tok(p.pessoas), mundo: tok(p.mundo), nivel, turnos: hist.length / 2, maxTokens: false
   };
   diag('pedido', `~${ultimoPedido.entrada} tokens de entrada (fixa ~${ultimoPedido.fixa}, pessoas ~${ultimoPedido.pessoas}, mundo+eventos ~${ultimoPedido.mundo}, histórico ${ultimoPedido.turnos} turnos ~${ultimoPedido.historico}, corte nível ${nivel}) + resposta até ${maxOut}`);
   return ultimoPedido;
@@ -2093,6 +2178,149 @@ function fichaCompacta(){
     partes.push(`Técnicas futuras e Despertar estão na Ficha e só surgem na história, uma por vez (Despertar bloqueado até o Novo Mundo).${prox ? ` A próxima possível é ${linha(prox)}` : ''}`);
   }
   return partes.join('\n\n');
+}
+
+/* O que o jogador muda na Ficha passa a valer: físico, pontos fracos, nome, recompensa, dinheiro e, numa jornada
+   em andamento, um aviso à IA com as linhas novas. Técnica nova continua nascendo só na história. */
+const FISICO_RX = { forca: 'forca', resistencia: '(?:resistencia|folego|vigor)', agilidade: '(?:agilidade|velocidade)', reflexos: 'reflexos?' };
+const NIVEL_RX = '(?:nivel|nv\\.?|lvl\\.?)';
+const linhaLimpa = l => String(l || '').replace(/^\s*[-•*]\s*/, '').trim();
+const secoesDele = () => secoesTxt(String(settings.ctxFicha || '')).filter(x => !/tripula|navio/.test(semAcento(x.titulo)));
+// "Força: nível 6", "Força 60/100", "Força: 6".
+function fisicoDaFicha(){
+  const t = semAcento(secoesDele().map(x => x.linhas.join('\n')).join('\n')), out = {};
+  for (const [k, w] of Object.entries(FISICO_RX)) {
+    const m = [...t.matchAll(new RegExp(`(?:^|\\n)[ \\t*•-]*${w}[ \\t]*[:=–—-]?[ \\t]*(${NIVEL_RX}[ \\t]*)?(\\d{1,3})(?!\\d)[ \\t]*(?:/[ \\t]*(\\d{1,3})|(%))?`, 'g'))]
+      .map(x => x[4] ? +x[2] : x[3] ? x[2] / Math.max(1, +x[3]) * 100 : x[1] || +x[2] <= 10 ? x[2] * 10 : +x[2]);
+    if (m.length) out[k] = clamp(Math.round(Math.max(...m)), 0, 100);
+  }
+  return out;
+}
+function fraquezasDaFicha(){
+  const out = [];
+  for (const sec of secoesDele()) {
+    const dentro = /pontos? frac|fraquez/.test(semAcento(sec.titulo));
+    for (const b of sec.linhas) {
+      const l = linhaLimpa(b);
+      if (/^(?:pontos? fracos?|fraquezas?)\s*:/.test(semAcento(l))) out.push(...l.slice(l.indexOf(':') + 1).split(/[;,]/));
+      else if (dentro && l) out.push(l.split(/[.;]/)[0]);
+    }
+  }
+  return uniq(out.map(x => x.trim().replace(/\.$/, '')).filter(x => x.length > 2 && !/^nenhum/i.test(x) && !LIMITE_DA_FRUTA.test(semAcento(x))).map(x => x.slice(0, 90))).slice(0, FRAQUEZAS_MAX);
+}
+let fichaNota = '';
+function sincronizaFicha(){
+  fichaNota = '';
+  const txt = String(settings.ctxFicha || '').trim();
+  if (!txt || state.morto) return;
+  const nova = !state.capitulos.length;
+  if (nova) state.dossie = DEFAULT_DOSSIE();
+  const d = state.dossie, subiu = [];
+  for (const [k, p] of Object.entries(fisicoDaFicha())) if (p > d.fisico[k]) { d.fisico[k] = p; subiu.push(`${FISICO[k][0]} nível ${nivelDe(p)}`); }
+  // Pontos fracos da Ficha: entram os novos; saem os que o jogador apagou e nunca treinou.
+  const fracos = fraquezasDaFicha();
+  d.fraquezas = d.fraquezas.filter(x => !x.daFicha || x.prog > 0 || fracos.includes(x.nome));
+  for (const nome of fracos) if (!d.fraquezas.some(x => semAcento(x.nome) === semAcento(nome))) d.fraquezas.push({ nome, prog: 0, daFicha: true });
+  // Jornada nova: a Ficha inteira. Jornada em andamento: só as linhas que o jogador acrescentou ou mudou.
+  if (!nova && state.fichaVista === undefined) return;
+  const antes = new Set(nova ? [] : state.fichaVista.split(/\r?\n/).map(linhaLimpa)), novas = [];
+  for (const sec of secoesTxt(txt)) for (const b of sec.linhas) {
+    const l = linhaLimpa(b);
+    if (!l || antes.has(l)) continue;
+    novas.push(l);
+    if (/tripula|navio/.test(semAcento(sec.titulo))) continue;
+    const n = semAcento(l), valor = l.slice(l.indexOf(':') + 1).trim(), inteiro = (valor.match(/^[^\d]{0,12}([\d.]+)/) || [])[1];
+    if (/^nome\s*:/.test(n)) { const nome = valor.split(/[.(;"“|]/)[0].trim(); if (nome) d.nome = nome.slice(0, 60); }
+    else if (inteiro && /^recompensa\s*:/.test(n)) d.recompensa = num(inteiro.replace(/\./g, ''), d.recompensa);
+    else if (inteiro && /^(?:dinheiro|berries)\s*:/.test(n)) d.recursos.berries = num(inteiro.replace(/\./g, ''), d.recursos.berries);
+  }
+  if (!nova && (novas.length || subiu.length)) fichaNota = `A FICHA FOI EDITADA PELO JOGADOR. Vale como verdade a partir de AGORA; mostre em cena quando couber (como algo que ele já era, sabia ou tinha) e devolva no "estado". Técnicas novas continuam nascendo só na história:\n- ${cortaTexto([...subiu, ...novas].join('\n- '), 900)}`;
+}
+
+/* Treino: pelo painel ou escrevendo ("Treino a minha força"). */
+let treinoAlvo = null;   // {tipo, nome} do treino pedido neste turno
+const fezTreino = t => (state.treinos || []).some(x => x.tipo === t);
+const nomeTreino = a => a.tipo === 'fraqueza' ? `superar o ponto fraco "${a.nome}"` : TREINOS[a.tipo];
+function tipoTreino(v){
+  const t = semAcento(textoDe(v));
+  if (!t || /^(nao|nenhum|nada|false|sem)\b/.test(t)) return '';
+  return /ponto fraco|fraqueza/.test(t) ? 'fraqueza' : /\bforca\b/.test(t) ? 'forca' : /\b(?:resistencia|folego)\b/.test(t) ? 'resistencia'
+    : /\b(?:agilidade|velocidade)\b/.test(t) ? 'agilidade' : /\b(?:reflexos?|esquivas?)\b/.test(t) ? 'reflexos'
+    : /frut|tecnic|poder|mercurio/.test(t) || state.dossie.fruta.tecnicas.some(x => t.includes(semAcento(x))) ? 'fruta' : /luta|combate|soco|corpo a corpo|duelo/.test(t) ? 'luta' : '';
+}
+function alvoNaAcao(acao){
+  const a = semAcento(acao);
+  if (/^(?:eu )?(?:faco|quero|vou fazer) uma luta de treino\b/.test(a)) return { tipo: 'luta', nome: '' };
+  if (!/^(?:eu )?(?:vou |quero |comeco a |passo a )?(?:treino|treinar|pratico|praticar|melhoro|melhorar|fortaleco|fortalecer|supero|superar|corrijo|corrigir)\b/.test(a)) return null;
+  const f = state.dossie.fraquezas.find(x => x.prog < 100 && a.includes(semAcento(x.nome)));
+  if (f) return { tipo: 'fraqueza', nome: f.nome };
+  if (/\b(?:fisico|corpo mais forte|musculos?)\b/.test(a)) return { tipo: Object.keys(FISICO).sort((x, y) => state.dossie.fisico[x] - state.dossie.fisico[y])[0], nome: '' };
+  const t = tipoTreino(a);
+  return t && t !== 'fraqueza' ? { tipo: t, nome: '' } : null;
+}
+function abreTreino(){
+  if (busy || state.morto || !state.capitulos.length) return;
+  const d = state.dossie, fracos = d.fraquezas.filter(x => x.prog < 100);
+  const liga = (id, fn) => $(id).querySelectorAll('button').forEach(b => b.onclick = () => treinaAlvo(fn(b)));
+  $('treinoFisico').innerHTML = Object.keys(FISICO).map(k => `<button type="button" data-k="${k}">${FISICO[k][0]} · nível ${nivelDe(d.fisico[k])}<small>${FISICO[k][1]}</small></button>`).join('');
+  $('treinoCombate').innerHTML = Object.keys(COMBATE_TREINO).map(k => `<button type="button" data-k="${k}">${COMBATE_TREINO[k][0]}<small>${COMBATE_TREINO[k][1]}</small></button>`).join('');
+  $('treinoFracos').innerHTML = fracos.map((x, i) => `<button type="button" data-i="${i}">${esc(x.nome)}<small>${x.prog}% superado</small></button>`).join('') || '<small>Nenhum conhecido. Escreva um abaixo, se quiser.</small>';
+  liga('treinoFisico', b => ({ tipo: b.dataset.k, nome: '' }));
+  liga('treinoCombate', b => ({ tipo: b.dataset.k, nome: '' }));
+  liga('treinoFracos', b => ({ tipo: 'fraqueza', nome: fracos[+b.dataset.i].nome }));
+  $('treinoOutro').value = '';
+  $('treinoModal').classList.add('open');
+}
+const fechaTreino = () => $('treinoModal').classList.remove('open');
+function treinaAlvo(alvo){
+  if (busy || state.morto) return;
+  if (alvo.tipo === 'fraqueza') {
+    alvo.nome = String(alvo.nome || '').trim().slice(0, 90);
+    if (!alvo.nome) return;
+    if (LIMITE_DA_FRUTA.test(semAcento(alvo.nome))) { toast('Isso é um limite da fruta: treino nenhum tira.'); return; }
+    const ja = state.dossie.fraquezas.find(x => semAcento(x.nome) === semAcento(alvo.nome));
+    if (ja && ja.prog >= 100) { toast('Esse ponto fraco já foi superado.'); return; }
+    if (ja) alvo.nome = ja.nome;
+    else if (state.dossie.fraquezas.filter(x => x.prog < 100).length >= FRAQUEZAS_MAX) { toast('Supere um ponto fraco antes de acrescentar outro.'); return; }
+    else state.dossie.fraquezas.push({ nome: alvo.nome, prog: 0, daFicha: false });
+  }
+  fechaTreino(); toggleDrawer(false);
+  act(alvo.tipo === 'fraqueza' ? `Treino para superar um ponto fraco meu: ${alvo.nome}` : COMBATE_TREINO[alvo.tipo] ? COMBATE_TREINO[alvo.tipo][2] : `Treino ${FISICO[alvo.tipo][0].toLowerCase()}: ${FISICO[alvo.tipo][2]}`);
+}
+
+/* Ritmo: o código olha os últimos capítulos e manda uma direção curta no fim de cada pedido.
+   Nada aqui pula evento do cânone nem empurra para outro arco (regra 15). */
+function cenaMorna(cap){
+  if (!cap) return '';
+  const t = semAcento([cap.titulo, ...(cap.narrativa || [])].join(' ')), n = rx => (t.match(rx) || []).length;
+  if (n(/\b(golpe\w*|sangue|laminas?|ataca\w*|ataque|explo\w+|tiros?|socos?|espadas?|emboscada|trein\w+)\b/g) >= 3) return '';
+  if (n(/\bnaveg\w*|\bhorizonte\b|\bconves\b|\bondas\b|\bvelas\b|\bviagem\b|\btimao\b/g) >= 4) return 'viagem';
+  if (n(/\bcomida\b|\brefeic\w+|\bensopado\b|\bdorm\w+|\bsono\b|\bcobertor\b|\brede de dormir\b|\bfogueira\b|\bcaneca\w*|\bbocej\w+/g) >= 4) return 'rotina';
+  return '';
+}
+function direcaoTurno(acao = ''){
+  if (!state.turno) return '';
+  const caps = state.capitulos.filter(c => c && c.tipo === 'cap'), out = [], a = semAcento(acao), mornas = caps.slice(-3).map(cenaMorna);
+  if (/\b(esper(?:o|ar|amos)|aguard\w*|durmo|dormir|descans\w*|viaj\w*|naveg\w*|zarp\w*|ate chegar|passar os dias)\b/.test(a)) out.push('Se a ação é só passar o tempo ou viajar, resolva a espera em 1 ou 2 frases e abra, no MESMO turno, o próximo acontecimento que exige uma decisão (avance o "dia" se preciso). O que a CRONOLOGIA e os EVENTOS PENDENTES marcam no caminho acontece EM CENA: nunca pule nem resuma.');
+  if (mornas.filter(Boolean).length >= 2) out.push('Os últimos capítulos foram parados (viagem, comida, sono, espera). Este traz um ACONTECIMENTO que muda algo neste lugar: perigo, encontro, descoberta, proposta ou conflito, sem empurrar para outro arco.');
+  if (treinoAlvo) {
+    out.push(`TREINO ESCOLHIDO PELO JOGADOR: ${nomeTreino(treinoAlvo)}. Se a situação permite, a sessão acontece NESTE turno, com exercício concreto, esforço, um obstáculo ou parceiro e um progresso que se nota; "treinou":"${treinoAlvo.tipo === 'fraqueza' ? 'ponto fraco' : treinoAlvo.tipo === 'fruta' ? 'fruta' : TREINOS[treinoAlvo.tipo].toLowerCase()}". Se algo a impede de verdade (combate, prisão, ferimento grave), mostre por quê e use "treinou":"não".`);
+    if (treinoAlvo.tipo === 'fruta') {
+      const n = state.treinos.filter(t => t.tipo === 'fruta' && t.turno > (state.tecTurno || 0)).length;
+      out.push(n >= FRUTA_SESSOES - 1 ? 'Ele já praticou o bastante desde a última técnica: nesta sessão a PRÓXIMA técnica da Ficha pode nascer, como momento marcante ("novaTecnica").' : 'Ainda é cedo para uma técnica nova: ele só refina as que já sabe ("novaTecnica":"").');
+    }
+  } else if (!(state.dossie.prisao && state.dossie.prisao.preso) && state.turno - Math.max(0, ...state.treinos.map(t => t.turno)) >= 6) out.push('Faz tempo que ele não treina: se não houver combate nem perigo, uma das "acoes" é um treino concreto (físico, técnicas que já sabe, luta com alguém ou um ponto fraco dele).');
+  const titulos = uniq(caps.slice(-5).map(c => textoDe(c.titulo)).filter(t => t && t !== 'Sem título'));
+  if (titulos.length) out.push(`"titulo" novo, diferente de: ${titulos.map(t => cortaTexto(t, 50)).join(' | ')}.`);
+  return (fichaNota ? `\n\n${fichaNota}` : '') + (out.length ? `\n\nDIREÇÃO DESTE TURNO (do código do jogo; obrigatória e nunca citada):\n- ${out.join('\n- ')}` : '');
+}
+/* Em cena parada, troca escolhas que só gastam turno por caminhos que levam a algum lugar. */
+const ACAO_MASSANTE = /^(?:eu )?(?:espero|esperar|aguardo|aguardar|durmo|dormir|descanso|descansar|como|comer|bebo|beber)\b|^(?:eu )?(?:continu\w+|sigo|seguir|mantenho|manter)\b.*(?:naveg|rumo|curso|viagem|caminh)/;
+function trocaAcoesMassantes(acoes, cap){
+  const d = state.dossie;
+  if (!cenaMorna(cap) || (d.prisao && d.prisao.preso) || d.stamina < 40) return acoes;
+  const boas = ['Treino com alguém enquanto o tempo passa', 'Procuro saber que boatos correm por aqui', 'Investigo o que há de estranho por perto', 'Pergunto o que ninguém quis me contar ainda'];
+  return uniq([...acoes.filter(a => !ACAO_MASSANTE.test(semAcento(a))), ...boas]).slice(0, 4);
 }
 
 /* Tripulação e navio da Ficha (seção "TRIPULAÇÃO E NAVIO"), curtos: nome, função, aparência em poucas palavras,
@@ -2442,7 +2670,7 @@ function listaInteira(arr, maxTotal, sep = ' | '){
 const linhaPessoa = p => {
   const q = (t, n) => t ? cortaTexto(t, Math.round(n * compacto.campo)).replace(/ …$/, '…') : '';
   const f = [q(p.onde, 40), p.com && 'com ' + q(p.com, 40), q(p.situacao, 30)].filter(Boolean).join('; ');
-  const extra = [p.sabe && 'sabe: ' + q(p.sabe, 90), p.sente && 'sente: ' + q(p.sente, 55), p.deve && 'deve/prometeu: ' + q(p.deve, 60)].filter(Boolean).join(' | ');
+  const extra = [p.luta && 'luta com: ' + q(p.luta, 40), p.sabe && 'sabe: ' + q(p.sabe, 90), p.sente && 'sente: ' + q(p.sente, 55), p.deve && 'deve/prometeu: ' + q(p.deve, 60)].filter(Boolean).join(' | ');
   return `- ${p.nome}${p.desc ? ` [visto como: ${q(p.desc, 50)}]` : ''}${p.dia ? ` (Dia ${p.dia})` : ''}: ${f || '—'}${extra ? ' | ' + extra : ''}`;
 };
 const curtoPessoa = p => `${p.nome} — ${(p.curto || [p.situacao, p.onde].filter(Boolean).join(', ') || '—').split(/\s+/).slice(0, 6).join(' ')}`;
@@ -2510,6 +2738,8 @@ function dossieCompacto(){
     `Fruta: técnicas ${JSON.stringify(f.tecnicas || [])} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
     `Haki (oculto): Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Conquistador ${hk('conquistador')}`,
     `Prisão: ${prisaoTxt(d.prisao)}`,
+    `Físico do corpo real (nível 0–10): ${Object.keys(FISICO).map(k => `${FISICO[k][0].toLowerCase()} ${nivelDe(d.fisico[k])} (${FISICO_NOMES[nivelDe(d.fisico[k])]})`).join(' · ')}`,
+    `Pontos fracos: ${d.fraquezas.filter(x => x.prog < 100).map(x => `${x.nome} (${x.prog}% superado)`).join('; ') || 'nenhum conhecido'}${d.fraquezas.some(x => x.prog >= 100) ? ` · JÁ SUPERADOS: ${d.fraquezas.filter(x => x.prog >= 100).map(x => x.nome).join('; ')}` : ''}`,
     `Tripulação: ${tripTxt(d.tripulacao) || 'nenhuma'} · Navio: ${str(d.navio?.nome, 'Sem nome')}${d.navio?.estado ? ', ' + d.navio.estado : ''}`,
     `Coração: ${r.relacionamento || 'Solteiro'} · estágio ${r.estagio || '—'} · sente: ${r.sente || '—'} · momento: ${r.momento || '—'}`,
     // Listas inteiras (nada some do pedido); se crescerem, cada item é encurtado.
@@ -2600,8 +2830,10 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   const pes = pessoasPedido(acao, encicloRelevante.alvos || []);
   const mundo = mundoTxt(), eventos = eventosTxt();
   const { literal } = montaHistorico(nivel);
+  const extras = String(settings.ctxRegras || '').trim();
   const partes = {
     regras: RULES,
+    extras: extras ? `\n\n## REGRAS EXTRAS DO JOGADOR (valem como regras do Mestre)\n${cortaTexto(extras, REGRAS_EXTRAS_MAX)}` : '',
     ficha: ficha ? `\n\n## MURILO VANCE (Ficha resumida; prioridade sobre o resto)\n${ficha}` : `\n\n## MURILO VANCE\n${MURILO_PADRAO}`,
     mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; vale acima da cronologia e do "EM 1522"; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
       + (eventos ? `\n\n## EVENTOS PENDENTES (cânone que ainda não aconteceu; acontece quando as condições baterem, a menos que a história o impeça; marque em "pendentes")\n${eventos}` : ''),
@@ -2619,7 +2851,7 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
   buildSystem.pessoasCena = pes.nomesCena;
   compacto = COMPACTO[0];
-  return partes.regras + partes.ficha + partes.mundo + partes.enciclopedia + partes.cronologia + partes.pessoas + partes.memoria + partes.dossie + partes.cena + partes.recentes;
+  return partes.regras + partes.extras + partes.ficha + partes.mundo + partes.enciclopedia + partes.cronologia + partes.pessoas + partes.memoria + partes.dossie + partes.cena + partes.recentes;
 }
 // Pedido de memória que vai junto com o turno normal (nenhum pedido extra).
 function memoriaDevida(){
@@ -2662,6 +2894,10 @@ async function runTurn(userMsg, displayText){
   if (!hasKey()) { openSettings(); toast('Cole sua API Key primeiro.'); return; }
   busy = true;
   pendingAction = { userMsg, displayText };
+  sincronizaFicha();
+  const fichaEnviada = String(settings.ctxFicha || '').trim();
+  treinoAlvo = displayText ? alvoNaAcao(displayText) : null;
+  const direcao = direcaoTurno(displayText || '');
   diag('turno', displayText ? 'ação do jogador enviada' : 'abertura da jornada');
   const story = $('story');
   if (!state.capitulos.length) story.innerHTML = '';
@@ -2701,7 +2937,7 @@ async function runTurn(userMsg, displayText){
     let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0;
     const monta = (comMemoria, ate = NIVEIS.length - 1) => {
       const outMin = !state.turno ? OUT_TOKENS_MIN_ABERTURA : comMemoria ? OUT_TOKENS_MIN_MEM : OUT_TOKENS_MIN;
-      const extra = (comMemoria ? MEM_PEDIDO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
+      const extra = direcao + (comMemoria ? MEM_PEDIDO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
       // Turno de memória: depois do nível 10, um último degrau com os parágrafos curtos do nível 11 mas sem encurtar fatos e registros.
       const lista = comMemoria ? [...NIVEIS.slice(0, ate + 1), NIVEL_MEMORIA_EXTRA] : NIVEIS.slice(0, ate + 1);
       for (let n = 0; n < lista.length; n++) {
@@ -2729,6 +2965,7 @@ async function runTurn(userMsg, displayText){
     // Resposta: mais espaço na abertura e no turno da memória, sem passar de TOTAL_MAX somando a entrada.
     const maxOut = Math.max(Math.min(TOTAL_MAX - entrada, !state.turno ? OUT_TOKENS_ABERTURA : pedirMemoria ? OUT_TOKENS_GRANDE : OUT_TOKENS), 1000);   // cena cheia ao extremo: capítulo curto (CENA_CHEIA_CURTA)
     medirPedido(system, hist, messages[messages.length - 1].text, maxOut, nivelUsado);
+    if (pedirMemoria) guardaBackup();   // cópia antes de a memória ser reescrita
     const pedir = msgs => callAI({
       system, messages: msgs, json: true, maxOut, signal: controller.signal,
       onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
@@ -2752,6 +2989,7 @@ async function runTurn(userMsg, displayText){
       chEl.innerHTML = `<div class="loading">Escolhendo as opções do próximo passo <i>…</i></div>`;
       obj.acoes = await pedeSoAcoes(obj, controller.signal);
     }
+    state.fichaVista = fichaEnviada; fichaNota = '';   // a IA já viu esta Ficha
     applyTurn(obj, userMsg, displayText, narrador, pedirMemoria);
     chEl.remove(); if (actEl) actEl.remove();
     const items = state.capitulos.slice(displayText ? -2 : -1);
@@ -2784,7 +3022,7 @@ async function runTurn(userMsg, displayText){
   }
 }
 /* Reparo curto: só as 4 escolhas (~1.000 tokens de entrada, até 300 de saída). Falhou ou foi parado → escolhas padrão. */
-const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas, de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
+const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
   const narr = (obj.narrativa || []).slice(-2).map(p => cortaTexto(p, 600)).join('\n');
@@ -2877,6 +3115,34 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   if (obj.dia !== undefined) dossie.dia = Math.max(dossie.dia, Math.round(num(obj.dia, dossie.dia)));
   if (obj.mar && !(obj.dossie && obj.dossie.mar)) dossie.mar = String(obj.mar);
   if (obj.ilha && !(obj.dossie && obj.dossie.ilha)) dossie.ilha = String(obj.ilha);
+  // Treino pedido pelo jogador vale, a menos que a IA diga que foi impedido; treino que ela marcou sozinha também conta.
+  const marcou = obj.estado && typeof obj.estado === 'object' ? textoDe(obj.estado.treinou) : '';
+  let treinou = tipoTreino(marcou);
+  const alvo = treinoAlvo; treinoAlvo = null;
+  if (alvo) treinou = /^\s*(?:n[aã]o|nenhum|false)\b/i.test(marcou) ? '' : alvo.tipo;
+  else if (treinou === 'fraqueza') treinou = '';   // sem saber qual ponto fraco, não conta
+  // Resistência poupa stamina: 3% da perda por nível.
+  if (dossie.stamina > 0 && dossie.stamina < inicio.stamina) dossie.stamina += Math.floor((inicio.stamina - dossie.stamina) * nivelDe(dossie.fisico.resistencia) * 0.03);
+  const treinaFisico = (k, pts) => {
+    const era = dossie.fisico[k], fica = dossie.fisico[k] = Math.min(100, era + pts);
+    if (nivelDe(fica) > nivelDe(era)) events.push(`${FISICO[k][0]} subiu para o nível ${nivelDe(fica)}`);
+  };
+  if (FISICO[treinou]) treinaFisico(treinou, Math.min(8, 4 + Math.floor((dossie.dia - inicio.dia) / 2)));   // dias de treino num turno rendem mais
+  if (treinou === 'luta') { treinaFisico('agilidade', 2); treinaFisico('reflexos', 2); }
+  if (treinou === 'fraqueza') {
+    const f = dossie.fraquezas.find(x => x.nome === alvo.nome);
+    if (f) { f.prog = Math.min(100, f.prog + FRAQUEZA_PASSO); events.push(f.prog >= 100 ? `Ponto fraco superado: ${f.nome}` : `Ponto fraco melhorando: ${f.nome} (${f.prog}%)`); }
+  }
+  if (treinou) {
+    state.treinos = [...(state.treinos || []), { tipo: treinou, dia: dossie.dia, turno: state.turno + 1 }].slice(-60);
+    if (treinou !== 'fraqueza') events.push(`Treino: ${TREINOS[treinou]}`);
+  }
+  if (dossie.fruta.nova) state.tecTurno = state.turno + 1;
+  const fraca = obj.estado && typeof obj.estado === 'object' ? filtrarNomes(listaTextos(obj.estado.novasFraquezas), dossie.conhecidos).filter(x => x.length > 4 && !/^(nenhum|nada)/i.test(x) && !LIMITE_DA_FRUTA.test(semAcento(x)))[0] : '';
+  if (fraca && dossie.fraquezas.filter(x => x.prog < 100).length < FRAQUEZAS_MAX && !dossie.fraquezas.some(x => semAcento(x.nome).includes(semAcento(fraca)) || semAcento(fraca).includes(semAcento(x.nome)))) {
+    dossie.fraquezas.push({ nome: cortaTexto(fraca, 86), prog: 0, daFicha: false });
+    events.push(`Novo ponto fraco: ${cortaTexto(fraca, 86)}`);
+  }
   state.dossie = dossie;
 
   const eventos = uniq(listaTextos([...filtrarNomes(listaTextos(obj.eventos), dossie.conhecidos), ...events]));
@@ -2891,7 +3157,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   state.historico = state.historico.slice(-HIST_GUARDA);
   // Memória sem pedido extra: fatos de cada turno e, de tempos em tempos, a memória reescrita no próprio turno.
   const fatos = (Array.isArray(obj.fatos) ? obj.fatos : obj.fatos ? [obj.fatos] : [])
-    .map(x => String(x ?? '').trim()).filter(x => x && !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3).map(x => `Dia ${dossie.dia}: ${x.slice(0, 220)}`);
+    .map(x => String(x ?? '').trim()).filter(x => x && !/^(nenhum|nada|—|-)\.?$/i.test(x)).slice(0, 3).map(x => `Dia ${dossie.dia}: ${x.replace(/^(?:dia \d+\s*[:—–-]\s*)+/i, '').slice(0, 220)}`);
   state.fatos = uniq([...(state.fatos || []), ...fatos]);
   state.fatosArquivo = uniq([...(state.fatosArquivo || []), ...fatos]).slice(-FATOS_ARQUIVO);
   // Memória adiada por muito tempo (cenas cheias): os fatos mais velhos entram no texto da memória, nunca se perdem.
@@ -2934,7 +3200,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
     diag('memória', `reescrita no turno ${state.turno + 1}: ${memoria.length} caracteres`);
     toast('Memória da jornada atualizada.');
   } else if (pedirMemoria) state.memoriaPendente = true;   // não veio: pede de novo no próximo turno
-  state.acoes = limpaAcoes(obj.acoes);
+  state.acoes = trocaAcoesMassantes(limpaAcoes(obj.acoes), cap);
   if (state.acoes.length < 4 && obj.morte !== true) state.acoes = completaAcoes(state.acoes, dossie);   // todo turno tem as 4 escolhas
   state.turno++;
 
@@ -2980,6 +3246,7 @@ async function compressMemory(){
   busy = true; renderChoices();
   const note = itemEl({ tipo: 'aviso', texto: 'Comprimindo memória…' });
   $('story').appendChild(note);
+  guardaBackup();
 
   const old = state.historico.slice(0, state.historico.length - keep);
   const transcript = old.map(m => {
@@ -3009,7 +3276,7 @@ Escreva uma memória única e cronológica (no máximo 600 palavras; não apague
     state.capitulos.push({ tipo: 'aviso', texto: `Memória comprimida · ${old.length / 2 | 0} turnos resumidos` });
     persist();
     note.textContent = `Memória comprimida · ${old.length / 2 | 0} turnos resumidos`;
-    toast('Memória comprimida.');
+    toast('Memória comprimida. Há uma cópia de segurança em Configurações.');
   } catch (e) {
     note.remove();
     if (e.name !== 'AbortError') toast('Não foi possível comprimir: ' + (e.message || e).toString().split('\n')[0]);
@@ -3018,14 +3285,50 @@ Escreva uma memória única e cronológica (no máximo 600 palavras; não apague
   }
 }
 
+/* Cópia de segurança do save antes de a memória ser reescrita (neste aparelho e na nuvem). */
+function guardaBackup(){
+  try { localStorage.setItem(LS_BACKUP, JSON.stringify(state)); } catch {}
+  cloudPushBackup();
+}
+async function restoreBackup(){
+  let txt = null;
+  try { txt = localStorage.getItem(LS_BACKUP); } catch {}
+  if (!txt && cloud.user) {
+    try { const snap = await withTimeout(cloud.fb.F.getDoc(cloudDoc('backup')), CLOUD_TIMEOUT, 'ler a cópia'); if (snap.exists()) txt = snap.data().json || null; } catch {}
+  }
+  if (!txt) { toast('Não há cópia de segurança.'); return; }
+  let b;
+  try { b = JSON.parse(txt); } catch { toast('Cópia de segurança inválida.'); return; }
+  if (!b || b.morto) { toast('A cópia de segurança é de um Murilo morto.'); return; }
+  if (!confirm(`Voltar para a cópia feita antes da última atualização da memória (turno ${b.turno}, Dia ${b.dossie?.dia})? A jornada atual será substituída.`)) return;
+  if (busy) return;
+  state = normalizeState(b);
+  sincronizaFicha();
+  persist(); closeSettings(); renderAll();
+  const last = $('story').lastElementChild; if (last) scrollToEl(last);
+  toast('Cópia de segurança restaurada.');
+}
+
 /* =========================================================
    MORTE
    ========================================================= */
 function showDeath(){
-  const d = state.dossie;
+  const d = state.dossie, c = d.cronica;
   $('deathName').textContent = d.nome;
   $('deathWhere').textContent = `Ano 1522 — Dia ${d.dia} · ${d.ilha} · ${d.mar}`;
   $('deathCause').textContent = state.causaMorte;
+  const linhas = [
+    ['Recompensa', fmtNum(d.recompensa) + ' Berries'],
+    ['Dias de jornada', d.dia],
+    ['Técnicas aprendidas', d.fruta.tecnicas.length],
+    ['Haki despertos', Object.values(d.haki).filter(h => !/adormecid/i.test(h.estado)).length],
+    ['Mortes na jornada', c.mortos.length],
+    ['Vínculos', c.vinculos.length],
+    ['Pessoas que conheceu', d.conhecidos.length]
+  ];
+  const feitos = c.alteracoes.slice(-5);
+  $('deathSummary').innerHTML = linhas.map(([k, v]) => `<div class="row"><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')
+    + (feitos.length ? `<div class="sub-h">O que ele mudou no mundo</div><ul class="list">${feitos.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '');
   localStorage.removeItem(LS_SAVE);
   setTimeout(() => $('death').classList.add('open'), 1800);
   renderChoices();
@@ -3039,6 +3342,7 @@ function newJourney(){
   $('death').classList.remove('open');
   $('freeText').value = '';
   busy = false;
+  sincronizaFicha();
   renderAll();
   $('reader').scrollTop = 0;
 }
@@ -3065,6 +3369,7 @@ function importSave(file){
       if (s.morto) { toast('Este save é de um Murilo morto. Permadeath: não pode ser carregado.'); return; }
       if (state.capitulos.length && !confirm('Substituir a jornada atual por este save?')) return;
       state = normalizeState(s);
+      sincronizaFicha();
       persist();
       renderAll();
       const last = $('story').lastElementChild; if (last) scrollToEl(last);
@@ -3077,7 +3382,7 @@ function importSave(file){
 /* =========================================================
    CONFIGURAÇÕES
    ========================================================= */
-const SET_FIELDS = ['provider','mistralKey','mistralModel','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','compressAt'];
+const SET_FIELDS = ['provider','mistralKey','mistralModel','geminiKey','geminiModel','openrouterKey','openrouterModel','anthropicKey','anthropicModel','ctxFicha','ctxEnciclo','ctxRegras','compressAt'];
 function showProv(){
   const p = $('provider').value;
   document.querySelectorAll('.prov-block').forEach(b => b.classList.toggle('on', b.dataset.prov === p));
@@ -3085,6 +3390,7 @@ function showProv(){
 function sizeLabel(){
   $('sizeFicha').textContent = $('ctxFicha').value ? `${fmtNum($('ctxFicha').value.length)} caracteres` : '';
   $('sizeEnciclo').textContent = $('ctxEnciclo').value ? `${fmtNum($('ctxEnciclo').value.length)} caracteres` : '';
+  $('sizeRegras').textContent = $('ctxRegras').value ? `${fmtNum($('ctxRegras').value.length)} caracteres` : '';
 }
 // Menu do Modelo (Gemini): a lista fixa ou "Outro…" com o campo de texto (id que não está na lista).
 // "Automático" e "3.6 Flash" gravam o mesmo id; o menu mostra "Automático" para ele.
@@ -3123,6 +3429,7 @@ function commitSettings(){
   if (!saveSettings()) { settings = prev; return; }
   cloudPushSettings();
   closeSettings();
+  sincronizaFicha();
   renderDossie();
   if (!state.capitulos.length) renderStory();
   toast('Configurações salvas.');
@@ -3335,6 +3642,11 @@ async function cloudPushSettings(){
     setSync('ok');
   } catch (e) { console.error(e); setSync('err'); }
 }
+async function cloudPushBackup(){
+  if (!cloud.user || state.morto) return;
+  try { await withTimeout(cloud.fb.F.setDoc(cloudDoc('backup'), { json: saveJsonForCloud(), atualizadoEm: Date.now(), apagadoEm: 0 }), CLOUD_TIMEOUT, 'enviar a cópia'); }
+  catch (e) { diag('nuvem', 'cópia de segurança: ' + (e.code || '') + ' ' + (e.message || e)); }
+}
 /* Permadeath / nova jornada: deixa uma "lápide" para os outros aparelhos apagarem a jornada antiga. */
 async function cloudErase(){
   clearTimeout(cloud.timer); cloud.timer = 0;
@@ -3360,6 +3672,7 @@ async function cloudPull(initial){
       if ((d.atualizadoEm || 0) > (settings.atualizadoEm || 0)) {
         settings = migrateSettings(Object.assign({}, DEFAULT_SETTINGS, JSON.parse(d.json)));
         saveSettings();
+        sincronizaFicha();
         renderDossie();
         if (initial) toast('Configurações carregadas da sua conta.');
       } else if ((settings.atualizadoEm || 0) > (d.atualizadoEm || 0)) await cloudPushSettings();
@@ -3381,7 +3694,7 @@ async function cloudPull(initial){
       } else if (remote > local) {
         const s = JSON.parse(d.json);
         if (!s.morto) {
-          state = normalizeState(s); persistLocal(); renderAll();
+          state = normalizeState(s); persistLocal(); sincronizaFicha(); renderAll();
           const last = $('story').lastElementChild; if (last) scrollToEl(last);
           toast(`Jornada sincronizada: Dia ${state.dossie.dia}, turno ${state.turno}.`);
         }
@@ -3435,6 +3748,7 @@ function diagReport(){
     ultimoPedido
       ? `Último pedido: ~${fmtNum(ultimoPedido.entrada)} tokens de entrada (parte fixa ~${fmtNum(ultimoPedido.fixa)}: regras ${ultimoPedido.regras}, ficha ${ultimoPedido.ficha}, enciclopédia ${ultimoPedido.enciclopedia}, cronologia ${ultimoPedido.cronologia}, pessoas ${ultimoPedido.pessoas}, mundo e eventos ${ultimoPedido.mundo}, memória ${ultimoPedido.memoria}, dossiê ${ultimoPedido.dossie}; histórico ${ultimoPedido.turnos} turnos ${ultimoPedido.historico}; corte nível ${ultimoPedido.nivel}; ação ${ultimoPedido.acao}) + resposta até ${fmtNum(ultimoPedido.maxOut)}`
       : 'Último pedido: nenhum desde que a página abriu',
+    ...(ultimoPedido && ultimoPedido.maxTokens ? ['AVISO: a última resposta bateu no limite de tokens (MAX_TOKENS) — o fim pode ter sido cortado.'] : []),
     '— últimas linhas —',
     ...diagLines.slice(-60)
   ].map(diagClean).join('\n');
@@ -3483,6 +3797,12 @@ $('provider').onchange = showProv;
 $('geminiModelSel').onchange = escolheMenuGemini;
 $('ctxFicha').oninput = sizeLabel;
 $('ctxEnciclo').oninput = sizeLabel;
+$('ctxRegras').oninput = sizeLabel;
+$('fileRegras').onchange = e => loadTxt(e.target, 'ctxRegras');
+$('btnRestore').onclick = restoreBackup;
+$('treinoFechar').onclick = fechaTreino;
+$('treinoUsar').onclick = () => treinaAlvo({ tipo: 'fraqueza', nome: $('treinoOutro').value });
+$('treinoModal').addEventListener('mousedown', e => { if (e.target.id === 'treinoModal') fechaTreino(); });
 $('fileFicha').onchange = e => loadTxt(e.target, 'ctxFicha');
 $('fileEnciclo').onchange = e => loadTxt(e.target, 'ctxEnciclo');
 $('settingsModal').addEventListener('mousedown', e => { if (e.target.id === 'settingsModal') closeSettings(); });
@@ -3519,7 +3839,7 @@ $('freeText').addEventListener('input', autoGrow);
 // Celular: dica curta (a longa não cabe na caixa e o Enter do teclado já envia).
 if (matchMedia('(max-width: 600px)').matches) $('freeText').placeholder = 'Escreva uma fala ou ação…';
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeSettings(); toggleDrawer(false); $('diagModal').classList.remove('open'); }
+  if (e.key === 'Escape') { closeSettings(); fechaTreino(); toggleDrawer(false); $('diagModal').classList.remove('open'); }
   if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
   const tag = (document.activeElement?.tagName || '').toLowerCase();
   if (busy || state.morto || gateOpen() || ['input','textarea','select'].includes(tag) || document.querySelector('.modal-bg.open')) return;
@@ -3528,6 +3848,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* Início */
+sincronizaFicha();
 renderAll();
 const lastEl = $('story').lastElementChild;
 if (state.capitulos.length && lastEl) requestAnimationFrame(() => { $('reader').style.scrollBehavior = 'auto'; $('reader').scrollTop = $('reader').scrollHeight; $('reader').style.scrollBehavior = ''; });

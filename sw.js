@@ -18,7 +18,8 @@ self.addEventListener('activate', e => {
     const keys = await caches.keys();
     // O cache "murilo-vance-v1" vinha do sw.js antigo, que no Safari podia prender o app numa versão velha.
     const legado = keys.includes('murilo-vance-v1');
-    for (const k of keys) if (k !== CACHE) await caches.delete(k);
+    // Só os caches deste jogo: outros sites do mesmo endereço têm os deles.
+    for (const k of keys) if (k !== CACHE && k.startsWith('murilo-vance-')) await caches.delete(k);
     await self.clients.claim();
     if (legado) {
       // Uma vez só: recarrega as abas abertas para saírem da versão velha.
