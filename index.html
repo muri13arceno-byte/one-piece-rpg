@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.6';
+const GAME_VERSION = '2026-12-25.7';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -842,7 +842,7 @@ NARRAÇÃO
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: nível do inimigo, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","lesao":{},"condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"usadas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"luta":{"quem":"","nivel":"","sinal":"","golpe":""},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "novaTecnica" só no turno em que aprende UMA; "lesao" só se houve uma nova: {"parte":"braço direito","gravidade":"leve|média|grave"}; listas "novos..." só deste turno (toda morte, mesmo sem nome); "romance" só se mudou: {"com":"Nome","clima":0,"relacionamento":"","estagio":"","sente":"","momento":""}; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
-- "narrativa": 5 a 8 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
+- "narrativa": 5 a 8 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, com "— " ("— Verme — disse ele."); narração e fala NUNCA no mesmo item, e uma fala por item.
 - "acoes" SEMPRE, logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer NAQUELE instante, com as pessoas, objetos e perigos que estão ali, levando a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é AÇÃO, sem travessão nem aspas, nunca uma fala.
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
@@ -883,7 +883,7 @@ A CENA:
 6. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
 
 REGRAS DESTA ABERTURA:
-- Tamanho: 9 a 12 parágrafos, cada fala em parágrafo próprio.
+- Tamanho: 9 a 12 parágrafos de narração, mais as falas, cada uma em item próprio da lista (nunca no meio da narração).
 - Murilo está na proa, à vista de todos. Ele NÃO fala, NÃO age, e nada é dito do que pensa ou sente: a primeira decisão é do jogador. A tripulação fala com ele e entre si.
 - Esses quarenta são fracos perto do bando, e o bando sabe disso: o clima é de expectativa, não de medo. O medo é do povo.
 - Regra 16: Murilo conhece pelo nome os nove tripulantes e Crocodile (só de fama: Corsário, herói de Alabasta). Ele não sabe quem são os "mercadores" nem o nome da organização. "emCena": ["Kagemaru Shura","Gorgo Caldera","Silas Marlowe","Gunther Reyes"].
@@ -1352,7 +1352,7 @@ function headHTML(c){
     </div>`;
 }
 function chapterHTML(c, streaming=false){
-  const paras = (c.narrativa || []).map(fmtPara).join('');
+  const paras = arrumaParagrafos(c.narrativa).map(fmtPara).join('');
   const ev = listaTextos(c.eventos).map(e => `<div class="event">${esc(e)}</div>`).join('');
   const ia = c.ia ? `<div class="ch-ia">narrado por ${esc(c.ia)}</div>` : '';
   return `${headHTML(c)}<div class="ch-body">${paras}${streaming ? '<span class="cursor"></span>' : ''}</div>${ev}${ia}`;
@@ -3036,7 +3036,7 @@ function montaHistorico(nivel = NIVEIS[0]){
     const o = extractJSON(m.text);
     if (o) {
       // O último turno vai inteiro (só no nível final cada parágrafo dele fica em até 450 caracteres).
-      const narrativa = (o.narrativa || []).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
+      const narrativa = arrumaParagrafos(o.narrativa).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
       if (ultimo && nivel.semEstado) delete o.estado;   // o mesmo que o DOSSIÊ ATUAL
       const { acoes, ...resto } = o;   // saves antigos tinham as escolhas antes da cena
       txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, ilha: o.ilha, narrativa });
@@ -3280,18 +3280,94 @@ async function runTurn(userMsg, displayText){
    ========================================================= */
 const LEMBRETE_TEXTO = `
 
-TAMANHO E QUALIDADE (obrigatório): "narrativa" com 5 a 8 parágrafos e 280 a 420 palavras no total, em português do Brasil. Mostre, nesta ordem: o que a ação de Murilo provoca (impacto, som, movimento); a reação de cada lado, com gestos concretos; ao menos um tripulante presente agindo ou falando do jeito dele; o lugar (luz, cheiro, calor); e termine num instante que pede decisão. Nada de resumo, frase repetida ou número de stamina no texto.`;
+TAMANHO E QUALIDADE (obrigatório): "narrativa" com 5 a 8 parágrafos e 280 a 420 palavras no total, em português do Brasil. Mostre, nesta ordem: o que a ação de Murilo provoca (impacto, som, movimento); a reação de cada lado, com gestos concretos; ao menos um tripulante presente agindo ou falando do jeito dele; o lugar (luz, cheiro, calor); e termine num instante que pede decisão. Nada de resumo, frase repetida ou número de stamina no texto. ERRADO: "Silas bateu no mapa. — Eu avisei!". CERTO, em dois itens: "Silas bateu no mapa.", "— Eu avisei!". Confira a concordância ("viam-se filas", "um sorriso distante").`;
 const contaPalavras = lista => lista.join(' ').split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
+/* FALAS SEPARADAS DA NARRAÇÃO: garantido aqui, seja qual for o modelo. Cada fala abre parágrafo próprio com "— ";
+   o "— disse Fulano." fica com a fala dele; o que vem depois disso é narração e vai para outro parágrafo. */
+const FRASE_FIM = /(?<=[.!?…]["”»)]?)(?<!(?:^|[\s(])(?:\p{Lu}|Sra?|Dra?|Mr|Mrs|Ms)\.)\s+(?=["“«]?\p{Lu})/u;
+const ABRE_FRASE = /^["“«(¡¿…\s.]*[\p{Lu}\d]/u;
+const VERBO_FALA = '(?:diz|disse|dizia|fal(?:a|ou|ava)|pergunt(?:a|ou|ava)|respond(?:e|eu|ia)|grit(?:a|ou|ava)|berr(?:a|ou|ava)|murmur(?:a|ou|ava)|sussurr(?:a|ou|ava)|cochich(?:a|ou|ava)|resmung(?:a|ou|ava)|reclam(?:a|ou|ava)|orden(?:a|ou|ava)|avis(?:a|ou|ava)|anunci(?:a|ou|ava)|exclam(?:a|ou|ava)|retruc(?:a|ou|ava)|rosn(?:a|ou|ava)|coment(?:a|ou|ava)|complet(?:a|ou|ava)|provoc(?:a|ou|ava)|acrescent(?:a|ou|ava)|cham(?:a|ou|ava)|explic(?:a|ou|ava)|zomb(?:a|ou|ava)|insist(?:e|iu|ia)|continu(?:a|ou|ava))';
+const RX_VERBO_FALA = new RegExp(`(?:^|[^\\p{L}])${VERBO_FALA}(?![\\p{L}])`, 'iu'), RX_VERBO_INICIO = new RegExp(`^${VERBO_FALA}(?![\\p{L}])`, 'iu');
+const RX_PASSADO = /(?<!\p{L})(?!(?:estou|europeu)(?!\p{L}))\p{L}{2,}(?:ou|eu|iu|ava|avam|aram|eram|iram|ia|iam)(?!\p{L})/iu;
+const nomesDeGente = () => uniq([...((state.dossie && state.dossie.tripulacao) || []).map(t => t.nome), ...Object.values(state.pessoas || {}).map(p => p.nome)].map(n => str(n).trim()).filter(n => /^\p{Lu}[\p{L}'’-]+(?: [\p{L}.'’-]+)+$/u.test(n)));
+const RX_ESCRITO = /cartaz|placa|bilhete|carta|jornal|manchete|letreiro|inscri|t[ií]tulo|recado|papel/i;
+function normalizaTravessao(p){
+  p = String(p).replace(/\s*(?:—|--+)\s*/g, ' — ').replace(/(?<!\d)\s*–\s*(?!\d)/g, ' — ').replace(/(?<=^|[.!?…:]["”]?\s)[-•]\s*(?=["“]?[\p{L}¡¿….])/gu, '— ').replace(/(?<=[\p{L}.!?…,]) -\s?(?=\p{L})/gu, ' — ').replace(/\s+/g, ' ').replace(/(?:— ){2,}/g, '— ').trim();
+  // Fala entre aspas ("Vamos!", disse ele / gritou: "Vamos!") vira fala com travessão; placa, apelido e palavra citada ficam como estão.
+  const fecha = resto => ABRE_FRASE.test(resto.trim()) ? '\n' : ' — ';   // depois da fala: frase nova é narração; minúscula é o "disse Fulano"
+  const nv = `(?=\\s*(?:$|${VERBO_FALA}(?![\\p{L}])))`;
+  p = p.replace(new RegExp(`^["“«]([^"“”«»]{2,}?)[,]?["”»],?${nv}`, 'iu'), (m, f) => `— ${f} — `)
+    .replace(new RegExp(`((?:^|[.!?…])[^.!?…:"“]*(?<![\\p{L}])${VERBO_FALA}(?![\\p{L}])[^.!?…:"“]{0,60}:)\\s*["“«]([^"“”«»]{2,})["”»]`, 'giu'), (m, a, f, pos, todo) => /\p{Ll}/u.test(f) && !RX_ESCRITO.test(a) ? `${a} — ${f}${fecha(todo.slice(pos + m.length))}` : m)
+    .replace(/([.!?…])\s+["“«]([^"“”«»]+[.!?…,])["”»],?(?=\s|$)/gu, (m, a, f, pos, todo) => /\p{Ll}/u.test(f) ? `${a} — ${f.replace(/,$/, '')}${fecha(todo.slice(pos + m.length))}` : m);
+  return p.replace(/[^\S\n]+/g, ' ').replace(/— —/g, '—').replace(/\s—\s*$/, '').replace(/\n$/, '').replace(/ ([,;.!?])(?!\.)/g, '$1').trim();
+}
+const nomeProprio = t => { const w = semAcento((t.match(/[\p{L}'’-]+/u) || [''])[0]); return [...NOMES_CANON, 'murilo', ...nomesDeGente(), ...((state.dossie && state.dossie.conhecidos) || [])].some(n => semAcento(n).split(/[^a-z'’-]+/).includes(w)); };
+function separaFalas(paragrafo, nomes = nomesDeGente()){
+  // "Silas: Eu disse!" (formato de roteiro) vira fala com dono; a narração que vier depois sai da fala.
+  const dono = String(paragrafo).match(/^\s*[*_]*([\p{L}'’. -]{3,40}?)[*_]*\s*:[*_]*\s*([^\s][\s\S]*)$/u);
+  if (dono && nomes.some(n => n === dono[1] || n.split(' ')[0] === dono[1])) {
+    const fr = dono[2].replace(/^[—–-]\s*/, '').replace(/^["“]([^"“”]*)["”]\s*/, '$1 ').trim().split(FRASE_FIM), n = fr.findIndex((f, k) => k > 0 && (/["“—]/.test(f) || nomes.some(x => f.startsWith(x.split(' ')[0]) && RX_PASSADO.test(f))));
+    const resto = n > 0 ? fr.slice(n).join(' ') : '';
+    return [...separaFalas(`— ${(n > 0 ? fr.slice(0, n) : fr).join(' ')} — disse ${dono[1]}.`, nomes), ...(resto ? separaFalas(resto, nomes) : [])];
+  }
+  let p = normalizaTravessao(paragrafo);
+  if (p.includes('\n')) return p.split('\n').flatMap(x => separaFalas(x, nomes));
+  if (!p.includes('—')) return p ? [p] : [];
+  const partes = (p.startsWith('—') ? ' ' + p : p).split(/\s+—\s+/), out = [], guarda = t => { t = t.trim(); if (/[\p{L}\d]/u.test(t)) out.push(t); };
+  let modo = 'narr', cur = partes[0].trim();
+  // Narração grudada no fim da fala, sem travessão: "…o estrago. Gunther Reyes, escorado na amurada, jogava uma moeda."
+  const falar = (texto, prefixo) => {
+    const fr = texto.split(FRASE_FIM), i = fr.findIndex((f, k) => k > 0 && nomes.some(n => f.startsWith(n) && /^[\s,]/.test(f.slice(n.length))) && RX_PASSADO.test(f) && !/[!?]["”]?$/.test(f));
+    cur = prefixo + (i > 0 ? fr.slice(0, i) : fr).join(' '); modo = 'fala';
+    if (i > 0) { guarda(cur); cur = fr.slice(i).join(' '); modo = 'narr'; }
+  };
+  for (let i = 1; i < partes.length; i++) {
+    const c = partes[i].trim(), ant = partes[i - 1].trim(), abre = ABRE_FRASE.test(c), f1 = c.split(FRASE_FIM);
+    if (!c) continue;
+    if (modo === 'narr') {
+      const ultima = cur.split(FRASE_FIM).pop();
+      if (!cur || /:$/.test(cur) || (abre && ((i === partes.length - 1 && /[.!?…]$/.test(c) && f1[0].split(' ').length > 2 && !/^\d/.test(c) && !nomeProprio(c)) || /[.!?…]["”»)]?$/.test(cur) || new RegExp(`${VERBO_FALA},?$`, 'iu').test(ultima)))) { guarda(/[\p{L}]$/u.test(cur) ? (new RegExp(`${VERBO_FALA}$`, 'iu').test(cur) ? cur + ':' : cur + '.') : cur.replace(/,$/, ':')); falar(c, '— '); }
+      else cur += ' — ' + c;
+    } else if (modo === 'fala') {
+      const outra = abre && /[.!?…]["”»)]?$/.test(ant) && !RX_PASSADO.test(f1[0]) && (/[!?]["”»)]?$/.test(f1[0]) || (partes[i + 1] && RX_VERBO_INICIO.test(partes[i + 1].trim())));
+      if (outra) { guarda(cur); falar(c, '— '); }
+      else if (f1.length > 1) { guarda(`${cur} — ${f1[0]}`); cur = f1.slice(1).join(' '); modo = 'narr'; }
+      else { cur += ' — ' + c; modo = 'tag'; }
+    } else falar(c, cur + ' — ');
+  }
+  guarda(cur);
+  return out;
+}
+// Parágrafo de narração enorme (parede de texto) vira dois ou mais, sempre no fim de uma frase.
+function quebraParede(p, max = 110){
+  const n = contaPalavras([p]);
+  if (n <= max || p.startsWith('—')) return [p];
+  const alvo = n / Math.ceil(n / 80), out = [''];
+  for (const f of p.split(FRASE_FIM)) {
+    if (out[out.length - 1] && contaPalavras([out[out.length - 1]]) + contaPalavras([f]) / 2 > alvo) out.push('');
+    out[out.length - 1] = (out[out.length - 1] + ' ' + f).trim();
+  }
+  if (out.length > 1 && contaPalavras([out[out.length - 1]]) < 15) { const u = out.pop(); out[out.length - 1] += ' ' + u; }
+  return out;
+}
+const miudezas = p => p.replace(/\s*\.(?:\s\.){2,}/g, '...').replace(/(?<=\p{Ll}[.!?…])(?=\p{Lu}\p{Ll})/gu, ' ').replace(/\.{4,}/g, '...').replace(/([,;:])\1+/g, '$1').replace(/([!?])\1{2,}/g, '$1')
+  .replace(/(?<!\p{L})(de|da|do|das|dos|que|e|em|um|uma|para|com|no|na|os|as|o)\s+\1(?!\p{L})/gu, '$1').replace(/([,;!?])(?=\p{L})/gu, '$1 ').replace(/^(\p{Ll})/u, l => l.toUpperCase());
+// Entra a narrativa como a IA mandou; sai uma lista de parágrafos arrumada. Passar duas vezes dá o mesmo resultado.
+function arrumaParagrafos(lista){
+  const nomes = nomesDeGente();
+  return (lista || []).flatMap(p => String(p ?? '').split(/\r?\n+/)).flatMap(p => separaFalas(miudezas(p.trim()), nomes)).flatMap(p => quebraParede(p)).map(p => p.startsWith('—') ? p : miudezas(p));
+}
 function limpaNarrativa(lista){
   const vistos = new Set(), out = [];
-  for (let p of lista) {
-    p = String(p).replace(/```\w*|\*\*|__|^#+\s*/g, '').replace(/^\s*(?:par[aá]grafo\s*\d+\s*[:.–-]|\d+\s*[.)]\s+(?=\p{Lu}))\s*/iu, '')
+  // Quebra de linha dentro do parágrafo separa de verdade (antes ela virava espaço e colava a fala na narração).
+  for (let p of (lista || []).flatMap(x => String(x ?? '').split(/\r?\n+/))) {
+    p = p.replace(/```\w*|\*\*|__|^#+\s*/g, '').replace(/^\s*(?:par[aá]grafo\s*\d+\s*[:.–-]|\d+\s*[.)]\s+(?=\p{Lu}))\s*/iu, '')
       .replace(/^\s*[-–]\s+(?=\S)/, '— ').replace(/\s+/g, ' ').trim();
     const k = semAcento(p).replace(/[^a-z0-9]+/g, ' ').trim();
     if (!k || (k.length > 40 && vistos.has(k))) continue;
     vistos.add(k); out.push(p);
   }
-  return out;
+  return arrumaParagrafos(out);
 }
 // Lista de defeitos: { tipo, grave, texto (o que dizer à IA) }.
 function defeitosTexto(paras, { minimo = 0, acao = '', anterior = [] } = {}){
@@ -3343,7 +3419,7 @@ async function revisaTexto(obj, { acao, minimo, gasto, signal, aviso }){
   } finally { geminiReparo = false; callAI.last = antes; callGemini.tentativas = tentativas; }
   else diag('texto', 'sem espaço no teto para reescrever');
   // Último recurso: tira só os parágrafos estragados, se sobrar história.
-  const bons = obj.narrativa.filter(p => !defeitosTexto([p]).some(x => x.grave));
+  const bons = obj.narrativa.filter((p, i, l) => !defeitosTexto([p]).some(x => x.grave && (x.tipo !== 'cortado' || i === l.length - 1)));
   if (bons.length >= 2 && bons.length < obj.narrativa.length) obj.narrativa = bons;
   return obj;
 }
@@ -3351,7 +3427,7 @@ async function revisaTexto(obj, { acao, minimo, gasto, signal, aviso }){
 const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
-  const narr = (obj.narrativa || []).slice(-2).map(p => cortaTexto(p, 600)).join('\n');
+  const narr = (obj.narrativa || []).slice(-4).map(p => cortaTexto(p, 400)).join('\n');
   const d = state.dossie;
   const pedido = `FIM DO CAPÍTULO "${str(obj.titulo, '')}":\n${narr}${obj.cena ? `\n\nCENA: ${cortaTexto(String(obj.cena), 500)}` : ''}\n\nNOMES QUE MURILO CONHECE: ${uniq([...(d.conhecidos || []), ...((obj.estado && obj.estado.novosNomes) || [])]).join(', ') || '(nenhum)'}\nTRIPULAÇÃO: ${(d.tripulacao || []).map(t => `${t.nome} (${t.situacao})`).join(', ')}${tem.length ? `\nJÁ ESCOLHIDAS (não repita): ${tem.join(' | ')}` : ''}\n\nResponda só com o JSON das 4 ações.`;
   const antes = callAI.last, tentativas = callGemini.tentativas;
@@ -3414,7 +3490,7 @@ function filtrarNomes(lista, conhecidos){
 /* Tira o 1º parágrafo quando ele só repete data e local ("Ano 1522 da Era dos Piratas — Dia 1 — East Blue…"). */
 function tirarCabecalho(paras){
   const p = String(paras[0] || '').trim();
-  return paras.length > 1 && p.length < 180 && /^ano\s+1522/i.test(p) && /dia\s+\d+/i.test(p) ? paras.slice(1) : paras;
+  return paras.length > 1 && p.length < 180 && /^ano\s+15\d\d/i.test(p) && /dia\s+\d+/i.test(p) ? paras.slice(1) : paras;
 }
 // Fato que a memória nova não cobre (nomes dele ausentes no texto) é anexado a ela: nada se perde ao resumir.
 function guardaFatosNaoCobertos(){
