@@ -536,7 +536,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.1';
+const GAME_VERSION = '2026-12-25.2';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -647,10 +647,10 @@ const DEFAULT_SETTINGS = {
 
 /* Suigin Suigin no Mi: técnicas da Ficha padrão (a Ficha carregada nas Configurações, se tiver a lista, manda). */
 const TECNICAS_PADRAO = [
-  ['Corpo Líquido', 'passivo', 92], ['Gindan', 'leve', 92, ['Bala de Prata']], ['Ginken', 'médio', 85, ['Punho de Prata']], ['Silver Whip', 'leve', 80, ['Chicote de Prata']],
-  ['Quicksilver', 'leve', 85, ['Prata Veloz']], ['Ginjin', 'leve', 88, ['Lâmina de Prata']], ['Plata Spada', 'médio', 70, ['Espada de Prata']], ["Gin'u", 'médio', 68, ['Chuva de Prata']],
-  ['Ginrō', 'médio', 66, ['Prisão de Prata']], ['Silver Mirror', 'médio', 64, ['Espelho de Prata']], ['Mercurius', 'forma', 66, ['Asas de Mercúrio']], ['Shinkirō', 'leve', 72, ['Miragem']],
-  ['Gin no Yari: Hyakuren', 'pesado', 62, ['Lança de Prata: Cem Golpes', 'Hyakuren']], ['Gindoku', 'médio', 60, ['Veneno de Prata']],
+  ['Corpo Líquido', 'passivo', 100], ['Gindan', 'leve', 100, ['Bala de Prata']], ['Ginken', 'médio', 100, ['Punho de Prata']], ['Silver Whip', 'leve', 100, ['Chicote de Prata']],
+  ['Quicksilver', 'leve', 100, ['Prata Veloz']], ['Ginjin', 'leve', 100, ['Lâmina de Prata']], ['Plata Spada', 'médio', 100, ['Espada de Prata']], ["Gin'u", 'médio', 100, ['Chuva de Prata']],
+  ['Ginrō', 'médio', 100, ['Prisão de Prata']], ['Silver Mirror', 'médio', 100, ['Espelho de Prata']], ['Mercurius', 'forma', 100, ['Asas de Mercúrio']], ['Shinkirō', 'leve', 100, ['Miragem']],
+  ['Gin no Yari: Hyakuren', 'pesado', 100, ['Lança de Prata: Cem Golpes', 'Hyakuren']], ['Gindoku', 'médio', 100, ['Veneno de Prata']],
   ['Ginryū', 'forma', 0, ['Dragão de Prata']], ['Silver Titan', 'forma', 0, ['Titã de Prata']], ['Hydrargyrum Bomb', 'pesado', 0, ['Bomba de Mercúrio']], ['Gin Meteor', 'pesado', 0, ['Meteoro de Prata']],
   ['Silver Age', 'despertar', 0, ['Era de Prata']], ['Gin no Umi', 'despertar', 0, ['Mar de Prata']], ['Senjin Ginsō', 'despertar', 0, ['Funeral de Mil Lâminas de Prata']]
 ].map(([nome, peso, dominio, alias]) => ({ nome, peso, dominio, alias: alias || [], despertar: peso === 'despertar' }));
@@ -769,6 +769,7 @@ const newState = () => ({
   arcosEventos: [],    // arcos cujos eventos já foram tirados da cronologia
   fatosArquivo: [],    // todos os fatos já recebidos (nada se perde ao resumir)
   reconstruir: false,  // save antigo: a IA reconstrói pessoas e mundo pela memória no próximo turno
+  domV2: true,         // as 14 técnicas iniciais já no domínio máximo
   memV2: true,         // save já no formato de memória por fatos
   memoriaPendente: false,
   historico: [],       // [{role:'user'|'model', text}]; só os últimos HIST_TURNS vão à IA
@@ -932,6 +933,9 @@ function normalizeState(s){
   // Mecânicas de 2026-12-25: save antigo ganha domínio, lesões e diretor sem perder nada.
   const dv = s.dossie || {};
   out.dossie.lesoes = limpaLesoes(dv.lesoes);
+  // Jornada começada na 2026-12-25.1: as 14 iniciais sobem para o domínio máximo, uma vez só.
+  if (!s.domV2 && out.dossie.fruta.tecnicas.includes('Gindoku')) for (const n of TECNICAS_INICIAIS) if (out.dossie.fruta.tecnicas.includes(n)) out.dossie.fruta.dominio[n] = 100;
+  out.domV2 = true;
   out.dossie.romances = dv.romances && typeof dv.romances === 'object' && !Array.isArray(dv.romances) ? dv.romances : {};
   out.luta = limpaLuta(s.luta);
   out.diretor = Object.assign(DIRETOR_INICIAL(), s.diretor && typeof s.diretor === 'object' ? s.diretor : { alteracoes: listaTextos(dv.cronica && dv.cronica.alteracoes).length, recompensa: num(dv.recompensa, 0) });
@@ -1144,7 +1148,7 @@ function mergeFruta(d, f, loading, events){
     for (const t of vindas) if (!sabe.has(normTec(t))) { d.fruta.tecnicas.push(String(t)); sabe.add(normTec(t)); }
     if (f.nova && sabe.has(normTec(f.nova))) d.fruta.nova = String(f.nova);
     const dom = f.dominio && typeof f.dominio === 'object' ? f.dominio : {};
-    d.fruta.dominio = Object.fromEntries(d.fruta.tecnicas.map(t => [t, clamp(Math.round(num(dom[t], 60)), 0, 100)]));
+    d.fruta.dominio = Object.fromEntries(d.fruta.tecnicas.map(t => [t, dom[t] == null ? (TECNICAS_INICIAIS.includes(t) ? 100 : 60) : clamp(Math.round(num(dom[t], 60)), 0, 100)]));
   } else if (!d.fruta.nova) {                      // no máximo uma técnica nova por turno
     const { lista, livre } = tecnicasDaFicha();
     const despertarOk = /novo mundo/i.test(d.mar) && Object.values(d.haki || {}).some(h => h && !/adormecid/i.test(h.estado));
