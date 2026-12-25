@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.5';
+const GAME_VERSION = '2026-12-25.6';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -2849,7 +2849,7 @@ function mesclarPendentes(inc){
 // O Dia 1 é em 1522; cada 365 dias passa um ano (o salto de 2 anos do mangá cai em 1524).
 const anoDe = dia => 1522 + Math.floor((Math.max(1, num(dia, 1)) - 1) / 365);
 // Dia mais cedo de cada arco (número na CRONOLOGIA), se Murilo não mudar nada: chegar antes não adianta a história.
-const DIA_ARCO = { 7: 1, 8: 12, 9: 15, 10: 20, 11: 24, 12: 30, 13: 35, 14: 42, 15: 44, 16: 52, 17: 731, 18: 736, 19: 739, 20: 744, 21: 748, 22: 756, 23: 785, 24: 790 };
+const DIA_ARCO = { 7: 1, 8: 12, 9: 15, 10: 20, 11: 24, 12: 30, 13: 35, 14: 42, 15: 44, 16: 52, 17: 792, 18: 797, 19: 800, 20: 805, 21: 809, 22: 817, 23: 846, 24: 851 };
 // Roteiro do arco: cenas do cânone tiradas da CRONOLOGIA ao entrar no arco (uma vez por arco). "[n]" = dia do arco.
 const passosCanon = () => (state.eventos || []).filter(e => e.canon && e.status === 'pendente');
 // As cenas do lugar onde Murilo está vêm primeiro; as do arco que ele deixou seguem no calendário delas, longe dele.
