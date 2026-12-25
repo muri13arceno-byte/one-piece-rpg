@@ -179,6 +179,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .poster::before{top:-1px;left:-1px;border-right:none;border-bottom:none}
 .poster::after{bottom:-1px;right:-1px;border-left:none;border-top:none}
 .poster .nm{font-family:var(--cond);font-weight:600;font-size:24px;letter-spacing:.1em;text-transform:uppercase;line-height:1.1}
+.poster .apelido{color:var(--paper);font-size:17px;margin-top:5px}
 .poster .cond{color:var(--paper-dim);font-style:italic;margin-top:4px;font-size:15px}
 .poster .bounty-l{margin-top:12px;font-family:var(--cond);font-size:10px;letter-spacing:.35em;color:var(--paper-faint)}
 .poster .bounty{font-family:var(--cond);font-size:22px;letter-spacing:.08em;color:var(--blood-bright)}
@@ -536,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.2';
+const GAME_VERSION = '2026-12-25.3';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -720,6 +721,7 @@ const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', co
 
 const DEFAULT_DOSSIE = () => ({
   nome: 'Murilo Vance',
+  apelido: 'Demônio Prateado',   // o do cartaz; muda pela linha "Apelido:" da Ficha
   condicao: 'Capitão dos Piratas Silver Fang',
   recompensa: 200000000,
   mar: 'Grand Line',
@@ -848,7 +850,7 @@ RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 - "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
-const MURILO_PADRAO = `23 anos, 1,75 m, North Blue; filho de pescador. Comeu aos 16 a Suigin Suigin no Mi (Logia do mercúrio): 7 anos de prática. Capitão dos Piratas Silver Fang, recompensa de 200 milhões por atacar a Marinha e espalhar o caos no North Blue; entrou na Grand Line há 3 dias. Sem arma: tudo sai do mercúrio do corpo, revestido com Haki do Armamento. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, espontâneo; ama lutar; pode fazer o mal ou o bem, nunca é frio. Haki do Armamento, da Observação e do Rei (controlado) despertos.
+const MURILO_PADRAO = `23 anos, 1,75 m, North Blue; filho de pescador. Comeu aos 16 a Suigin Suigin no Mi (Logia do mercúrio): 7 anos de prática. Capitão dos Piratas Silver Fang, o "Demônio Prateado", recompensa de 200 milhões por atacar a Marinha e espalhar o caos no North Blue; entrou na Grand Line há 3 dias. Sem arma: tudo sai do mercúrio do corpo, revestido com Haki do Armamento. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, espontâneo; ama lutar; pode fazer o mal ou o bem, nunca é frio. Haki do Armamento, da Observação e do Rei (controlado) despertos.
 GINDOKU: mercúrio que entra no corpo do alvo. Contágio (pele lento, boca ou ferida rápido: tremor, tontura); Marionete (trava juntas, puxa membros); Flor de Prata (abre em lâminas por dentro; mata fracos ou quem já está muito ferido). Até 50 m; Haki forte expulsa; Logia se livra ao se desfazer.
 
 TRIPULAÇÃO — Piratas Silver Fang (${TRIP_NIVEL}):
@@ -876,7 +878,7 @@ A CENA:
 1. Três dias depois de entrar na Grand Line, o Eagle chega a Alabasta seguindo a agulha do Eternal Pose. O deserto surge dourado na linha do horizonte; o ar é quente e seco. Mostre a imponência do navio (60 m, três mastros, velas prateadas, casco blindado, águia de asas abertas, canhões).
 2. O bando no convés, vivo e barulhento: dê fala e personalidade a Silas (orgulhoso da rota, reclamando), Kagemaru (louco por uma luta), Gorgo (com comida) e Gunther (apostando). Os outros aparecem num gesto cada: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
 3. Nanohana: casas brancas, cheiro de perfume, mas poços secos, filas com jarros vazios, soldados cansados, gente que cochicha sobre o rei e os rebeldes. A cidade está à beira da guerra civil.
-4. O Eagle atraca e o porto silencia. Um estivador olha para a proa, tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, 200 milhões. O cochicho corre pelo cais; mães puxam os filhos; uma menina com um jarro vazio não corre, só olha.
+4. O Eagle atraca e o porto silencia. Um estivador olha para a proa, tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, "Demônio Prateado", 200 milhões. O estivador sussurra o apelido. O cochicho corre pelo cais; mães puxam os filhos; uma menina com um jarro vazio não corre, só olha.
 5. "Mercadores" demais param de vender. Uns quarenta, mãos escondidas nos mantos, fecham o cais e os telhados. A Observação do bando sente a intenção de cada um; da gávea, Elise conta quantos são, bocejando. Um deles, de turbante roxo e sorriso educado, dá um passo à frente e pergunta de quem é aquele Eternal Pose.
 6. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
 
@@ -932,6 +934,7 @@ function normalizeState(s){
   out.dossie = mergeDossie(DEFAULT_DOSSIE(), s.dossie || {}, true);
   // Mecânicas de 2026-12-25: save antigo ganha domínio, lesões e diretor sem perder nada.
   const dv = s.dossie || {};
+  out.dossie.apelido = str(dv.apelido, 'Demônio Prateado').slice(0, 40);
   out.dossie.lesoes = limpaLesoes(dv.lesoes);
   // Jornada começada na 2026-12-25.1: as 14 iniciais sobem para o domínio máximo, uma vez só.
   if (!s.domV2 && out.dossie.fruta.tecnicas.includes('Gindoku')) for (const n of TECNICAS_INICIAIS) if (out.dossie.fruta.tecnicas.includes(n)) out.dossie.fruta.dominio[n] = 100;
@@ -1459,6 +1462,7 @@ function renderDossie(){
     <div class="d-title">Dossiê do Capitão</div>
     <div class="poster">
       <div class="nm">${esc(d.nome)}</div>
+      ${d.apelido ? `<div class="apelido">“${esc(d.apelido)}”</div>` : ''}
       <div class="cond">${esc(d.condicao)}</div>
       <div class="bounty-l">RECOMPENSA</div>
       <div class="bounty">${fmtNum(d.recompensa)} Berries</div>
@@ -2383,6 +2387,7 @@ function sincronizaFicha(){
     if (/tripula|navio/.test(semAcento(sec.titulo))) continue;
     const n = semAcento(l), valor = l.slice(l.indexOf(':') + 1).trim(), inteiro = (valor.match(/^[^\d]{0,12}([\d.]+)/) || [])[1];
     if (/^nome\s*:/.test(n)) { const nome = valor.split(/[.(;"“|]/)[0].trim(); if (nome) d.nome = nome.slice(0, 60); }
+    else if (/^apelido\s*:/.test(n)) { const ap = valor.replace(/["“”]/g, '').split(/[.(;|]/)[0].trim(); if (ap) d.apelido = ap.slice(0, 40); }
     else if (inteiro && /^recompensa\s*:/.test(n)) d.recompensa = num(inteiro.replace(/\./g, ''), d.recompensa);
     else if (inteiro && /^(?:dinheiro|berries)\s*:/.test(n)) d.recursos.berries = num(inteiro.replace(/\./g, ''), d.recursos.berries);
   }
@@ -2915,7 +2920,7 @@ function dossieCompacto(){
   const hk = k => h[k].estado + (h[k].progresso < 100 ? ` ${h[k].progresso}/100` : '');
   return [
     `Dia ${d.dia} · ${d.mar} · ${d.ilha} · ${d.localizacao}`,
-    `Stamina ${d.stamina} · Ferimentos: ${d.ferimentos} · Condição: ${d.condicao} · Recompensa ${d.recompensa} · Berries ${d.recursos.berries} · Suprimentos: ${d.recursos.suprimentos} · Embarcação: ${d.recursos.embarcacao}`,
+    `Stamina ${d.stamina} · Ferimentos: ${d.ferimentos} · Condição: ${d.condicao} · Cartaz: "${d.apelido}" ${d.nome}, ${d.recompensa} (quem viu o cartaz o chama assim) · Berries ${d.recursos.berries} · Suprimentos: ${d.recursos.suprimentos} · Embarcação: ${d.recursos.embarcacao}`,
     `Fruta (técnica domínio/custo): ${(f.tecnicas || []).map(n => `${n} ${dominioDe(num(f.dominio[n], 25))}${custoTec(n, d) ? '/' + fmtPct(custoTec(n, d)) : ''}`).join(', ')} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
     `Haki: Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Rei ${hk('conquistador')}`,
     `Lesões: ${d.lesoes.map(lesaoTxt).join('; ') || 'nenhuma'}`,
