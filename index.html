@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.3';
+const GAME_VERSION = '2026-12-25.4';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -842,7 +842,7 @@ NARRAÇÃO
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: nível do inimigo, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","lesao":{},"condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"usadas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"luta":{"quem":"","nivel":"","sinal":"","golpe":""},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "novaTecnica" só no turno em que aprende UMA; "lesao" só se houve uma nova: {"parte":"braço direito","gravidade":"leve|média|grave"}; listas "novos..." só deste turno (toda morte, mesmo sem nome); "romance" só se mudou: {"com":"Nome","clima":0,"relacionamento":"","estagio":"","sente":"","momento":""}; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
-- "narrativa": 4 a 7 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
+- "narrativa": 5 a 8 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
 - "acoes" SEMPRE, logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer NAQUELE instante, com as pessoas, objetos e perigos que estão ali, levando a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é AÇÃO, sem travessão nem aspas, nunca uma fala.
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
@@ -1696,7 +1696,7 @@ const deltaText = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x =>
 // Ordem automática: o modelo escrito nas Configurações (se houver) vai primeiro e depois esta lista, sem repetir.
 // 429 (por minuto ou do dia), erro de servidor, 400 ou tempo esgotado → passa sozinho para o próximo.
 // 404 (modelo não existe) → pula e não tenta de novo naquele dia. Cota do dia → registrada como esgotada hoje.
-const geminiFila = () => [...new Set([(settings.geminiModel || '').trim(), ...GEMINI_ORDER].filter(Boolean))];
+const geminiFila = () => [...new Set((geminiReparo ? [...GEMINI_ORDER.slice(0, 3), (settings.geminiModel || '').trim(), ...GEMINI_ORDER] : [(settings.geminiModel || '').trim(), ...GEMINI_ORDER]).filter(Boolean))];
 const GEMINI_ESPERA = { stream: 20000, semStream: 36000 };   // até a resposta começar, por modelo (ms)
 async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, onRetry, signal, stream = true }){
   if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
@@ -2218,7 +2218,7 @@ function limpaAcoes(lista){
     .map(a => a.replace(/^[—–-]\s*/, '').replace(/^["“'«]\s*([\s\S]*?)\s*["”'»]$/, '$1').replace(/^[—–-]\s*/, '').trim())
     .filter(a => a.length >= 2)).slice(0, 4);
 }
-const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "estado", "mar", "ilha", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos), "acoes" (4 opções) e o resto.';
+const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "estado", "mar", "ilha", "titulo", "dia", "narrativa" (5 a 7 parágrafos), "acoes" (4 opções) e o resto.';
 function partialString(buf, key){
   const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
   if (!m) return null;
@@ -3126,10 +3126,10 @@ async function runTurn(userMsg, displayText){
     let pedirMemoria = memoriaDevida();
     // Cena cheia demais: corta na ordem de NIVEIS (índice geral, verbetes fora de cena, tamanho dos verbetes, 4→3 turnos
     // completos, parágrafos longos dos turnos antigos). Regras, Ficha, pessoas em cena, mundo, eventos, cronologia e memória ficam.
-    let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0;
+    let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0, cenaCurta = false, bruto = '';
     const monta = (comMemoria, ate = NIVEIS.length - 1) => {
       const outMin = !state.turno ? OUT_TOKENS_MIN_ABERTURA : comMemoria ? OUT_TOKENS_MIN_MEM : OUT_TOKENS_MIN;
-      const extra = direcao + (comMemoria ? MEM_PEDIDO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
+      const extra = direcao + (comMemoria ? MEM_PEDIDO : state.turno ? LEMBRETE_TEXTO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
       // Turno de memória: depois do nível 10, um último degrau com os parágrafos curtos do nível 11 mas sem encurtar fatos e registros.
       const lista = comMemoria ? [...NIVEIS.slice(0, ate + 1), NIVEL_MEMORIA_EXTRA] : NIVEIS.slice(0, ate + 1);
       for (let n = 0; n < lista.length; n++) {
@@ -3150,7 +3150,8 @@ async function runTurn(userMsg, displayText){
     if (!pedirMemoria && !monta(false)) {
       // Último recurso: capítulo mais curto, para a resposta caber inteira no que sobra do teto.
       const ult = messages[messages.length - 1];
-      messages = [...messages.slice(0, -1), { role: 'user', text: ult.text + CENA_CHEIA_CURTA }];
+      messages = [...messages.slice(0, -1), { role: 'user', text: ult.text.replace(LEMBRETE_TEXTO, '') + CENA_CHEIA_CURTA }];
+      cenaCurta = true;
       entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
       diag('pedido', `cena cheia: ~${entrada} tokens no último nível; capítulo curto pedido`);
     }
@@ -3164,7 +3165,8 @@ async function runTurn(userMsg, displayText){
       onProvider: (nome, modelo) => { narrador = modelo && nome === 'Gemini' ? `${nome} · ${modelo}` : nome; },
       onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
-    let obj = leTurno(await pedir(messages));
+    callGemini.uso = null;
+    let obj = leTurno(bruto = await pedir(messages));
     if (raf) cancelAnimationFrame(raf);
     if (!obj) {
       // JSON quebrado que nem o conserto salvou: refaz UMA vez com um lembrete curto do formato.
@@ -3172,10 +3174,16 @@ async function runTurn(userMsg, displayText){
       lastBuf = ''; raf = 0;
       chEl.innerHTML = `<div class="loading">A resposta veio fora do formato — pedindo de novo <i>…</i></div>`;
       const ult = messages[messages.length - 1];
-      obj = leTurno(await pedir([...messages.slice(0, -1), { role: 'user', text: ult.text + FORMATO_LEMBRETE }]));
+      obj = leTurno(bruto = await pedir([...messages.slice(0, -1), { role: 'user', text: ult.text + FORMATO_LEMBRETE }]));
       if (raf) cancelAnimationFrame(raf);
     }
     if (!obj) throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
+    // O texto é conferido antes de valer: curto, repetido, em outra língua, cortado ou com restos de código → reescrito.
+    await revisaTexto(obj, {
+      acao: displayText || '', minimo: !state.turno ? 420 : cenaCurta ? 130 : pedirMemoria ? 170 : 230,
+      gasto: Math.max(entrada + tok(String(bruto).length), num(callGemini.uso && callGemini.uso.totalTokenCount, 0)), signal: controller.signal,
+      aviso: () => { chEl.innerHTML = '<div class="loading">Revisando o texto do capítulo <i>…</i></div>'; }
+    });
     if (obj.acoes.length < 4) {
       // O capítulo chegou sem as 4 escolhas (resposta cortada): pede SÓ as escolhas num pedido curtinho; se nem isso vier, completa aqui.
       chEl.innerHTML = `<div class="loading">Escolhendo as opções do próximo passo <i>…</i></div>`;
@@ -3212,6 +3220,79 @@ async function runTurn(userMsg, displayText){
   } finally {
     controller = null;
   }
+}
+/* =========================================================
+   REVISÃO DO TEXTO: todo capítulo é conferido antes de entrar na história, seja qual for o modelo.
+   Defeito pequeno é limpo aqui; texto curto, repetido, em outra língua ou com restos de código é reescrito num pedido curto.
+   ========================================================= */
+const LEMBRETE_TEXTO = `
+
+TAMANHO E QUALIDADE (obrigatório): "narrativa" com 5 a 8 parágrafos e 280 a 420 palavras no total, em português do Brasil. Mostre, nesta ordem: o que a ação de Murilo provoca (impacto, som, movimento); a reação de cada lado, com gestos concretos; ao menos um tripulante presente agindo ou falando do jeito dele; o lugar (luz, cheiro, calor); e termine num instante que pede decisão. Nada de resumo, frase repetida ou número de stamina no texto.`;
+const contaPalavras = lista => lista.join(' ').split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
+function limpaNarrativa(lista){
+  const vistos = new Set(), out = [];
+  for (let p of lista) {
+    p = String(p).replace(/```\w*|\*\*|__|^#+\s*/g, '').replace(/^\s*(?:par[aá]grafo\s*\d+\s*[:.–-]|\d+\s*[.)]\s+(?=\p{Lu}))\s*/iu, '')
+      .replace(/^\s*[-–]\s+(?=\S)/, '— ').replace(/\s+/g, ' ').trim();
+    const k = semAcento(p).replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!k || (k.length > 40 && vistos.has(k))) continue;
+    vistos.add(k); out.push(p);
+  }
+  return out;
+}
+// Lista de defeitos: { tipo, grave, texto (o que dizer à IA) }.
+function defeitosTexto(paras, { minimo = 0, acao = '', anterior = [] } = {}){
+  const out = [], tudo = paras.join('\n'), n = contaPalavras(paras), add = (tipo, grave, texto) => out.push({ tipo, grave, texto });
+  if (n < minimo) add('curto', false, `texto curto demais (${n} palavras)`);
+  const outraEscrita = (tudo.match(/[\u0400-\u04FF\u0590-\u06FF\u0900-\u0DFF\u0E00-\u0E7F\uAC00-\uD7AF]/g) || []).length, japones = (tudo.match(/[\u3040-\u30FF\u4E00-\u9FFF]/g) || []).length;
+  const ing = (tudo.match(/\b(?:the|and|with|his|her|their|from|this|that|was|were|into|you|of)\b/gi) || []).length, esp = (tudo.match(/\b(?:el|los|las|pero|una|con|sus|hacia|muy|entonces|mientras)\b/gi) || []).length;
+  if (outraEscrita > 2 || japones > 12 || (ing >= 5 && ing > n * 0.04) || (esp >= 5 && esp > n * 0.04)) add('idioma', true, 'trechos fora do português do Brasil');
+  if (/[{}]|"\s*:\s*["[\d]|\\n|\bundefined\b|\bnull\b|\bNaN\b|\bJSON\b|\bstamina\b|\bo jogador\b|\bcomo (?:uma )?(?:ia|modelo de linguagem)\b/i.test(tudo)) add('formato', true, 'restos de código, números de sistema ou palavras de fora da história');
+  const frases = tudo.split(/(?<=[.!?…])\s+|\n/).map(f => semAcento(f).replace(/[^a-z0-9]+/g, ' ').trim()).filter(f => f.length >= 35);
+  const antes = new Set(anterior.join('\n').split(/(?<=[.!?…])\s+|\n/).map(f => semAcento(f).replace(/[^a-z0-9]+/g, ' ').trim()).filter(f => f.length >= 35));
+  const pal = semAcento(tudo).split(/[^a-z0-9]+/).filter(Boolean), quatro = pal.slice(3).map((_, i) => pal.slice(i, i + 4).join(' '));
+  if (new Set(frases).size < frases.length || (quatro.length > 60 && new Set(quatro).size < quatro.length * 0.85)) add('repetido', true, 'frases ou trechos repetidos');
+  else if (frases.filter(f => antes.has(f)).length >= 2) add('copiado', true, 'frases copiadas do capítulo anterior');
+  const fim = paras[paras.length - 1] || '';
+  if (fim && !/[.!?…"”'’»)\]—]\s*$/.test(fim)) add('cortado', true, 'último parágrafo cortado no meio');
+  if (acao && !/[—"“”]|\b(?:dig|fal|pergunt|respond|grit|orden|cham|pe[cç]|cont|convers|propo|amea|prov|zomb|minto|negoci|aceit|recus)/i.test(acao) && /—[^—\n]*—\s*(?:diz|disse|responde|respondeu|pergunta|perguntou|murmura|murmurou|ordena|ordenou|fala|falou|grita|gritou)\s+(?:o\s+)?(?:Murilo|Demônio Prateado)\b/i.test(tudo)) add('fala', true, 'fala inventada para Murilo (só o jogador decide o que ele diz)');
+  return out;
+}
+const pesoDefeitos = ds => ds.reduce((a, d) => a + (d.grave ? 10 : 3), 0);
+const REVISAO_SYS = `Você é o escritor de um RPG de texto de One Piece (Ano 1522), em português do Brasil. Reescreva o RASCUNHO de um capítulo corrigindo os DEFEITOS. Mantenha exatamente os mesmos acontecimentos, resultado, feridos, lugares e nomes; não crie personagens nem fatos importantes. Prosa rica e cinematográfica de mangá: impacto, som, cheiro, calor, reação dos inimigos, tripulantes com gestos e falas próprias. Murilo Vance é do jogador: nunca invente fala, pensamento, sentimento nem ação dele além da AÇÃO. Quem Murilo não conhece aparece só pela aparência. Cada fala em parágrafo próprio, com "— ". Termine num instante que pede decisão. Responda SOMENTE com JSON {"narrativa":["parágrafo", "..."],"acoes":["","","",""]}: "acoes" são 4 opções variadas de até 12 palavras do que Murilo pode fazer naquele instante, sem travessão nem aspas.`;
+let geminiReparo = false;   // na reescrita, os modelos mais fortes vão primeiro (o escolhido entra se a cota deles acabou)
+async function revisaTexto(obj, { acao, minimo, gasto, signal, aviso }){
+  const ult = state.capitulos.filter(c => c && c.tipo === 'cap').at(-1), anterior = ult ? listaTextos(ult.narrativa) : [], opc = { minimo, acao, anterior };
+  obj.narrativa = limpaNarrativa(obj.narrativa);
+  const ds = defeitosTexto(obj.narrativa, opc);
+  if (!ds.length) return obj;
+  diag('texto', `revisão: ${ds.map(d => d.texto).join('; ')}`);
+  const d = state.dossie, est = obj.estado || {}, abertura = !state.turno, cena = semAcento(`${obj.narrativa.join(' ')} ${textoDe(obj.cena)} ${acao}`);
+  const presentes = (d.tripulacao || []).filter(t => temPalavra(cena, semAcento(t.nome).split(' ')[0])).slice(0, 5).map(t => `${t.nome} (${t.funcao || 'tripulante'})`).join(', ');
+  const alvo = abertura ? '9 a 12 parágrafos, 600 a 800 palavras' : minimo < 200 ? '4 parágrafos, 180 a 240 palavras' : '5 a 7 parágrafos, 280 a 360 palavras';
+  const pedido = `${abertura ? `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:')), 2600)}` : `ANTES: ${cortaTexto(anterior.slice(-1)[0] || '', 260)}\n\nAÇÃO DE MURILO: ${cortaTexto(acao, 400)}`}\n\nRASCUNHO:\n${cortaTexto(obj.narrativa.join('\n'), abertura ? 2400 : 1500)}\n\nO QUE ACONTECE: ${cortaTexto(textoDe(obj.analise), 260)}${obj.cena ? ` | FIM: ${cortaTexto(textoDe(obj.cena), 260)}` : ''}${est.luta && est.luta.quem ? ` | INIMIGO: ${cortaTexto(textoDe(est.luta.quem), 60)} (${textoDe(est.luta.nivel)})` : ''}${presentes ? `\nTRIPULANTES EM CENA: ${presentes}` : ''}\nNOMES QUE MURILO CONHECE: ${cortaTexto((d.conhecidos || []).slice(-12).join(', '), 220) || '(só a tripulação)'}\n\nDEFEITOS: ${ds.map(x => x.texto).join('; ')}.\nTAMANHO: ${alvo}.`;
+  // Cabe no que sobrou do teto do turno. Só defeito grave pode passar um pouco dele, para o capítulo não ficar estragado.
+  const ent = tok(REVISAO_SYS.length + pedido.length), sobra = TOTAL_MAX - gasto - ent, grave = ds.some(x => x.grave);
+  const maxOut = Math.min(abertura ? 2400 : 1500, sobra >= 600 ? sobra : grave ? (abertura ? 1800 : 1000) : 0);
+  const antes = callAI.last, tentativas = callGemini.tentativas;
+  if (maxOut) try {
+    aviso(); geminiReparo = true;
+    const txt = await callAI({ system: REVISAO_SYS, messages: [{ role: 'user', text: pedido }], json: true, maxOut, signal });
+    const o = extractJSON(txt) || fechaJSON(txt) || {}, inteiro = !!extractJSON(txt);
+    let novo = limpaNarrativa(listaTextos(typeof o.narrativa === 'string' ? o.narrativa.split(/\n+/) : o.narrativa));
+    if (!inteiro && novo.length > 1 && !/[.!?…"”»)]\s*$/.test(novo[novo.length - 1])) novo.pop();
+    const ds2 = defeitosTexto(novo, opc), melhor = novo.length > 1 && (pesoDefeitos(ds2) < pesoDefeitos(ds) || (pesoDefeitos(ds2) === pesoDefeitos(ds) && contaPalavras(novo) > contaPalavras(obj.narrativa)));
+    diag('texto', `reescrita (${callAI.last ? callAI.last.model : '—'}): ${contaPalavras(novo)} palavras, ${ds2.length ? ds2.map(x => x.tipo).join(', ') : 'sem defeitos'} → ${melhor ? 'aceita' : 'recusada'}`);
+    if (melhor) { obj.narrativa = novo; const ac = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : []); if (ac.length === 4) obj.acoes = ac; }
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    diag('texto', `reescrita falhou (${e && e.message || e}): fica o texto limpo`);
+  } finally { geminiReparo = false; callAI.last = antes; callGemini.tentativas = tentativas; }
+  else diag('texto', 'sem espaço no teto para reescrever');
+  // Último recurso: tira só os parágrafos estragados, se sobrar história.
+  const bons = obj.narrativa.filter(p => !defeitosTexto([p]).some(x => x.grave));
+  if (bons.length >= 2 && bons.length < obj.narrativa.length) obj.narrativa = bons;
+  return obj;
 }
 /* Reparo curto: só as 4 escolhas (~1.000 tokens de entrada, até 300 de saída). Falhou ou foi parado → escolhas padrão. */
 const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
