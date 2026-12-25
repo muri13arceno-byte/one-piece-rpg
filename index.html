@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.4';
+const GAME_VERSION = '2026-12-25.5';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -789,8 +789,8 @@ const MUNDO_INICIAL = () => ({
   'Baroque Works': 'Crocodile (Mr. 0, em segredo) e Miss All Sunday em Rainbase; dezenas de agentes disfarçados de mercadores em Nanohana; a elite reúne-se em Rainbase nos próximos dias.',
   'Reino de Alabasta': 'à beira da guerra civil; rei Cobra, Chaka e Pell no palácio de Alubarna.',
   'Exército Rebelde': 'Kohza e milhares de rebeldes em Katorea, ao lado de Nanohana, quase sem armas.',
-  'Portgas D. Ace': 'sozinho no deserto perto de Nanohana, caçando Barba Negra.',
-  'Smoker e Tashigi': 'num navio da Marinha a caminho de Alabasta, atrás de Luffy.',
+  'Portgas D. Ace': 'sozinho em Nanohana, faminto, caçando Barba Negra e perguntando por um garoto de chapéu de palha.',
+  'Smoker e Tashigi': 'desembarcando em Nanohana com seus marinheiros, atrás de Luffy.',
   'Almirantes': 'em Marineford; ainda tratam os Silver Fang como piratas novatos.'
 });
 // Registro de pessoas do Dia 1: a tripulação já está nele (chave = nome em minúsculas, como chavePessoa faria).
@@ -798,9 +798,9 @@ const PESSOAS_INICIAIS = () => Object.fromEntries(TRIPULACAO_BASE.map(t => [t.no
 /* =========================================================
    REGRAS DO MESTRE (fixas no código)
    ========================================================= */
-const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, Ano 1522, fiel ao cânone até Wano (sem Imu, Joy Boy, Nika nem Gear 5): personagens com personalidade, idade e poder da época. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
+const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, que começa no Ano 1522, fiel ao mangá completo: personagens com personalidade, idade e poder da época. SEGREDOS (Imu, Trono Vazio, Joy Boy, Nika, Século Vazio, formas dos Gorosei) existem, mas só os conhece quem os conhece no mangá: chegam por pistas, Poneglyphs, livros e gente do topo. O Gear 5 só desperta com Luffy à beira da morte, como no cânone. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
 
-NÍVEL (vale acima de tudo em combate): Murilo e os nove tripulantes estão no nível de Doflamingo ou acima, com Haki do nível de Luffy em Dressrosa. Vencem SEM sofrer Crocodile, Smoker, Ace, Vice-Almirantes e todos abaixo deles: os golpes entram, eles não se ferem nem se cansam. Nunca invente dificuldade, dano, azar, armadilha ou cansaço para equilibrar. Doflamingo e Corsários desse nível: vencem, mas é luta de verdade. Mihawk e os comandantes mais fortes dos Yonkou: iguais. Almirantes, Garp e Yonkou: acima, podem matá-los. Contra os fracos a tensão vem de OUTRO lugar: o que fazer com o vencido, quem salvar, quem viu, quem vai ficar sabendo, o reino, as escolhas. A recompensa é baixa para o nível deles: inimigos os subestimam e depois se apavoram. Quanto mais barulho fazem, mais o TOPO se mexe (Almirantes, Corsários, Cipher Pol, Yonkou).
+NÍVEL (vale acima de tudo em combate): Murilo e os nove tripulantes estão no nível de Doflamingo ou acima, com Haki do nível de Luffy em Dressrosa. Vencem SEM sofrer Crocodile, Smoker, Ace, Vice-Almirantes e todos abaixo deles: os golpes entram, eles não se ferem nem se cansam. Nunca invente dificuldade, dano, azar, armadilha ou cansaço para equilibrar. Doflamingo e Corsários desse nível: vencem, mas é luta de verdade. Mihawk e os comandantes mais fortes dos Yonkou: iguais. Almirantes, Garp, Yonkou, Gorosei e Imu: acima, podem matá-los. Contra os fracos a tensão vem de OUTRO lugar: o que fazer com o vencido, quem salvar, quem viu, quem vai ficar sabendo, o reino, as escolhas. A recompensa é baixa para o nível deles: inimigos os subestimam e depois se apavoram. Quanto mais barulho fazem, mais o TOPO se mexe (Almirantes, Corsários, Cipher Pol, Yonkou).
 
 COMBATE
 1. Sem dados e sem sorte. Antes de narrar, faça a ANÁLISE DO JUIZ em silêncio ("analise"): o que Murilo tentou, distância, stamina, lesões, técnicas dele; força, fruta e Haki do inimigo; terreno e números. O resultado sai dessa lógica.
@@ -825,7 +825,7 @@ NARRAÇÃO
 18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes; nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES, sem revelar nome que Murilo não conhece.
 19. Continuidade: conte quem está em cena (quantos, onde, vivos, desacordados, mortos); ninguém some nem reaparece sem motivo; desacordados ficam no chão até a história mudar isso.
 20. Mortalidade: qualquer um morre, inclusive canônicos, se as ações levarem a isso; sem armadura de roteiro.
-21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue até alguém mudá-lo. Nunca anuncie o futuro.
+21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue CENA A CENA, como nos EVENTOS (mesmas pessoas, lugar e ordem), até Murilo interferir; aí muda por consequência lógica. Nunca anuncie o futuro.
 22. TOM SEINEN com o calor de One Piece: adulto, cru e cinematográfico; violência com clareza e peso; vilões cruéis de verdade, inocentes sofrem. O bando traz riso, provocação, raiva e afeto a cada cena. Palavrões quando a cena e o personagem pedirem.
 23. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo; "com" é a pessoa e "clima" (0–100) o quanto ela sente, subindo ou caindo aos poucos. Ela reage pela personalidade (pode recusar); traz ciúme, perigo e perda. SÓ com adultos: Vivi (16) e outros menores, nunca. Beijo e carinho sim; NADA sexual: a cena corta e continua depois.
 24. Só português do Brasil correto (grafia brasileira, sem inglês nem termos inventados, exceto nomes e termos oficiais de One Piece). Termine todo capítulo num momento de decisão. Nunca saia do papel, salvo pergunta do jogador entre [colchetes].
@@ -973,8 +973,11 @@ function normalizeState(s){
   for (const p of Object.values(out.pessoas)) if (!p.confia && acharTripulante(out.dossie.tripulacao, p.nome) >= 0) p.confia = 'Confiança';
   out.mundo = obj(s.mundo) ? Object.fromEntries(Object.entries(s.mundo).map(([k, v]) => [String(k).slice(0, 60), String(v ?? '').slice(0, 260)]).filter(([k, v]) => k.trim() && v.trim())) : MUNDO_INICIAL();
   if (!Object.keys(out.mundo).some(k => /silver fang|bando de murilo/i.test(k))) out.mundo = { [MUNDO_BANDO]: MUNDO_BANDO_TXT, ...out.mundo };
-  out.eventos = Array.isArray(s.eventos) ? s.eventos.filter(e => e && e.id && e.texto).map(e => ({ id: String(e.id), texto: String(e.texto).slice(0, 300), status: str(e.status, 'pendente'), nota: str(e.nota).slice(0, 120), arco: str(e.arco), dia: num(e.dia, 0) })) : [];
+  out.eventos = Array.isArray(s.eventos) ? s.eventos.filter(e => e && e.id && e.texto).map(e => ({ id: String(e.id), texto: String(e.texto).slice(0, 300), status: str(e.status, 'pendente'), nota: str(e.nota).slice(0, 120), arco: str(e.arco), ...(e.canon ? { canon: true, quando: num(e.quando, 1), vezes: num(e.vezes, 0) } : {}), dia: num(e.dia, 0) })) : [];
   out.arcosEventos = Array.isArray(s.arcosEventos) ? s.arcosEventos.map(String) : [];
+  // Jornada começada antes do roteiro cena a cena: Ace e Smoker já estão em Nanohana, como no mangá (se a história não os mudou).
+  if (out.mundo['Portgas D. Ace'] === 'sozinho no deserto perto de Nanohana, caçando Barba Negra.') out.mundo['Portgas D. Ace'] = MUNDO_INICIAL()['Portgas D. Ace'];
+  if (out.mundo['Smoker e Tashigi'] === 'num navio da Marinha a caminho de Alabasta, atrás de Luffy.') out.mundo['Smoker e Tashigi'] = MUNDO_INICIAL()['Smoker e Tashigi'];
   out.fatosArquivo = Array.isArray(s.fatosArquivo) ? s.fatosArquivo.map(String).slice(-FATOS_ARQUIVO) : out.fatos.slice();
   // Save de antes da memória por personagem: no próximo turno a IA reconstrói pessoas e mundo pela memória.
   out.reconstruir = s.reconstruir !== undefined ? !!s.reconstruir : (!obj(s.pessoas) && num(s.turno, 0) > 0);
@@ -1344,7 +1347,7 @@ function headHTML(c){
   const titulo = esc(str(c.titulo, '…').toUpperCase());
   return `<div class="ch-head">
       <div class="ch-loc">${mar} / ${ilha}<span class="sep">—</span>${titulo}</div>
-      <div class="ch-date">Ano 1522 — Dia ${esc(str(c.dia, '?'))}</div>
+      <div class="ch-date">Ano ${anoDe(c.dia)} — Dia ${esc(str(c.dia, '?'))}</div>
       ${ORNAMENT}
     </div>`;
 }
@@ -1471,7 +1474,7 @@ function renderDossie(){
     <div class="sec"><h3>Jornada</h3>
       <div class="row"><span class="k">Mar</span><span class="v">${esc(d.mar)}</span></div>
       <div class="row"><span class="k">Local</span><span class="v">${esc(d.ilha)}<br><span style="color:var(--paper-dim)">${esc(d.localizacao)}</span></span></div>
-      <div class="row"><span class="k">Dia</span><span class="v">Ano 1522 — Dia ${d.dia}</span></div>
+      <div class="row"><span class="k">Dia</span><span class="v">Ano ${anoDe(d.dia)} — Dia ${d.dia}</span></div>
       <div class="row" id="prisaoRow"><span class="k">⛓️ Prisão</span><span class="v" ${d.prisao && d.prisao.preso ? 'style="color:var(--blood-bright)"' : ''}>${esc(prisaoTxt(d.prisao))}</span></div>
     </div>
 
@@ -2456,18 +2459,29 @@ function cenaMorna(cap){
   return '';
 }
 /* Diretor da história: escolhe no máximo UMA cena por turno, na hora certa (chegadas, jornal, topo, rivais, romance, tripulação). */
-const RIVAIS_ALABASTA = ['Smoker e Tashigi: um sinal de que a Marinha chegou perto', 'Ace: rastro de fogo, conta não paga numa taverna ou encontro cara a cara', 'a elite da Baroque Works: alguém de codinome mede forças ou faz uma proposta', 'outro capitão novato de recompensa alta, com o próprio bando, querendo o mesmo que eles'];
+const RIVAIS_ALABASTA = ['Smoker e Tashigi: um sinal de que a Marinha chegou perto', 'a vice de Crocodile, uma mulher alta de cabelo preto: observa de longe e testa o que ele sabe', 'a elite da Baroque Works: alguém de codinome mede forças ou faz uma proposta', 'outro capitão novato de recompensa alta, com o próprio bando, querendo o mesmo que eles'];
+// Pistas de lore, uma por vez; o verbete da Enciclopédia citado nelas vai junto no pedido.
+const PISTAS = ['uma pedra com escrita que ninguém lê, dura demais para qualquer golpe (Poneglyph)', 'um ex-escravo que cantarola tambores e reza a Nika, que virá libertar todos rindo', 'um velho estudioso que se cala ao dizer "Século Vazio" e conta que uma ilha, Ohara, sumiu por causa disso', 'um pirata velho que viu gente com D. no nome sorrir na hora da morte (Vontade do D.)', 'alguém do Cipher Pol disfarçado fazendo perguntas: a fruta de Murilo não está em nenhum registro do Governo', 'um marinheiro bêbado que esteve em God Valley, ilha apagada dos mapas, e jura que viu um demônio', 'um jornal com a foto do Trono Vazio e reis jurando que ninguém se senta ali', 'um mercador que ouviu falar de navios de guerra do tamanho de ilhas (Armas Ancestrais)', 'uma lenda de gigantes sobre Elbaf, um rei chamado Harald e um filho acorrentado, Loki', 'um homem-peixe que conta de Fisher Tiger, que escalou a Red Line com as mãos', 'uma lenda do primeiro pirata, Joy Boy, que não cumpriu uma promessa'];
+const PISTAS_NOVO_MUNDO = ['uma cópia de um Road Poneglyph vermelho e os piratas que matam por ela (Poneglyphs)', 'uma ilha inteira que sumiu numa noite, com uma luz vinda do céu, e o nome Imu dito por um moribundo', 'nobres de Mary Geoise que não morrem quando são cortados: os Cavaleiros de Deus'];
 const RIVAIS_MUNDO = ['um capitão novato de recompensa alta, com o próprio bando, querendo o mesmo que eles', 'um oficial forte da Marinha destacado para caçá-los', 'um Corsário curioso com o poder deles manda alguém', 'um subordinado de um Yonkou aparece com um convite ou uma ameaça'];
 function planoDiretor(){
   const d = state.dossie, D = state.diretor, t = state.turno, livre = !(state.luta && state.luta.quem) && !(d.prisao && d.prisao.preso), feito = k => D.feitos.includes(k), passou = k => t - num(D[k], 0);
   const cronica = semAcento([...d.cronica.mortos, ...d.cronica.alteracoes].join(' | ')), alabasta = /alabasta/.test(semAcento(d.ilha));
-  if (!feito('palha') && alabasta && t >= 4 && (livre || t >= 8)) return { tipo: 'palha', texto: 'CHEGADA: um navio pequeno com cabeça de carneiro na proa atraca em Nanohana. Um garoto de chapéu de palha e um bando estranho desembarcam famintos, com uma garota de capuz que esconde o rosto. O caminho deles cruza o de Murilo ou o de alguém do bando. Nomes só se ditos em cena.' };
-  if (!feito('topo') && /crocodil[^|]*(?:mort|derrot|ca(?:iu|ido)|vencid|pres[oa]|execut|destron)|(?:mat|derrot|venc|derrub|prend)\w*[^|]*crocodil/.test(cronica)) return { tipo: 'topo', texto: 'O TOPO SE MEXE: a queda de um Corsário corre o mundo. Mostre, longe ou por Den Den Mushi e jornal, quem se interessou: um Almirante preguiçoso é enviado, outro Corsário ri, o Governo quer explicações. Ninguém forte chega ainda.' };
+  // Roteiro do cânone: a próxima cena do arco, no dia dela, entra em cena de verdade (ou acontece longe e chega um sinal).
+  const passo = passosAqui()[0];
+  if (passo && passo.quando <= d.dia && t >= 3 && passou('roteiro') >= 1 && (livre || passou('roteiro') >= 6)) {
+    const mortos = mortosNaCena(passo.texto);
+    return { tipo: 'roteiro', id: passo.id, lore: passo.texto, texto: mortos.length
+      ? `ROTEIRO (${passo.id}): no cânone viria "${passo.texto}", mas ${mortos.join(' e ')} morreu. Mostre o que acontece NO LUGAR disso, por consequência, e marque ${passo.id} "alterado" ou "evitado".`
+      : `ROTEIRO (${passo.id}): esta cena do cânone acontece AGORA, com estas pessoas, neste lugar e deste jeito: "${passo.texto}". Se Murilo está ali, ele a presencia e pode interferir; se está longe, ela acontece sem ele e chega um sinal (barulho, boato, Den Den Mushi, alguém do bando que viu). Se a história já a mudou, adapte. Quem ele não conhece, só pela aparência. Marque ${passo.id} em "pendentes".` };
+  }
+  if (!feito('topo') && /crocodil[^|]*(?:mort|derrot|ca(?:iu|ido)|vencid|pres[oa]|execut|destron)|(?:mat|derrot|venc|derrub|prend)\w*[^|]*crocodil/.test(cronica)) return { tipo: 'topo', texto: 'O TOPO SE MEXE: a queda de um Corsário corre o mundo. Mostre, longe ou por Den Den Mushi e jornal, quem se interessou: um Almirante preguiçoso é enviado, outro Corsário ri e, em Mary Geoise, cinco anciões levam a notícia a alguém sentado num trono que deveria estar vazio. Sem nomes; ninguém forte chega ainda.' };
   if (feito('topo') && !feito('aokiji') && passou('topo') >= 5 && livre) return { tipo: 'aokiji', texto: 'O ALMIRANTE CHEGA: o ar gela, a água do porto ou do mar endurece, e um homem altíssimo de bicicleta aparece sozinho. É Aokiji (nome só se dito). Ele está ACIMA de Murilo; vem julgar as intenções dele antes de decidir se luta. Dê sinais claros do perigo.' };
   if (livre && t >= 3 && passou('jornal') >= 4 && (d.cronica.alteracoes.length > D.alteracoes || d.recompensa !== D.recompensa)) return { tipo: 'jornal', texto: `JORNAL: uma gaivota entregadora ou um boato traz a versão do mundo sobre o que o bando fez${d.cronica.alteracoes.length ? ` ("${cortaTexto(d.cronica.alteracoes[d.cronica.alteracoes.length - 1], 90)}")` : ''}: exagerada, injusta ou certeira. O bando comenta; se o feito foi grande e alguém relatou, sai cartaz novo ("recompensa").` };
   const r = d.romance || {};
   if (livre && r.com && num(r.clima, 0) >= 15 && passou('romance') >= 6 && !/mort/.test(semAcento((state.pessoas[acharPessoa(r.com)] || {}).situacao))) return { tipo: 'romance', quem: [r.com], texto: `CORAÇÃO: se ${r.com} puder estar por perto, dê um momento a sós com Murilo, com a personalidade dela e algo em jogo; senão, um sinal (recado, lembrança, ciúme de alguém). Nada sexual.` };
   if (livre && passou('rival') >= 8) { const l = alabasta ? RIVAIS_ALABASTA : RIVAIS_MUNDO; return { tipo: 'rival', texto: `RIVAL: ${l[Math.floor(t / 8) % l.length]}. Ele tem objetivo próprio e não espera por Murilo.` }; }
+  if (livre && t >= 5 && passou('lore') >= 7) { const l = [...PISTAS, ...(/novo mundo/i.test(d.mar) ? PISTAS_NOVO_MUNDO : [])], x = l[num(D.pista, 0) % l.length]; return { tipo: 'lore', lore: x, texto: `LORE: teça na cena, sem parar a história, uma pista verdadeira do mundo: ${x}. É só um pedaço: quem conta sabe pouco, tem medo ou entende errado. Nunca explique tudo.` }; }
   const vivos = (d.tripulacao || []).filter(x => !['morto', 'preso', 'desacordado'].includes(x.situacao));
   if (vivos.length > 1 && passou('trip') >= 3 && !(d.prisao && d.prisao.preso)) {
     const quem = vivos.map((x, i) => [x.nome, num(D.visto[x.nome], 0), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, 2).map(x => x[0]);
@@ -2546,7 +2560,7 @@ const fichaTemTripulacao = () => /TRIPULA[ÇC][ÃA]O/i.test(String(settings.ctxF
 
 /* Enciclopédia por relevância: só os verbetes de quem está em cena, de quem Murilo conhece,
    dos inimigos e vínculos, do lugar atual e do que a ação e os últimos capítulos citam. */
-const ENC_PARADAS = new Set(['gente','monkey','capitao','capita','almirante','vice','doutor','doutora','rei','rainha','princesa','principe','miss','mister','charlotte','donquixote','barba','branca','negra','grande','homem','homens','east','blue','grand','line','novo','mundo','haki','akuma','fruta','ilha','ilhas','vila','reino','pais','ainda','primeira','metade','resto','bando','fechado','metros','desconhecido','marinha','governo','mortos','morto','morta','sobre','entre','depois','antes']);
+const ENC_PARADAS = new Set(['vazio','seculo','trono','deus','vontade','maldito','cavaleiros','armas','ancestrais','satelites','gente','monkey','capitao','capita','almirante','vice','doutor','doutora','rei','rainha','princesa','principe','miss','mister','charlotte','donquixote','barba','branca','negra','grande','homem','homens','east','blue','grand','line','novo','mundo','haki','akuma','fruta','ilha','ilhas','vila','reino','pais','ainda','primeira','metade','resto','bando','fechado','metros','desconhecido','marinha','governo','mortos','morto','morta','sobre','entre','depois','antes']);
 const encCache = { src: null, itens: null };
 function encicloVerbetes(txt){
   if (encCache.src === txt) return encCache.itens;
@@ -2580,6 +2594,8 @@ function encicloVerbetes(txt){
             cur.chaves.push(semAcento(peca));
             for (const w of peca.split(/\s+/)) if (/^\p{Lu}/u.test(w) && w.length >= 4 && !ENC_PARADAS.has(semAcento(w).replace(/\.$/, ''))) cur.chaves.push(semAcento(w).replace(/\.$/, ''));
           }
+          // Grupo com os nomes entre parênteses ("Gorosei (Saturn, Mars, …)"): cada nome também acha o verbete.
+          if (/^\p{Lu}[^,"]*(?:,\s*\p{Lu}[^,"]*){2,}$/u.test(cur.par)) for (const nome of cur.par.split(/\s*,\s*/)) { cur.chaves.push(semAcento(nome)); const w = semAcento(nome.split(/\s+/).pop()); if (w.length >= 4 && !ENC_PARADAS.has(w)) cur.chaves.push(w); }
           cur.chaves = uniq(cur.chaves);
         }
         itens.push(cur);
@@ -2608,7 +2624,7 @@ function encicloRelevante(acao){
   encicloRelevante.alvos = alvos;
   // Cada fonte tem um peso: quem está em cena vem primeiro.
   const fontes = [
-    [6, [...(state.emCena || []), ...(state.emCenaAnt || []), ...(state.proximos || []), ...alvos, acao || ''].join(' | ')],
+    [6, [...(state.emCena || []), ...(state.emCenaAnt || []), ...(state.proximos || []), ...alvos, acao || '', planoAtual && planoAtual.lore || ''].join(' | ')],
     [5, [...(d.conhecidos || []), d.romance?.relacionamento, ...(c.vinculos || []).slice(-8)].join(' | ')],
     [4, caps.map(x => `${x.titulo} ${(x.narrativa || []).join(' ')} ${listaTextos(x.eventos).join(' ')}`).join(' | ') + ' | ' + (state.fatos || []).join(' | ')],
     [3, [...(c.mortos || []).slice(-8), ...(c.alteracoes || []).slice(-6)].join(' | ')],
@@ -2626,15 +2642,17 @@ function encicloRelevante(acao){
   const extra = [];
   for (const it of itens) if (it.geral && /^\d+\./.test(it.texto)) {
     const lugar = semAcento(it.texto.replace(/^\d+\.\s*/, '').split(/\s[—–-]\s/)[0]);
-    if (lugar.length >= 4 && (local.includes(lugar) || lugar.split(/\s*[,/]\s*|\se\s/).some(x => x.length >= 4 && local.includes(x)))) { dar(it, 4); extra.push(semAcento(it.texto)); }
+    if (lugar.length >= 4 && (local.includes(lugar) || lugar.split(/\s*[,/]\s*|\se\s/).some(x => x.length >= 4 ? local.includes(x) : x.length === 3 && temPalavra(local, x)))) { dar(it, 4); extra.push(semAcento(it.texto)); }
   }
-  if (extra.length) for (const it of itens) if (it.chaves.some(k => extra.some(t => temPalavra(t, k)))) dar(it, Math.max(4, nota.get(it) || 0));
+  // Só quem está nas próximas cenas do roteiro (o arco inteiro citaria gente demais).
+  const perto = semAcento(passosPerto().slice(0, 2).map(e => e.texto).join(' | '));
+  if (extra.length && perto) for (const it of itens) if (it.chaves.some(k => temPalavra(perto, k))) dar(it, Math.max(4, nota.get(it) || 0));
   // Cronologia fixa: o arco atual (ou o último reconhecido) e o passo seguinte vão em TODO pedido.
   const arcos = itens.filter(it => it.geral && /^\d+\./.test(it.texto));
   let iArco = arcos.findIndex(it => extra.includes(semAcento(it.texto)));
   if (iArco >= 0) state.arco = arcos[iArco].texto.slice(0, 40);
-  else if (state.arco) iArco = arcos.findIndex(it => it.texto.startsWith(state.arco));
-  encicloRelevante.cronologia = iArco >= 0 ? arcos.slice(iArco, iArco + 2).map(it => it.texto).join('\n') : '';
+  else if (state.arco) { iArco = arcos.findIndex(it => it.texto.startsWith(state.arco)); if (iArco < 0) iArco = arcos.findIndex(it => it.texto.startsWith((state.arco.match(/^\d+\. /) || ['?'])[0])); }
+  encicloRelevante.cronologia = iArco >= 0 ? arcos.slice(iArco, iArco + 2).map((it, i) => i ? cortaTexto(it.texto.replace(/\[\d+\]\s*/g, ''), 190) : it.texto).join('\n') : '';
   if (iArco >= 0) preencherEventos(arcos[iArco].texto);
   // 4) Itens gerais do mundo que falam de quem está em cena (nota baixa: entram se sobrar espaço).
   const cena = uniq(itens.filter(it => (nota.get(it) || 0) >= 4).flatMap(it => it.chaves));
@@ -2805,12 +2823,12 @@ function mesclarMundo(inc){
   }
 }
 const eventoSeq = () => 1 + Math.max(0, ...(state.eventos || []).map(e => num(String(e.id).replace(/\D/g, ''), 0)));
-function novoEvento(texto, arco = ''){
-  texto = cortaTexto(String(texto || '').replace(/\s+/g, ' ').trim(), 170);
+function novoEvento(texto, arco = '', canon = null){
+  texto = cortaTexto(String(texto || '').replace(/\s+/g, ' ').trim(), canon ? 300 : 170);
   if (texto.length < 8) return null;
   const n = semAcento(texto).slice(0, 60);
   if (state.eventos.some(e => semAcento(e.texto).slice(0, 60) === n)) return null;
-  const e = { id: 'E' + eventoSeq(), texto, status: 'pendente', nota: '', arco: String(arco).slice(0, 40), dia: state.dossie.dia };
+  const e = { id: 'E' + eventoSeq(), texto, status: 'pendente', nota: '', arco: String(arco).slice(0, 40), dia: state.dossie.dia, ...(canon || {}) };
   state.eventos.push(e);
   return e;
 }
@@ -2828,15 +2846,46 @@ function mesclarPendentes(inc){
     } else if (str(p.texto).trim()) novoEvento(p.texto, state.arco);
   }
 }
-// Eventos do arco atual, tirados da CRONOLOGIA da Enciclopédia ao entrar no arco (uma vez por arco).
-function preencherEventos(arcoTexto){
-  if (arcoTexto && !state.arcosEventos.includes(arcoTexto.slice(0, 40))) {
-    state.arcosEventos.push(arcoTexto.slice(0, 40));
-    const [lugar, resto] = arcoTexto.replace(/^\d+\.\s*/, '').split(/\s[—–]\s/);
-    const partes = String(resto || '').split(/;\s*|\s·\s/).map(x => x.trim()).filter(x => x.length >= 8);
-    const temNezumi = state.eventos.some(e => /nezumi/i.test(e.texto));
-    for (const p of partes) if (!(temNezumi && /nezumi/i.test(p))) novoEvento(`${lugar.trim()}: ${p}`, lugar.trim());
+// O Dia 1 é em 1522; cada 365 dias passa um ano (o salto de 2 anos do mangá cai em 1524).
+const anoDe = dia => 1522 + Math.floor((Math.max(1, num(dia, 1)) - 1) / 365);
+// Dia mais cedo de cada arco (número na CRONOLOGIA), se Murilo não mudar nada: chegar antes não adianta a história.
+const DIA_ARCO = { 7: 1, 8: 12, 9: 15, 10: 20, 11: 24, 12: 30, 13: 35, 14: 42, 15: 44, 16: 52, 17: 731, 18: 736, 19: 739, 20: 744, 21: 748, 22: 756, 23: 785, 24: 790 };
+// Roteiro do arco: cenas do cânone tiradas da CRONOLOGIA ao entrar no arco (uma vez por arco). "[n]" = dia do arco.
+const passosCanon = () => (state.eventos || []).filter(e => e.canon && e.status === 'pendente');
+// As cenas do lugar onde Murilo está vêm primeiro; as do arco que ele deixou seguem no calendário delas, longe dele.
+const passosAqui = () => passosCanon().filter(e => e.arco && state.arco.includes(e.arco)), passosLonge = () => passosCanon().filter(e => !e.arco || !state.arco.includes(e.arco));
+const passosPerto = () => passosAqui().filter(e => e.quando <= state.dossie.dia + 15);
+// Quem está morto na história não pode repetir a cena do cânone.
+function mortosNaCena(texto){
+  const cena = semAcento(texto), nomes = (state.dossie.cronica.mortos || []).map(m => String(m).split(/\s[—–-]\s|,|:|\(/)[0].trim()).filter(Boolean);
+  return uniq(nomes.filter(n => {
+    const k = semAcento(n), w = k.split(/\s+/).filter(x => x.length >= 3 && !ENC_PARADAS.has(x)).pop();
+    return temPalavra(cena, k) || (w && temPalavra(cena, w));
+  }));
+}
+// Depois do turno: a cena já pedida duas vezes conta como acontecida; a que ficou para trás no calendário aconteceu longe de Murilo.
+function andaRoteiro(plano){
+  if (plano && plano.tipo === 'roteiro') {
+    const e = state.eventos.find(x => x.id === plano.id);
+    if (e && e.status === 'pendente' && (e.vezes = num(e.vezes, 0) + 1) >= 2) { e.status = mortosNaCena(e.texto).length ? 'evitado' : 'aconteceu'; e.dia = state.dossie.dia; }
   }
+  for (const e of passosCanon()) if (e.quando < state.dossie.dia - 1) { e.status = mortosNaCena(e.texto).length ? 'evitado' : 'aconteceu'; e.nota = 'sem Murilo'; e.dia = e.quando; }
+}
+function preencherEventos(arcoTexto){
+  if (!arcoTexto || state.arcosEventos.includes(arcoTexto.slice(0, 40))) return;
+  const num0 = (arcoTexto.match(/^\d+\. /) || [''])[0], [lugar0, resto] = arcoTexto.replace(/^\d+\.\s*/, '').split(/\s[—–]\s/), lugar = lugar0.trim().slice(0, 40);
+  const partes = String(resto || '').split(/;\s*|\s·\s/).map(x => x.trim()).filter(x => x.length >= 8), roteiro = partes.some(x => /^\[\d+\]/.test(x));
+  const antigos = state.eventos.filter(e => e.arco === lugar && !e.canon), atualiza = roteiro && num0 && state.arcosEventos.some(a => a.startsWith(num0));
+  state.arcosEventos = [...state.arcosEventos.filter(a => !num0 || !a.startsWith(num0)), arcoTexto.slice(0, 40)];
+  if (!roteiro) { for (const p of partes) novoEvento(`${lugar}: ${p}`, lugar); return; }
+  const base = atualiza && antigos.length ? Math.min(...antigos.map(e => num(e.dia, 1)), state.dossie.dia) : Math.max(state.dossie.dia, num(DIA_ARCO[parseInt(num0, 10)], 0));
+  // Jornada começada antes do roteiro cena a cena: troca os passos vagos que faltavam e respeita o que já aconteceu.
+  const feito = rx => antigos.some(e => e.status !== 'pendente' && rx.test(e.texto)), aceVeio = feito(/\bAce aparece/), palha = state.diretor.feitos.includes('palha') || feito(/desembarcam/);
+  if (atualiza) state.eventos = state.eventos.filter(e => !(antigos.includes(e) && e.status === 'pendente'));
+  partes.forEach((p, i) => {
+    const e = novoEvento(p.replace(/^\[\d+\]\s*/, ''), lugar, { canon: true, quando: base + Math.max(0, num((p.match(/^\[(\d+)\]/) || [])[1], 1) - 1) });
+    if (e && lugar === 'Alabasta' && ((i === 0 && palha) || (i >= 1 && i <= 4 && aceVeio))) e.status = 'aconteceu';
+  });
 }
 // Lista inteira: nenhum item some; se passar do tamanho, cada item é encurtado.
 function listaInteira(arr, maxTotal, sep = ' | '){
@@ -2898,12 +2947,16 @@ function pessoasPedido(acao, alvos = []){
 // O bando de Murilo já vai inteiro no DOSSIÊ (linha da tripulação); no MUNDO do pedido só entra se a história o mudou.
 const mundoTxt = () => Object.entries(state.mundo || {}).filter(([k, v]) => !(k === MUNDO_BANDO && v === MUNDO_BANDO_TXT && (state.dossie.tripulacao || []).length)).map(([k, v]) => `- ${k}: ${compacto.mundo ? cortaTexto(v, compacto.mundo) : v}`).join('\n');
 function eventosTxt(){
-  const pend = state.eventos.filter(e => e.status === 'pendente');
-  const feitos = state.eventos.filter(e => e.status !== 'pendente');
+  const pend = state.eventos.filter(e => e.status === 'pendente' && !e.canon), feitos = state.eventos.filter(e => e.status !== 'pendente');
+  const aviso = e => { const m = mortosNaCena(e.texto); return m.length ? ` (${m.join(' e ')} morreu: não acontece assim; mostre o que muda ou marque "evitado")` : ''; };
   return [
+    // Roteiro do cânone: só as 3 próximas cenas, em ordem.
+    passosPerto().slice(0, 3).map(e => `- ${e.id} (Dia ${e.quando}): ${e.texto}${aviso(e)}`).join('\n'),
+    passosAqui().length && !passosPerto().length ? `- No cânone, os fatos deste lugar só começam em ${anoDe(passosAqui()[0].quando)} (Dia ${passosAqui()[0].quando}): até lá, mostre o lugar e as pessoas como eram antes deles.` : '',
+    passosLonge().slice(0, 1).map(e => `- ${e.id} (Dia ${e.quando}, longe daqui, com quem estiver lá): ${cortaTexto(e.texto, 150)}`).join(''),
     // Evento de outro arco vai mais curto (o do arco atual, inteiro).
     pend.map(e => `- ${e.id}: ${e.arco && state.arco && !state.arco.includes(e.arco) ? cortaTexto(e.texto, 110) : e.texto}`).join('\n'),
-    feitos.length ? 'Já resolvidos (não repita): ' + listaInteira(feitos.map(e => `${e.id} ${e.status}${e.nota ? ' — ' + e.nota : ''}`), 700, '; ') : ''
+    feitos.length ? 'Já resolvidos (não repita): ' + listaInteira(feitos.slice(-5).map(e => `${e.id} ${e.status}: ${cortaTexto(e.nota && e.nota !== 'sem Murilo' ? e.nota : e.texto, 80)}`), 480, '; ') : ''
   ].filter(Boolean).join('\n');
 }
 
@@ -3025,7 +3078,7 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
     extras: extras ? `\n\n## REGRAS EXTRAS DO JOGADOR (valem como regras do Mestre)\n${cortaTexto(extras, REGRAS_EXTRAS_MAX)}` : '',
     ficha: ficha ? `\n\n## MURILO VANCE (Ficha resumida; prioridade sobre o resto)\n${ficha}` : `\n\n## MURILO VANCE\n${MURILO_PADRAO}`,
     mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; vale acima da cronologia e do "EM 1522"; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
-      + (eventos ? `\n\n## EVENTOS PENDENTES (cânone que ainda não aconteceu; acontece quando as condições baterem, a menos que a história o impeça; marque em "pendentes")\n${eventos}` : ''),
+      + (eventos ? `\n\n## EVENTOS PENDENTES (roteiro do cânone, em ordem; cada cena acontece no seu dia, com ou sem Murilo por perto, a menos que a história a impeça; marque em "pendentes")\n${eventos}` : ''),
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
     cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada; nunca anuncie)\n${crono}` : '')
       + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale no Dia 1 em Nanohana, até a história mudar)\n${hoje}` : ''),
@@ -3075,7 +3128,7 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com stamina, luta, tripulação e mortes deste turno), depois a "narrativa" e, logo após ela, "acoes" (4 opções nascidas do último parágrafo).`;
+  const userMsg = `[Ano ${anoDe(state.dossie.dia)} — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com stamina, luta, tripulação e mortes deste turno), depois a "narrativa" e, logo após ela, "acoes" (4 opções nascidas do último parágrafo).`;
   runTurn(userMsg, text);
 }
 
@@ -3450,10 +3503,12 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   for (const x of dossie.tripulacao || []) if (temPalavra(textoCap, semAcento(x.nome).split(' ')[0])) D.visto[x.nome] = vezNova;
   if (planoAtual && displayText) {
     D[planoAtual.tipo] = vezNova;
-    if (['palha', 'topo', 'aokiji'].includes(planoAtual.tipo)) D.feitos = uniq([...D.feitos, planoAtual.tipo]);
+    if (planoAtual.tipo === 'lore') D.pista = num(D.pista, 0) + 1;
+    if (['topo', 'aokiji'].includes(planoAtual.tipo)) D.feitos = uniq([...D.feitos, planoAtual.tipo]);
     if (planoAtual.tipo === 'jornal') { D.alteracoes = dossie.cronica.alteracoes.length; D.recompensa = dossie.recompensa; }
   }
   if ((Array.isArray(obj.emCena) ? obj.emCena : []).some(x => /luffy/i.test(textoDe(x)))) D.feitos = uniq([...D.feitos, 'palha']);
+  const planoFeito = displayText ? planoAtual : null;
   planoAtual = null;
 
   const eventos = uniq(listaTextos([...filtrarNomes(listaTextos(obj.eventos), dossie.conhecidos), ...events]));
@@ -3478,6 +3533,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   for (const [nome, rumo, grau] of mudaramPessoas.vinculos || []) { const n = nomeNaTela(nome); if (n) cap.eventos.push(`Vínculo com ${n}: ${rumo} (${grau})`); }
   mesclarMundo(obj.mundo);
   mesclarPendentes(obj.pendentes);
+  andaRoteiro(planoFeito);
   if (state.reconstruir && mudaramPessoas.length) state.reconstruir = false;
   // Quem morreu na crônica fica "morto" no registro.
   for (const m of veio.cronica?.mortos || []) { const k = chavePessoa(String(m).split(/\s[—–-]\s|,|:|\(/)[0]); if (state.pessoas[k]) state.pessoas[k].situacao = 'morto'; }
@@ -3627,7 +3683,7 @@ async function restoreBackup(){
 function showDeath(){
   const d = state.dossie, c = d.cronica;
   $('deathName').textContent = d.nome;
-  $('deathWhere').textContent = `Ano 1522 — Dia ${d.dia} · ${d.ilha} · ${d.mar}`;
+  $('deathWhere').textContent = `Ano ${anoDe(d.dia)} — Dia ${d.dia} · ${d.ilha} · ${d.mar}`;
   $('deathCause').textContent = state.causaMorte;
   const linhas = [
     ['Recompensa', fmtNum(d.recompensa) + ' Berries'],
