@@ -212,6 +212,18 @@ button:disabled{cursor:not-allowed;opacity:.4}
 .list .empty::before{display:none}
 .list li.nova{color:var(--blood-bright)}
 .tag-nova{font-family:var(--cond);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--blood-bright);border:1px solid var(--blood);padding:0 4px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+details.tec{border:1px solid var(--line);background:var(--ink-3);margin-bottom:6px}
+details.tec summary{cursor:pointer;padding:8px 10px;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+details.tec summary::-webkit-details-marker{display:none}
+details.tec summary span{font-size:13px;color:var(--gold);text-align:right;white-space:nowrap}
+details.tec .bar{margin:0 10px 8px}
+details.tec p{margin:0 10px 8px;font-size:14px;line-height:1.4;color:var(--paper-dim)}
+details.tec.nova{border-color:var(--blood-bright)}
+details.tec.dorme{background:none;border-style:dashed}
+details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
+.sinal{grid-column:1/-1;border:1px solid var(--line);border-left:3px solid var(--gold);background:var(--ink-2);padding:10px 14px;margin-bottom:8px;font-size:16px;line-height:1.4;color:var(--paper);text-align:left}
+.sinal b{display:block;font-family:var(--cond);font-weight:500;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
+.sinal i{color:var(--paper-dim)}
 .sub-h{font-family:var(--cond);font-size:10px;letter-spacing:.25em;text-transform:uppercase;color:var(--paper-faint);margin:10px 0 2px}
 .heart{margin:14px 0 4px;padding:10px 12px 8px;border:1px solid var(--line);border-left:2px solid var(--blood);background:linear-gradient(90deg,rgba(140,20,20,.10),transparent 70%)}
 .heart .sub-h{margin-top:0;color:var(--blood-bright);display:flex;align-items:center;gap:7px}
@@ -524,7 +536,7 @@ button:disabled{cursor:not-allowed;opacity:.4}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-22.1';
+const GAME_VERSION = '2026-12-25.1';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -573,10 +585,10 @@ const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
 const OUT_TOKENS = 2900, OUT_TOKENS_GRANDE = 3500, OUT_TOKENS_ABERTURA = 4600;   // resposta: turno normal / turno com memória / abertura (~10 parágrafos + estado + pessoas)
 // A resposta nunca fica menor que isso (capítulo + 4 ações + estado + tripulação cabem inteiros); a abertura tem mais espaço.
-const OUT_TOKENS_MIN = 1900, OUT_TOKENS_MIN_MEM = 2200, OUT_TOKENS_MIN_ABERTURA = 4000, TOTAL_MAX = 11000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 11 mil (autorizado pelo dono)
+const OUT_TOKENS_MIN = 1900, OUT_TOKENS_MIN_MEM = 2200, OUT_TOKENS_MIN_ABERTURA = 3400, TOTAL_MAX = 11000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 11 mil (autorizado pelo dono)
 const MEMORIA_MAX = 4200;               // memória da jornada: até ~600 palavras
 const FATOS_ARQUIVO = 400;              // fatos guardados no arquivo do save (os mais novos)
-const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, luta: 40, curto: 45 };
+const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, luta: 40, confia: 20, curto: 45 };
 const ENC_ORCAMENTO = 4600;             // caracteres dos verbetes da Enciclopédia por turno (~1.200 tokens)
 let encFator = 1;                       // baixa só quando a cena está cheia demais para o teto
 // Corte da Enciclopédia em cena cheia (nessa ordem): índice geral, verbetes de quem está fora de cena, e só então o tamanho dos de cena.
@@ -634,24 +646,34 @@ const DEFAULT_SETTINGS = {
 };
 
 /* Suigin Suigin no Mi: técnicas da Ficha padrão (a Ficha carregada nas Configurações, se tiver a lista, manda). */
-const TECNICAS_INICIAIS = ['Corpo Líquido', 'Gindan', 'Ginken', 'Silver Whip', 'Quicksilver', 'Ginjin'];
 const TECNICAS_PADRAO = [
-  ...TECNICAS_INICIAIS.map(n => ({ nome: n, alias: [], despertar: false })),
-  { nome: 'Plata Spada', alias: [], despertar: false },
-  { nome: "Gin'u", alias: ['Chuva de Prata'], despertar: false },
-  { nome: 'Ginrō', alias: ['Prisão de Prata'], despertar: false },
-  { nome: 'Silver Mirror', alias: ['Espelho de Prata'], despertar: false },
-  { nome: 'Mercurius', alias: [], despertar: false },
-  { nome: 'Shinkirō', alias: ['Miragem'], despertar: false },
-  { nome: 'Gin no Yari: Hyakuren', alias: ['Lança de Prata: Cem Golpes', 'Hyakuren'], despertar: false },
-  { nome: 'Ginryū', alias: ['Dragão de Prata'], despertar: false },
-  { nome: 'Silver Titan', alias: ['Titã de Prata'], despertar: false },
-  { nome: 'Hydrargyrum Bomb', alias: [], despertar: false },
-  { nome: 'Gin Meteor', alias: ['Meteoro de Prata'], despertar: false },
-  { nome: 'Silver Age', alias: ['Era de Prata'], despertar: true },
-  { nome: 'Gin no Umi', alias: ['Mar de Prata'], despertar: true },
-  { nome: 'Senjin Ginsō', alias: ['Funeral de Mil Lâminas de Prata'], despertar: true }
-];
+  ['Corpo Líquido', 'passivo', 92], ['Gindan', 'leve', 92, ['Bala de Prata']], ['Ginken', 'médio', 85, ['Punho de Prata']], ['Silver Whip', 'leve', 80, ['Chicote de Prata']],
+  ['Quicksilver', 'leve', 85, ['Prata Veloz']], ['Ginjin', 'leve', 88, ['Lâmina de Prata']], ['Plata Spada', 'médio', 70, ['Espada de Prata']], ["Gin'u", 'médio', 68, ['Chuva de Prata']],
+  ['Ginrō', 'médio', 66, ['Prisão de Prata']], ['Silver Mirror', 'médio', 64, ['Espelho de Prata']], ['Mercurius', 'forma', 66, ['Asas de Mercúrio']], ['Shinkirō', 'leve', 72, ['Miragem']],
+  ['Gin no Yari: Hyakuren', 'pesado', 62, ['Lança de Prata: Cem Golpes', 'Hyakuren']], ['Gindoku', 'médio', 60, ['Veneno de Prata']],
+  ['Ginryū', 'forma', 0, ['Dragão de Prata']], ['Silver Titan', 'forma', 0, ['Titã de Prata']], ['Hydrargyrum Bomb', 'pesado', 0, ['Bomba de Mercúrio']], ['Gin Meteor', 'pesado', 0, ['Meteoro de Prata']],
+  ['Silver Age', 'despertar', 0, ['Era de Prata']], ['Gin no Umi', 'despertar', 0, ['Mar de Prata']], ['Senjin Ginsō', 'despertar', 0, ['Funeral de Mil Lâminas de Prata']]
+].map(([nome, peso, dominio, alias]) => ({ nome, peso, dominio, alias: alias || [], despertar: peso === 'despertar' }));
+const TECNICAS_INICIAIS = TECNICAS_PADRAO.filter(x => x.dominio).map(x => x.nome);   // as 14 que ele já domina no Dia 1
+/* Domínio por técnica (0–100): sobe com uso e treino; dominada custa menos stamina. */
+const DOMINIOS = [[0, 'Crua'], [25, 'Estável'], [60, 'Dominada'], [90, 'Perfeita']];
+const dominioDe = p => DOMINIOS.filter(x => p >= x[0]).pop()[1];
+const CUSTO_TEC = { passivo: 0, leve: 1, 'médio': 2, pesado: 6, forma: 4, despertar: 16 };
+const CUSTO_REI = 4, DOMINIO_USO = 2, DOMINIO_TREINO = 8, DOMINIO_NOVA = 15;
+const DOMINIO_INICIAL = () => Object.fromEntries(TECNICAS_PADRAO.filter(x => x.dominio).map(x => [x.nome, x.dominio]));
+/* Lesões por parte do corpo: [reconhece, nome, o que atrapalha]; saram com os dias (o dobro da velocidade com a médica de pé). */
+const PARTES = {
+  olho: [/olho|visao/, 'olho', 'enxerga mal, erra distâncias'], cabeca: [/cabec|cranio|testa|concuss|rosto|mandib/, 'cabeça', 'fica tonto, reage tarde'],
+  pescoco: [/pescoc|gargant/, 'pescoço', 'respira e fala com dificuldade'], ombro: [/ombro|clavicul/, 'ombro', 'golpes desse lado saem fracos'],
+  mao: [/\bmaos?\b|dedo|punho|pulso/, 'mão', 'aperta e mira pior com ela'], braco: [/brac|cotovel/, 'braço', 'golpes com ele saem fracos'],
+  costela: [/costel|peito|torax|pulm/, 'costelas', 'cansa mais rápido, respirar dói'], tronco: [/barrig|abdom|estomag|costas|flanco|quadril|tronco|corpo|lado/, 'tronco', 'todo movimento dói'],
+  pe: [/\bpes?\b|tornozel/, 'pé', 'manca'], perna: [/perna|coxa|joelh|canela/, 'perna', 'esquiva e corre mais devagar']
+};
+const DIAS_LESAO = { leve: 3, 'média': 10, grave: 25 };
+/* Vínculos: quanto cada pessoa confia em Murilo. Sobe no máximo um degrau por turno; pode cair quanto for. */
+const CONFIANCA = ['Desconhecido', 'Conhecido', 'Respeito', 'Confiança', 'Inseparável'];
+/* Menores de idade no cânone desta época: o romance nunca vale com eles. */
+const MENORES = /\b(vivi|nefertari|luffy|usopp|coby|chopper|aisa|shirahoshi|rebecca|pudding|carrot|tama|momonosuke|toko|rika|otama)\b/;
 
 /* Treinos: nome mostrado. */
 const TREINOS = { fruta: 'Controle da fruta', luta: 'Luta de treino', forca: 'Força', resistencia: 'Resistência', agilidade: 'Agilidade', reflexos: 'Reflexos', fraqueza: 'Pontos fracos' };
@@ -666,8 +688,8 @@ const COMBATE_TREINO = {
   fruta: ['Controle da fruta', 'Repete as técnicas que já sabe. Com prática, a próxima da Ficha pode nascer.', 'Treino o controle da fruta: repito as técnicas que já sei até ficarem mais rápidas e precisas'],
   luta: ['Luta de treino', 'Combate de treino com alguém: melhora agilidade e reflexos.', 'Faço uma luta de treino com quem aceitar me enfrentar']
 };
-const FISICO_NOMES = ['fraco', 'comum', 'comum', 'firme', 'firme', 'forte', 'forte', 'excepcional', 'excepcional', 'excepcional', 'no limite humano'];
-const FISICO_INICIAL = () => ({ forca: 50, resistencia: 50, agilidade: 50, reflexos: 40 });   // Ficha: forte, resistente e ágil por treino
+const FISICO_NOMES = ['fraco', 'comum', 'comum', 'firme', 'firme', 'forte', 'forte', 'monstruoso', 'monstruoso', 'monstruoso', 'lendário'];
+const FISICO_INICIAL = () => ({ forca: 75, resistencia: 80, agilidade: 75, reflexos: 80 });   // 7 anos de luta: nível de Doflamingo
 const nivelDe = p => Math.floor((p || 0) / 10);
 const FRAQUEZA_PASSO = 20, FRAQUEZAS_MAX = 8, FRUTA_SESSOES = 3;
 /* Limites da fruta não são ponto fraco: treino nenhum os tira. */
@@ -681,48 +703,51 @@ function limpaFraquezas(l){
   return (Array.isArray(l) ? l : []).filter(x => x && textoDe(x.nome)).map(x => ({ nome: textoDe(x.nome).slice(0, 90), prog: clamp(Math.round(num(x.prog, 0)), 0, 100), daFicha: !!x.daFicha })).slice(0, 24);
 }
 
-/* Piratas Silver Fang (Ficha, seção 8): personagens do Mestre, cruéis com inimigos e leais ao capitão. O Dossiê guarda o estado de cada um. */
+/* Piratas Silver Fang (Ficha, seção 8): personagens do Mestre. O Dossiê guarda o estado de cada um. */
 const TRIPULACAO_BASE = [
-  { nome: 'Kagemaru Shura', funcao: 'espadachim', curto: 'espadachim "Duas Luas", leal' },
-  { nome: 'Gunther Reyes', funcao: 'atirador', curto: 'atirador "Mira Sangrenta", leal' },
-  { nome: 'Silas Marlowe', funcao: 'navegador', curto: 'navegador "Bússola Negra", leal' },
-  { nome: 'Gorgo Caldera', funcao: 'cozinheiro', curto: 'cozinheiro "O Açougueiro", leal' }
-];
+  ['Kagemaru Shura', 'espadachim', 'espadachim "Duas Luas"'], ['Gorgo Caldera', 'cozinheiro', 'cozinheiro "O Açougueiro"'], ['Ragnar Voss', 'timoneiro', 'timoneiro "Quebra-Ondas"'],
+  ['Gunther Reyes', 'atirador de duelo', 'atirador "Mira Sangrenta"'], ['Elise Novak', 'atiradora de longa distância', 'atiradora "Olho de Coruja"'], ['Dante Corvin', 'artilheiro', 'artilheiro "Pólvora"'],
+  ['Felix Marrow', 'músico', 'músico "Réquiem"'], ['Iris Hallow', 'médica', 'médica "Anjo Cruel"'], ['Silas Marlowe', 'navegador', 'navegador "Bússola Negra"']
+].map(([nome, funcao, curto]) => ({ nome, funcao, curto: curto + ', leal' }));
 const TRIP_SITUACOES = ['ok', 'ferido', 'desacordado', 'preso', 'morto'];
-const TRIPULACAO_INICIAL = (onde = 'Arlong Park — com o capitão') => TRIPULACAO_BASE.map(t => ({ nome: t.nome, funcao: t.funcao, stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde }));
-const NAVIO_INICIAL = () => ({ nome: 'Eagle', tipo: 'Navio de 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas', estado: 'Inteiro, ancorado numa enseada de Cocoyasi' });
+const TRIP_NIVEL = 'do Mestre; MESMO nível do capitão, Doflamingo ou acima; todos com Haki do Armamento e da Observação fortes, Kagemaru e Ragnar também com o do Rei; qualquer um vence Crocodile sozinho; leais; podem ser maus ou bons, nunca frios';
+const TRIPULACAO_INICIAL = (onde = 'no Eagle, com o capitão') => TRIPULACAO_BASE.map(t => ({ nome: t.nome, funcao: t.funcao, stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde }));
+const NAVIO_INICIAL = () => ({ nome: 'Eagle', tipo: '60 m por 55 m, três mastros, velas prateadas, casco blindado, águia na proa, 30 canhões e um gigante no bico, 8 celas de Kairoseki', estado: 'Inteiro, no porto de Nanohana' });
 const MUNDO_BANDO = 'Piratas Silver Fang';
-const MUNDO_BANDO_TXT = 'Murilo (capitão) com Kagemaru, Gunther, Silas e Gorgo, sempre juntos; navio de velas prateadas ancorado numa enseada de Cocoyasi; ninguém procurado, a Marinha não conhece o bando.';
+const MUNDO_BANDO_TXT = 'Murilo (capitão, 200 milhões) e os nove tripulantes, juntos no Eagle, em Nanohana; a Marinha os procura pelo caos no North Blue e não sabe do Haki deles.';
 const pessoaTripulante = (t, dia = 1) => ({ nome: t.nome, onde: 'com Murilo', com: 'Piratas Silver Fang (Murilo, capitão)', situacao: 'vivo',
-  sabe: 'conhece os poderes de mercúrio dele; não sabe a origem da fruta', sente: 'lealdade total ao capitão', curto: t.curto, dia });
+  sabe: 'conhece a fruta e o Haki dele; 7 anos de mar juntos', sente: 'lealdade ao capitão', confia: 'Confiança', curto: t.curto, dia });
 
 const DEFAULT_DOSSIE = () => ({
   nome: 'Murilo Vance',
   condicao: 'Capitão dos Piratas Silver Fang',
-  recompensa: 0,
-  mar: 'East Blue',
-  ilha: 'Ilhas Conomi',
-  localizacao: 'Arlong Park — portão',
+  recompensa: 200000000,
+  mar: 'Grand Line',
+  ilha: 'Alabasta',
+  localizacao: 'Porto de Nanohana — convés do Eagle',
   dia: 1,
   stamina: 100,
   ferimentos: 'Nenhum',
+  lesoes: [],               // [{parte, id, gravidade, dias}]
   haki: {
-    armamento: { estado: 'Adormecido', progresso: 0 },
-    observacao: { estado: 'Adormecido', progresso: 0 },
-    conquistador: { estado: 'Adormecido', progresso: 0 }
+    armamento: { estado: 'Desperto — forte', progresso: 100 },
+    observacao: { estado: 'Desperto — forte', progresso: 100 },
+    conquistador: { estado: 'Desperto — controlado', progresso: 100 }
   },
-  fruta: { tecnicas: TECNICAS_INICIAIS.slice(), formaAtiva: 'nenhuma', nova: '' },
-  recursos: { berries: 0, suprimentos: 'Poucos — rações de viagem', embarcacao: 'Eagle, navio dos Piratas Silver Fang (velas prateadas, proa de águia)' },
+  fruta: { tecnicas: TECNICAS_INICIAIS.slice(), dominio: DOMINIO_INICIAL(), formaAtiva: 'nenhuma', nova: '' },
+  recursos: { berries: 12000000, suprimentos: 'Porão cheio para um mês', embarcacao: 'Eagle, navio dos Piratas Silver Fang' },
   navio: NAVIO_INICIAL(),
   tripulacao: TRIPULACAO_INICIAL(),
   fisico: FISICO_INICIAL(),
   fraquezas: [],            // [{nome, prog 0–100, daFicha}]; em 100, superado
   cronica: { mortos: [], alteracoes: [], vinculos: [] },
-  romance: { relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
+  romance: { com: '', clima: 0, relacionamento: 'Solteiro', estagio: '', sente: '—', momento: '—' },
+  romances: {},             // quem já mexeu com ele: {nome: {clima, estagio, sente}}
   prisao: { preso: false, por: '', onde: '', condicao: '', desde: 0 },
-  conhecidos: TRIPULACAO_BASE.map(t => t.nome)
+  conhecidos: [...TRIPULACAO_BASE.map(t => t.nome), 'Crocodile']   // o Corsário é famoso no mundo todo
 });
 
+const DIRETOR_INICIAL = () => ({ feitos: [], visto: {}, alteracoes: 0, recompensa: 200000000, jornal: 0, rival: 3, romance: 0, trip: 0, topo: 0 });
 const newState = () => ({
   version: SAVE_VERSION,
   criadoEm: new Date().toISOString(),
@@ -749,110 +774,118 @@ const newState = () => ({
   historico: [],       // [{role:'user'|'model', text}]; só os últimos HIST_TURNS vão à IA
   capitulos: [],       // itens exibidos: {tipo:'cap'|'acao'|'aviso'|'evento', ...}
   acoes: [],
+  luta: null,          // luta em andamento: {quem, nivel, sinal, golpe}
+  diretor: DIRETOR_INICIAL(),   // quando cada tipo de cena do diretor aconteceu
   treinos: []          // sessões de treino já feitas: [{tipo, dia, turno}]
 });
 
 /* Estado do mundo no Dia 1 (a IA atualiza em "mundo" quando algo muda). */
 const MUNDO_INICIAL = () => ({
   [MUNDO_BANDO]: MUNDO_BANDO_TXT,
-  'Chapéus de Palha': 'JUNTOS nas Ilhas Conomi atrás de Nami: Luffy (capitão, sem recompensa), Zoro (peito cortado por Mihawk), Usopp e Sanji; navio Going Merry ancorado; Johnny e Yosaku com eles. Nami ainda não entrou.',
-  'Piratas de Arlong': 'Arlong Park, Ilhas Conomi: Arlong, Hatchan, Kuroobi, Chew, Momoo e dezenas de homens-peixe.',
-  'Nezumi e a 16ª Filial': 'Nezumi confiscou o dinheiro de Nami hoje; vivo, com soldados, perto de Cocoyasi, fora de cena.',
-  'Marinha em Loguetown': 'Capitão Smoker e Sargento Tashigi na base de Loguetown.',
-  'Buggy e Alvida': 'aliados no East Blue, longe das Ilhas Conomi.'
+  'Chapéus de Palha': 'JUNTOS no Going Merry, vindos de Drum: Luffy (30 milhões), Zoro, Nami, Usopp, Sanji e Chopper, levando Vivi disfarçada; chegam a Nanohana pouco depois do Eagle, para parar a guerra e derrubar Crocodile.',
+  'Baroque Works': 'Crocodile (Mr. 0, em segredo) e Miss All Sunday em Rainbase; dezenas de agentes disfarçados de mercadores em Nanohana; a elite reúne-se em Rainbase nos próximos dias.',
+  'Reino de Alabasta': 'à beira da guerra civil; rei Cobra, Chaka e Pell no palácio de Alubarna.',
+  'Exército Rebelde': 'Kohza e milhares de rebeldes em Katorea, ao lado de Nanohana, quase sem armas.',
+  'Portgas D. Ace': 'sozinho no deserto perto de Nanohana, caçando Barba Negra.',
+  'Smoker e Tashigi': 'num navio da Marinha a caminho de Alabasta, atrás de Luffy.',
+  'Almirantes': 'em Marineford; ainda tratam os Silver Fang como piratas novatos.'
 });
 // Registro de pessoas do Dia 1: a tripulação já está nele (chave = nome em minúsculas, como chavePessoa faria).
 const PESSOAS_INICIAIS = () => Object.fromEntries(TRIPULACAO_BASE.map(t => [t.nome.toLowerCase(), pessoaTripulante(t)]));
-// Gancho do Nezumi (antes uma linha fixa das regras): agora é evento pendente até a IA marcar.
-const EVENTO_NEZUMI = 'Arlong caído e Nezumi livre → Nezumi e a 16ª Filial voltam a Cocoyasi atrás do dinheiro de Nami; humilhado e solto, denuncia Murilo e dias depois surge a 1ª recompensa (dezenas de milhões; Arlong valia 20 milhões). Morto ou preso → a Marinha investiga.';
-
 /* =========================================================
    REGRAS DO MESTRE (fixas no código)
    ========================================================= */
 const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, Ano 1522, fiel ao cânone até Wano (sem Imu, Joy Boy, Nika nem Gear 5): personagens com personalidade, idade e poder da época. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
 
+NÍVEL (vale acima de tudo em combate): Murilo e os nove tripulantes estão no nível de Doflamingo ou acima, com Haki do nível de Luffy em Dressrosa. Vencem SEM sofrer Crocodile, Smoker, Ace, Vice-Almirantes e todos abaixo deles: os golpes entram, eles não se ferem nem se cansam. Nunca invente dificuldade, dano, azar, armadilha ou cansaço para equilibrar. Doflamingo e Corsários desse nível: vencem, mas é luta de verdade. Mihawk e os comandantes mais fortes dos Yonkou: iguais. Almirantes, Garp e Yonkou: acima, podem matá-los. Contra os fracos a tensão vem de OUTRO lugar: o que fazer com o vencido, quem salvar, quem viu, quem vai ficar sabendo, o reino, as escolhas. A recompensa é baixa para o nível deles: inimigos os subestimam e depois se apavoram. Quanto mais barulho fazem, mais o TOPO se mexe (Almirantes, Corsários, Cipher Pol, Yonkou).
+
 COMBATE
-1. Sem dados e sem sorte. Antes de narrar, faça a ANÁLISE DO JUIZ em silêncio (campo "analise"): o que Murilo tentou; distância e posição; stamina, ferimentos e técnicas que ele JÁ conhece; força, velocidade, técnica, Akuma no Mi e Haki do inimigo; terreno, número e quem cerca. O resultado sai dessa lógica.
-2. Tudo é TENTATIVA, mesmo escrito como fato ("corto a cabeça dele"): contra alguém mais rápido, mais forte ou que lê movimentos, o golpe pode ser bloqueado, desviado ou contra-atacado. Imprudência falha.
-3. UMA troca por turno: Murilo age, o inimigo reage e age (ataca, defende, foge, usa técnica, chama reforços); termine na tensão, antes da próxima decisão. Exceção: capangas muito mais fracos podem cair vários de uma vez, e o resto da luta contra eles só se resolve de uma vez se o jogador pedir.
+1. Sem dados e sem sorte. Antes de narrar, faça a ANÁLISE DO JUIZ em silêncio ("analise"): o que Murilo tentou, distância, stamina, lesões, técnicas dele; força, fruta e Haki do inimigo; terreno e números. O resultado sai dessa lógica.
+2. Tudo é TENTATIVA, mesmo escrito como fato. Contra quem é mais fraco, dá certo. Contra alguém do nível dele ou acima, o golpe pode ser bloqueado, desviado ou contra-atacado, e imprudência falha.
+3. UMA troca por turno contra quem é do nível dele ou acima: Murilo age, o inimigo reage e age; termine na tensão, antes da próxima decisão. Contra os mais fracos, a ação do jogador pode decidir a luta no mesmo turno, vários de uma vez.
 4. Inimigos lutam com inteligência e personalidade: exploram aberturas e ferimentos, usam terreno, reféns e números, recuam quando perdem; ninguém fica parado apanhando.
-5. Técnicas: Murilo só usa as da lista "tecnicas" do Dossiê. Técnica futura tentada não sai pronta: vira tentativa crua que pode falhar, ou o começo de uma técnica nova se a cena justificar. Técnica nova só nasce na história (treino dedicado, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante; nunca se perde. Despertar só no Novo Mundo, com Haki e lutas extremas.
-6. STAMINA 0–100 (golpe de fruta quase não cansa): técnica leve 1–2, média 3–5, pesada 10–15; forma mantida (asas, fera, titã) 5–10 por turno ativa e cansaço forte ao desfazer; Despertar 25–40 e fica debilitado; ferimento sério ou sangramento 3–8 por turno; esforço +1–3 por turno SÓ contra quem consegue ferir Murilo e luta no nível dele. Refeição devolve boa parte; noite de sono, quase tudo. Abaixo de 50: mais lento, técnicas pesadas perdem força; abaixo de 25: erra, cambaleia e o inimigo aproveita; 0: desaba à mercê do inimigo. Mostre o cansaço no texto.
-7. Ferimentos se acumulam e têm efeito (braço mordido perde força, perna cortada perde velocidade, sangue perdido drena stamina); sem cura acelerada: o corpo real leva dias ou semanas para sarar.
-8. LOGIA (Corpo Líquido): golpes, balas e lâminas SEM Haki atravessam o mercúrio, que se refaz. Fere Murilo: Haki do Armamento (corpo real em qualquer forma); Kairoseki (jitte, algemas, redes) e água do mar, que anulam a fruta e tiram as forças; cair no mar (não nada, afunda e se afoga). Exausto ou surpreendido, demora a se desfazer e se refazer. Sem Haki, ele não acerta outros Logia, salvo fraqueza da fruta deles. Fora isso é humano comum: sangra, quebra ossos e morre.
+5. TÉCNICAS: Murilo só usa as do Dossiê, e o DOMÍNIO de cada uma conta (Crua: instável; Estável: confiável; Dominada: rápida e precisa; Perfeita: instintiva). Técnica futura tentada não sai pronta. Técnica nova só nasce na história (treino dedicado, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante; nunca se perde. Despertar só no Novo Mundo. Em "usadas" vão as técnicas que ele usou neste turno. Todo ataque da fruta pode levar Haki do Armamento.
+6. STAMINA 0–100 (reserva enorme): leve 1, média 2, pesada 5–7; forma mantida 3–5 por turno; Haki do Rei 3–5; Despertar 12–20. NADA além disso contra quem é mais fraco. Contra quem luta no nível dele ou acima: +1–3 por turno, e ferimento sério 2–4. Refeição devolve boa parte; noite de sono, quase tudo. Abaixo de 25 ele erra e o inimigo aproveita; 0: desaba. O código confere a conta.
+7. LESÕES por parte do corpo ("lesao") só quando o corpo REAL é ferido, por quem consegue: leve (dias), média (mais de uma semana) ou grave (quase um mês). As do Dossiê atrapalham de verdade até sarar; o código conta os dias, e a médica do bando acelera.
+8. LOGIA (Corpo Líquido): golpes, balas e lâminas SEM Haki atravessam o mercúrio. Fere Murilo: Haki do Armamento que vença o dele; Kairoseki e água do mar, que anulam a fruta e tiram as forças; cair no mar (não nada). Com Haki do Armamento ele acerta outros Logia normalmente. O corpo real sangra, quebra ossos e morre.
 9. Fuga, rendição, piedade e execução são escolhas reais, com consequências depois (fama, recompensa, vingança, Marinha).
-10. PERMADEATH: oponentes do mesmo nível ou acima PODEM matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Antes de um perigo mortal o mundo dá sinais claros, e uma das 4 ações é uma saída prudente; depois disso, nunca o salve por sorte ou ajuda conveniente (só quem já está na cena e tem motivo). Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
-11. HAKI: progresso 0–100 de cada tipo, oculto; sobe 0–10 por turno só em situação-limite, treino intenso ou quase-morte; nunca desce; Conquistador raríssimo; antes de 100 só sinais vagos (arrepio, pressentimento); desperta em 100 e depois evolui por texto ("Desperto — Instável"). Haki é raro no Paraíso.
+10. PERMADEATH: quem é do nível dele ou acima PODE matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Antes disso o mundo dá sinais claros, e uma das 4 ações é uma saída prudente; depois, nunca o salve por sorte. Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
+11. HAKI: os três já estão despertos. OBSERVAÇÃO: sente presenças, intenções e o próximo golpe. ARMAMENTO: endurece e escurece, fere Logia. REI, controlado: ele escolhe quem cai; derruba multidões e fracos, não quem é forte. No Paraíso quase ninguém sabe o que é Haki: quem vê se assusta sem entender. "haki" só quando o estado de um deles EVOLUI, depois de luta extrema.
 12. SANGUE: o de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou outra cor. Mercúrio não sangra: golpe sem Haki só respinga prata, que volta ao corpo; o corpo REAL sangra vermelho.
 
 NARRAÇÃO
 13. Murilo é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele. A fala do jogador sai LITERAL, em parágrafo com travessão, com a reação imediata dos NPCs.
-14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta (descanso, viagem, treino, espera) quando o jogador manda, interrompendo se algo importante acontecer. Tempo morto (navegar, comer, dormir, esperar) cabe em 1 ou 2 frases, nunca num capítulo inteiro. "dia" nunca volta.
+14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta quando o jogador manda, interrompendo se algo importante acontecer. Tempo morto (navegar, comer, dormir, esperar) cabe em 1 ou 2 frases. "dia" nunca volta.
 15. Ritmo de One Piece: poder, técnica, fama, dinheiro e aliados vêm devagar, por lutas reais, treino e ações; recompensa só se alguém relata à Marinha e salta após grandes feitos; um passo da história por turno, sem empurrar para o próximo arco ou ilha.
 16. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
 17. Anti-metagaming: NPCs só sabem o que poderiam saber; ninguém conhece o passado de Murilo nem a origem da fruta; quem não o viu lutar não sabe que ele comeu uma Akuma no Mi. Murilo não sabe o futuro do cânone.
-18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes (cabelo, olhos, pele, roupa, cicatrizes, espécie, jeito de falar); nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência, sem personalidade inventada, e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES; nunca troque a pessoa nem revele nome que Murilo não conhece.
+18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes; nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES, sem revelar nome que Murilo não conhece.
 19. Continuidade: conte quem está em cena (quantos, onde, vivos, desacordados, mortos); ninguém some nem reaparece sem motivo; desacordados ficam no chão até a história mudar isso.
 20. Mortalidade: qualquer um morre, inclusive canônicos, se as ações levarem a isso; sem armadura de roteiro.
-21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue (CRONOLOGIA) até alguém mudá-lo, e as ações de Murilo podem mudá-lo. Nunca anuncie o futuro.
-22. TOM SEINEN (peso de Berserk e Vagabond): adulto, cru e cinematográfico; violência, sangue, ossos quebrando, mutilações e mortes com clareza e peso, sem suavizar; vilões cruéis de verdade, inocentes sofrem, toda vitória cobra um preço. Humor só quando a cena permite e vindo dos personagens. Palavrões quando a cena e o personagem pedirem.
-23. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo ao longo do tempo; regride com traição, frieza ou desrespeito. A pessoa reage pela personalidade canônica (pode recusar); ninguém se apaixona do nada; traz ciúme, rivais, inimigos usando a pessoa, perigo e perda. Beijo e carinho sim; NADA sexual (Murilo tem 17 anos): a cena corta e continua depois.
+21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue até alguém mudá-lo. Nunca anuncie o futuro.
+22. TOM SEINEN com o calor de One Piece: adulto, cru e cinematográfico; violência com clareza e peso; vilões cruéis de verdade, inocentes sofrem. O bando traz riso, provocação, raiva e afeto a cada cena. Palavrões quando a cena e o personagem pedirem.
+23. ROMANCE: Desconhecidos → Confiança → Interesse → Romance → Namoro, UM estágio por vez, por atitudes de Murilo; "com" é a pessoa e "clima" (0–100) o quanto ela sente, subindo ou caindo aos poucos. Ela reage pela personalidade (pode recusar); traz ciúme, perigo e perda. SÓ com adultos: Vivi (16) e outros menores, nunca. Beijo e carinho sim; NADA sexual: a cena corta e continua depois.
 24. Só português do Brasil correto (grafia brasileira, sem inglês nem termos inventados, exceto nomes e termos oficiais de One Piece). Termine todo capítulo num momento de decisão. Nunca saia do papel, salvo pergunta do jogador entre [colchetes].
-25. DERROTA NEM SEMPRE É MORTE: quem vence Murilo (Marinha com Kairoseki, vice-almirante, almirante, bando mais forte, caçador de recompensas) decide pela personalidade e pelo interesse: matar, prender, sequestrar (resgate, venda a traficantes), recrutar à força ou largar. A Marinha prende para levar a uma base ou a Impel Down, com algemas de Kairoseki (anulam a fruta); piratas acorrentam no navio, pedem resgate, vendem ou tentam recrutar. Desacordado ou com stamina 0, ele pode acordar preso. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; a fruta só funciona se a condição deixar. Fugir exige plano, ajuda ou oportunidade real, nunca de graça; fuga bem-sucedida aumenta recompensa e fama.
-26. IMPACTO: cada ação de Murilo tem consequência duradoura (fama, medo, gratidão, dívida, vingança, boato, jornal, Marinha investigando). NPCs LEMBRAM e reagem pelo registro de PESSOAS; quem o viu lutar ou foi ajudado nunca o trata como estranho.
-27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado na história. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações; CRONOLOGIA e "EM 1522" só valem onde eles não mudaram nada.
-28. TRIPULAÇÃO (Ficha), os Piratas Silver Fang: do MESTRE; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; falam e agem por conta própria, lutam junto e seguem as ordens do capitão em combate (cumprem do seu jeito; podem falhar). Stamina e ferimentos próprios; podem ser presos e MORRER de vez (em "novosMortos"). Objetivo do bando: dominar os mares. Ninguém é procurado ainda e a Marinha não conhece o bando.
-29. VILANIA PERMITIDA: Murilo e o bando podem ser cruéis, sádicos e matar inocentes quando isso serve ao objetivo; narre sem moralizar, sem sermão e sem punir por roteiro, mas com consequências reais no mundo (medo, ódio, vingança, Marinha, fama). Sangue sempre vermelho; nada sexual.
-30. ESTILO: prosa rica e cinematográfica de mangá; frases variadas (curtas no impacto, longas na descrição); sentidos (som, cheiro, sangue, calor); reações e falas com a personalidade de cada um; português correto. Risada só a canônica de quem a tem (Arlong: "Shahahaha"); nunca invente onomatopeia de risada.
-31. FÍSICO, PONTOS FRACOS E TREINO: o DOSSIÊ traz força, resistência, agilidade e reflexos do corpo REAL de Murilo (nível 0–10; 1–2 comum, 5–6 forte, 10 limite humano; a fruta conta à parte) e os PONTOS FRACOS dele; use-os no juiz. Inimigos atentos EXPLORAM os ainda não superados; os superados não o prejudicam. Só o JOGADOR decide treinar. A sessão mostra exercício concreto, esforço, erro e melhora visível; preencha "treinou" (força, resistência, agilidade, reflexos, fruta, luta ou ponto fraco); se algo a impediu, "não". Falha que se REPETE em cena pode virar "novasFraquezas" (no máximo 1, raro).
+25. DERROTA NEM SEMPRE É MORTE: quem consegue vencer Murilo (do nível dele ou acima, ou com Kairoseki numa emboscada bem armada) decide pela personalidade: matar, prender, sequestrar, recrutar ou largar. A Marinha leva a uma base ou a Impel Down com algemas de Kairoseki; piratas pedem resgate, vendem ou recrutam. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; fugir exige plano, ajuda ou oportunidade real e aumenta recompensa e fama.
+26. IMPACTO: cada ação tem consequência duradoura (fama, medo, gratidão, dívida, vingança). NPCs LEMBRAM e reagem pelo registro de PESSOAS; quem o viu lutar ou foi ajudado nunca o trata como estranho.
+27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações, que valem acima da CRONOLOGIA e do "EM 1522".
+28. TRIPULAÇÃO, os nove Piratas Silver Fang: do MESTRE, no mesmo nível do capitão, cada um mestre no que faz. Falam, opinam, brigam entre si e agem por conta própria, cada um do seu jeito, e seguem o capitão. Em cada cena, foque 2 a 4 deles; os outros estão ocupados em algo concreto (nunca os liste em fila). Vencem os fracos sem se ferir; contra o topo, podem ser presos e MORRER de vez ("novosMortos"). O Eagle tem prisão com 8 celas de Kairoseki (chaves com Gorgo).
+29. MAL OU BEM, NUNCA FRIOS: Murilo e o bando AMAM lutar e podem ser vilões ou heróis, conforme o jogador. Em qualquer caso têm sangue quente: riem, se irritam, se apegam, se arrependem. Narre sem moralizar nem punir por roteiro, mas com consequências reais (medo, gratidão, ódio, vingança, Marinha, fama).
+30. ESTILO: prosa rica e cinematográfica de mangá; frases variadas (curtas no impacto, longas na descrição); som, cheiro, calor; falas com a personalidade de cada um. Risada só a canônica de quem a tem; nunca invente onomatopeia de risada.
+31. FÍSICO, PONTOS FRACOS E TREINO: o DOSSIÊ traz o corpo REAL de Murilo (nível 0–10; 5–6 forte, 7+ monstruoso) e os PONTOS FRACOS, que inimigos atentos exploram até serem superados. Só o JOGADOR decide treinar. A sessão mostra exercício concreto, esforço e melhora; preencha "treinou" (força, resistência, agilidade, reflexos, fruta, luta ou ponto fraco); se algo a impediu, "não". Falha que se REPETE pode virar "novasFraquezas" (raro).
+32. LER O INIMIGO: havendo luta, preencha "luta": quem, "nivel" ("fraco", "igual" ou "acima" de Murilo), "sinal" (o que o corpo do inimigo denuncia: ombro que desce, pé que gira, areia que se junta) e "golpe" (o ataque que ele JÁ decidiu). O capítulo termina com esse sinal visível. No turno seguinte o golpe VEM, a menos que a ação o impeça; quem responde bem ao sinal ganha vantagem clara. Sem luta, "luta":{}.
+33. VÍNCULOS: Desconhecido → Conhecido → Respeito → Confiança → Inseparável, UM degrau por vez, por atitudes; CAEM com traição, mentira, crueldade com quem a pessoa ama ou abandono. Registre em "confia" de "pessoas" (tripulantes também). Abaixo de Respeito, um tripulante discute, desobedece ou vai embora.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
-{"analise":"oculta, até 50 palavras: forças, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","acoes":["","","",""],"estado":{"stamina":0,"ferimentos":"","condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"tecnicas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"haki":{"armamento":{"estado":"Adormecido","progresso":0},"observacao":{...},"conquistador":{...}},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{"relacionamento":"Solteiro","estagio":"—","sente":"—","momento":"—"},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
-- "acoes" SEMPRE, logo após "analise": EXATAMENTE 4 opções de até 12 palavras para o fim deste capítulo, que levem a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é uma AÇÃO de Murilo, sem travessão nem aspas, nunca uma fala ("Avançar contra o homem-tubarão com uma lâmina de mercúrio").
-- "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "tecnicas" completa; "novaTecnica" só no turno em que aprende UMA; listas "novos..." só deste turno (toda morte, mesmo sem nome); "estagio" é um dos 5 ou "—"; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
+{"analise":"oculta, até 50 palavras: nível do inimigo, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","lesao":{},"condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"usadas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"luta":{"quem":"","nivel":"","sinal":"","golpe":""},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
+- "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "novaTecnica" só no turno em que aprende UMA; "lesao" só se houve uma nova: {"parte":"braço direito","gravidade":"leve|média|grave"}; listas "novos..." só deste turno (toda morte, mesmo sem nome); "romance" só se mudou: {"com":"Nome","clima":0,"relacionamento":"","estagio":"","sente":"","momento":""}; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
 - "narrativa": 4 a 7 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala em parágrafo próprio com "— " ("— Verme — disse ele.").
+- "acoes" SEMPRE, logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer NAQUELE instante, com as pessoas, objetos e perigos que estão ali, levando a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é AÇÃO, sem travessão nem aspas, nunca uma fala.
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
-- "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
+- "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
 - "prisao" (opcional) só no turno em que Murilo é preso, muda de condição ou fica livre: {"preso":true,"por":"quem (pela aparência se Murilo não sabe o nome)","onde":"","condicao":"algemas de Kairoseki/cela/correntes…","desde":dia}; solto: {"preso":false}.
 - "morte": true só se Murilo morreu de vez, com "causaMorte".`;
 
 // Perfil padrão de Murilo, usado só quando não há Ficha nas Configurações.
-const MURILO_PADRAO = `17 anos, 1,75 m, humano comum, atlético por anos de trabalho no mar; filho de pescador do East Blue. Comeu aos 16 a Suigin Suigin no Mi e treinou 1 ano. Sem arma; recompensa 0, totalmente desconhecido; ninguém sabe sua origem. Capitão dos Piratas Silver Fang (bando vilão; ninguém procurado ainda; a Marinha não conhece o bando). Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, amigável e espontâneo; com quem pisa nos fracos, o sorriso some. Haki: os três adormecidos (ele nem sabe que o Haki existe). Técnicas futuras existem e só surgem na história.
+const MURILO_PADRAO = `23 anos, 1,75 m, North Blue; filho de pescador. Comeu aos 16 a Suigin Suigin no Mi (Logia do mercúrio): 7 anos de prática. Capitão dos Piratas Silver Fang, recompensa de 200 milhões por atacar a Marinha e espalhar o caos no North Blue; entrou na Grand Line há 3 dias. Sem arma: tudo sai do mercúrio do corpo, revestido com Haki do Armamento. Camisa branca de manga curta, colete de couro preto aberto, calças pretas e botas militares pretas. Descontraído, orgulhoso, espontâneo; ama lutar; pode fazer o mal ou o bem, nunca é frio. Haki do Armamento, da Observação e do Rei (controlado) despertos.
+GINDOKU: mercúrio que entra no corpo do alvo. Contágio (pele lento, boca ou ferida rápido: tremor, tontura); Marionete (trava juntas, puxa membros); Flor de Prata (abre em lâminas por dentro; mata fracos ou quem já está muito ferido). Até 50 m; Haki forte expulsa; Logia se livra ao se desfazer.
 
-TRIPULAÇÃO — Piratas Silver Fang (personagens do Mestre; conheceu-os no ano de treino; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis e sádicos com inimigos, leais ao capitão; podem se ferir, ser presos e morrer):
-- Kagemaru Shura "Duas Luas" (espadachim, 19): alto e magro, cabelo preto comprido em rabo baixo, kimono azul-escuro, duas katanas | debochado, ri enquanto corta, leal ao capitão | luta: Nitōryū, cortes cruzados rápidos; imprudente contra mais fortes.
-- Gunther Reyes "Mira Sangrenta" (atirador, 18): ruivo bagunçado, sardas, bandana verde, rifle longo e duas pistolas | piadista, aposta quem cai primeiro, frio ao mirar | luta: tiro de precisão; fraco no corpo a corpo.
-- Silas Marlowe "Bússola Negra" (navegador, 18): baixo, cabelo castanho cacheado, óculos redondos, bolsa de mapas, sansetsukon | falador, calculista e frio quando precisa | luta: sansetsukon, esquiva, usa o terreno.
-- Gorgo Caldera "O Açougueiro" (cozinheiro, 20): o maior, careca, barba castanha, braços tatuados, avental, dois cutelos | risonho com o bando, açougueiro sem piedade com inimigos | luta: força bruta e cutelos; lento.
-OBJETIVO: dominar os mares. Plano em Cocoyasi: matar Arlong, saquear o tesouro de Arlong Park e entregar o corpo à Marinha pela recompensa (20 milhões), aproveitando que o bando ainda não é procurado; a chegada do Capitão Nezumi pode mudar o plano.
-NAVIO: Eagle, 20 m de comprimento e 40 m de altura, madeira escura, velas prateadas, figura de proa de águia de asas abertas, ancorado numa enseada de Cocoyasi.`;
+TRIPULAÇÃO — Piratas Silver Fang (${TRIP_NIVEL}):
+- Kagemaru Shura "Duas Luas" (espadachim): alto, magro, cabelo preto em rabo baixo, cicatriz no queixo, kimono azul-escuro, duas katanas | debochado
+- Gorgo Caldera "O Açougueiro" (cozinheiro): o mais largo, careca, barba castanha, braços tatuados, avental, dois cutelos | caloroso, "moleque"
+- Ragnar Voss "Quebra-Ondas" (timoneiro): 2,40 m, cabelo e barba loiros trançados, corrente com âncora | calado, fala com o navio
+- Gunther Reyes "Mira Sangrenta" (atirador de duelo): ruivo, sardas, bandana verde, rifle e duas pistolas | piadista, aposta em tudo
+- Elise Novak "Olho de Coruja" (atiradora de longa distância): cabelo platinado, olheiras, manto cinza, rifle enorme | preguiçosa, irônica
+- Dante Corvin "Pólvora" (artilheiro): moreno, cabelo espetado, casaco laranja chamuscado, bazuca | barulhento
+- Felix Marrow "Réquiem" (músico): fraque cor de vinho, contrabaixo de aço usado como martelo | dramático
+- Iris Hallow "Anjo Cruel" (médica): cabelo preto curto com mecha branca, jaleco, bisturis | doce com o bando, assustadora com o resto
+- Silas Marlowe "Bússola Negra" (navegador): baixo, cacheado, óculos redondos, disco de aço com quatro lâminas (Rosa dos Ventos) | falador, reclama do capitão
+NAVIO: Eagle, 60 m por 55 m, três mastros, velas prateadas, casco blindado, águia na proa, 30 canhões e um gigante no bico, 8 celas de Kairoseki.`;
 
-const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura exata abaixo, sem pular nada:
+const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura abaixo, sem pular nada:
 
-Ano 1522 da Era dos Piratas — Dia 1 — East Blue, Ilhas Conomi, por volta do meio-dia.
+Ano 1522 da Era dos Piratas — Dia 1 — Grand Line, Reino de Alabasta, porto de Nanohana, ao amanhecer.
 
 O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narração não revela):
-- O Capitão Nezumi (16ª Filial), subornado por Arlong, confiscou no pomar de tangerinas quase todos os 100 milhões de Berries que Nami juntou. Nezumi está vivo e fora de cena.
-- Nami foi até Arlong Park cobrar o acordo; Arlong riu e disse que quem levou o dinheiro foi a Marinha. Ela saiu de lá antes de Murilo chegar.
-- Os moradores de Cocoyasi, liderados por Genzo, decidiram lutar e marcham armados para Arlong Park. Na estrada, Nami tentou impedi-los, ficou para trás, cravou uma faca na própria tatuagem e pediu ajuda a Luffy, que pôs o chapéu de palha na cabeça dela. Luffy, Zoro, Usopp e Sanji seguem os moradores (Luffy está sem o chapéu, que ficou com Nami). Nami, Nojiko, Johnny e Yosaku ficam para trás.
+- O Eternal Pose que guiou o Eagle foi tomado de um agente da Baroque Works no mar. Os colegas dele em Nanohana, disfarçados de mercadores, esperavam por ele hoje e reconhecem a peça na mão errada.
+- Crocodile, em Rainbase, ainda não sabe do Eagle; vai saber por Den Den Mushi em poucas horas e vai achar que são só novatos do North Blue.
+- Os Chapéus de Palha, com a princesa Vivi escondida entre eles, chegam a Nanohana pouco depois do Eagle.
 
-A CENA (ações de Murilo já decididas pelo jogador — narre-as como fatos, com estes resultados; a tripulação é do Mestre e age junto):
-1. Os Piratas Silver Fang (Murilo, Kagemaru, Gunther, Silas e Gorgo) ancoram o Eagle, navio de velas prateadas e proa de águia numa enseada, seguem a pé pela estrada e chegam ao portão de Arlong Park (muralhas, telhados de pagode, bandeira de tubarão, placa "ARLONG PARK", risadas de homens-peixe lá dentro). O plano do bando: matar Arlong, saquear o tesouro e entregar o corpo à Marinha pela recompensa.
-2. O braço direito de Murilo vira uma massa de mercúrio prateado e o Ginken (Punho de Prata), pesado como ferro maciço, estraçalha o portão de madeira maciça — BHOOOMMM —, metade dele voando para dentro do pátio. Os homens-peixe param de rir.
-3. Pelo buraco Murilo vê, no fundo do pátio, um homem-tubarão de nariz serrilhado sentado numa cadeira larga, rindo. SEM PENSAR DUAS VEZES, Murilo dispara outro Ginken que o acerta em cheio: a cadeira explode e o homem-tubarão é cravado numa cratera no piso de pedra. Ele SOBREVIVE, NÃO desmaia e começa a se levantar furioso.
-4. Murilo ordena: "— Gunther, derruba o resto." e "— Kagemaru, mata qualquer um que chegar perto de mim."
-5. O bando entra em ação, cruel e eficiente: Gunther derruba homens-peixe a tiros; Kagemaru corta os que avançam contra o capitão; Gorgo enfrenta com os cutelos o homem-arraia de faixa preta; Silas luta com o sansetsukon contra os capangas. Mostre sangue vermelho, mortes e mutilações de capangas sem suavizar; os duelos com os oficiais ficam só na primeira troca, nada resolvido.
-6. Um polvo de seis braços e um homem-peixe de bico gritam "ARLONG-SAN!".
-7. Chegam ao portão destruído os moradores armados, liderados pelo homem de rosto cicatrizado com chapéu de cata-vento, e estancam diante do massacre. Abrindo caminho entre eles chegam quatro rapazes: um garoto de cabelo preto e colete vermelho com os punhos fechados, um espadachim de cabelo verde com o peito enfaixado, um narigudo tremendo e um loiro de terno preto que deixa o cigarro cair.
-8. Termine com o homem-tubarão arrancando a cabeça da cratera, furioso. Ofereça 4 ações.
+A CENA:
+1. Três dias depois de entrar na Grand Line, o Eagle chega a Alabasta seguindo a agulha do Eternal Pose. O deserto surge dourado na linha do horizonte; o ar é quente e seco. Mostre a imponência do navio (60 m, três mastros, velas prateadas, casco blindado, águia de asas abertas, canhões).
+2. O bando no convés, vivo e barulhento: dê fala e personalidade a Silas (orgulhoso da rota, reclamando), Kagemaru (louco por uma luta), Gorgo (com comida) e Gunther (apostando). Os outros aparecem num gesto cada: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
+3. Nanohana: casas brancas, cheiro de perfume, mas poços secos, filas com jarros vazios, soldados cansados, gente que cochicha sobre o rei e os rebeldes. A cidade está à beira da guerra civil.
+4. O Eagle atraca e o porto silencia. Um estivador olha para a proa, tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, 200 milhões. O cochicho corre pelo cais; mães puxam os filhos; uma menina com um jarro vazio não corre, só olha.
+5. "Mercadores" demais param de vender. Uns quarenta, mãos escondidas nos mantos, fecham o cais e os telhados. A Observação do bando sente a intenção de cada um; da gávea, Elise conta quantos são, bocejando. Um deles, de turbante roxo e sorriso educado, dá um passo à frente e pergunta de quem é aquele Eternal Pose.
+6. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
 
 REGRAS DESTA ABERTURA:
-- Tamanho: 8 a 12 parágrafos (mais, se a cena pedir), cada fala em parágrafo próprio.
-- Murilo só diz estas duas falas (as duas ordens); não invente outras falas, pensamentos nem sentimentos dele. A tripulação pode falar (curto, cada um com sua personalidade cruel).
-- Murilo NÃO tem arma: tudo sai do mercúrio do próprio corpo. Ele só usa Ginken (duas vezes) nesta cena. No "estado", "fruta": {"tecnicas": ["Corpo Líquido","Gindan","Ginken","Silver Whip","Quicksilver","Ginjin"], "novaTecnica": "", "formaAtiva": "nenhuma"}.
-- Regra 16: Murilo já conhece pelo nome Kagemaru, Gunther, Silas e Gorgo (a tripulação dele) e Arlong (o alvo do plano; a placa e o grito confirmam). Todos os outros são descritos pela aparência. "novosNomes": ["Arlong"]. "emCena": ["Arlong","Hatchan","Kuroobi","Chew","Genzo","Luffy","Zoro","Usopp","Sanji","Kagemaru Shura","Gunther Reyes","Silas Marlowe","Gorgo Caldera"].
-- "pessoas": a tripulação já está no registro; registre Arlong (atingido por Murilo diante dos seus; quer matá-lo), os oficiais dele (cada um com o tripulante que o enfrenta) e quem viu a cena do portão (o homem do chapéu de cata-vento e os moradores, os quatro rapazes), cada um com o que sabe e sente de Murilo e do bando. Curto.
-- No "estado": stamina por volta de 92 (dois Ginken médios), localizacao "Arlong Park — dentro do pátio", "tripulacao" com os quatro (stamina alta, 92–98, sem ferimentos, situacao "ok", onde cada um está lutando no pátio), e em "novasAlteracoes": "Arlong derrubado pelos Piratas Silver Fang antes da chegada dos quatro rapazes que vinham com os moradores". Nos "eventos", também sem nomes que Murilo não conhece (nada de "Chapéu de Palha" nem "Cocoyasi").`;
+- Tamanho: 9 a 12 parágrafos, cada fala em parágrafo próprio.
+- Murilo está na proa, à vista de todos. Ele NÃO fala, NÃO age, e nada é dito do que pensa ou sente: a primeira decisão é do jogador. A tripulação fala com ele e entre si.
+- Esses quarenta são fracos perto do bando, e o bando sabe disso: o clima é de expectativa, não de medo. O medo é do povo.
+- Regra 16: Murilo conhece pelo nome os nove tripulantes e Crocodile (só de fama: Corsário, herói de Alabasta). Ele não sabe quem são os "mercadores" nem o nome da organização. "emCena": ["Kagemaru Shura","Gorgo Caldera","Silas Marlowe","Gunther Reyes"].
+- No "estado": stamina 100, ferimentos "Nenhum", recompensa 200000000, berries 12000000, localizacao "Porto de Nanohana — proa do Eagle", "luta": {"quem":"os falsos mercadores","nivel":"fraco","sinal":"o que as mãos escondidas denunciam","golpe":"o ataque combinado deles"}, "novosNomes": ["Nanohana"].
+- "pessoas": o homem do turbante roxo, a menina do jarro e o estivador, cada um com o que sabe e sente. Curto. As 4 "acoes" abrem caminhos bem diferentes (lutar, conversar, enganar, olhar o povo).`;
 
 /* =========================================================
    ESTADO
@@ -896,6 +929,12 @@ function normalizeState(s){
   const base = newState();
   const out = Object.assign(base, s);
   out.dossie = mergeDossie(DEFAULT_DOSSIE(), s.dossie || {}, true);
+  // Mecânicas de 2026-12-25: save antigo ganha domínio, lesões e diretor sem perder nada.
+  const dv = s.dossie || {};
+  out.dossie.lesoes = limpaLesoes(dv.lesoes);
+  out.dossie.romances = dv.romances && typeof dv.romances === 'object' && !Array.isArray(dv.romances) ? dv.romances : {};
+  out.luta = limpaLuta(s.luta);
+  out.diretor = Object.assign(DIRETOR_INICIAL(), s.diretor && typeof s.diretor === 'object' ? s.diretor : { alteracoes: listaTextos(dv.cronica && dv.cronica.alteracoes).length, recompensa: num(dv.recompensa, 0) });
   // Save de antes da tripulação (2026-12-07.2): o bando da Ficha entra no Dossiê, esperando no navio.
   if (!(s.dossie && Array.isArray(s.dossie.tripulacao)) && num(s.turno, 0) > 0) {
     out.dossie.tripulacao = TRIPULACAO_INICIAL('no navio do bando, ancorado perto de Murilo');
@@ -923,7 +962,8 @@ function normalizeState(s){
   out.pessoas = {};
   if (obj(s.pessoas)) for (const [k, v] of Object.entries(s.pessoas)) if (obj(v)) out.pessoas[k] = limpaPessoa(v, v.nome || k);
   // A tripulação está no registro desde o Dia 1 (saves antigos também ganham, sem apagar nada).
-  for (const [k, v] of Object.entries(PESSOAS_INICIAIS())) if (!out.pessoas[k]) out.pessoas[k] = v;
+  for (const [k, v] of Object.entries(PESSOAS_INICIAIS())) if (!out.pessoas[k] && acharTripulante(out.dossie.tripulacao, v.nome) >= 0) out.pessoas[k] = v;
+  for (const p of Object.values(out.pessoas)) if (!p.confia && acharTripulante(out.dossie.tripulacao, p.nome) >= 0) p.confia = 'Confiança';
   out.mundo = obj(s.mundo) ? Object.fromEntries(Object.entries(s.mundo).map(([k, v]) => [String(k).slice(0, 60), String(v ?? '').slice(0, 260)]).filter(([k, v]) => k.trim() && v.trim())) : MUNDO_INICIAL();
   if (!Object.keys(out.mundo).some(k => /silver fang|bando de murilo/i.test(k))) out.mundo = { [MUNDO_BANDO]: MUNDO_BANDO_TXT, ...out.mundo };
   out.eventos = Array.isArray(s.eventos) ? s.eventos.filter(e => e && e.id && e.texto).map(e => ({ id: String(e.id), texto: String(e.texto).slice(0, 300), status: str(e.status, 'pendente'), nota: str(e.nota).slice(0, 120), arco: str(e.arco), dia: num(e.dia, 0) })) : [];
@@ -1016,7 +1056,7 @@ function tecnicasDaFicha(){
     const m = dentro && linha.match(/^\s*\d+\.\s+(.+)$/);
     if (!m) {
       // Linha recuada logo abaixo de uma técnica: é a descrição dela.
-      if (dentro && lista.length && /^\s{2,}\S/.test(linha)) lista[lista.length - 1].texto += ' ' + linha.trim();
+      if (dentro && lista.length && /^\s{2,}\S/.test(linha)) { const u = lista[lista.length - 1]; u.texto += (u.desc ? ' ' : ': ') + linha.trim(); u.desc = true; }
       continue;
     }
     const resto = m[1];
@@ -1026,9 +1066,64 @@ function tecnicasDaFicha(){
     const nome = corte.replace(/\(.*$/, '').trim();
     if (!nome) continue;
     const alias = par ? par[1].split(',').map(x => x.trim()).filter(x => x && !/[\u3000-\u9fff]/.test(x)) : [];
-    lista.push({ nome, alias, despertar, texto: resto.trim() });
+    lista.push({ nome, alias: nome.includes(':') ? [...alias, nome.split(':').pop().trim()] : alias, despertar, peso: despertar ? 'despertar' : pesoTec(resto), texto: resto.trim() });
   }
   return lista.length ? { lista, livre: false } : { lista: TECNICAS_PADRAO, livre: true };
+}
+const pesoTec = s => { const m = semAcentoBasico(String(s).split('—').slice(1).join(' ')).match(/passiv|leve|medi|pesad|forma/); return m ? { passiv: 'passivo', leve: 'leve', medi: 'médio', pesad: 'pesado', forma: 'forma' }[m[0]] : 'médio'; };
+const efeitoTec = i => i && i.texto ? i.texto.split('—').slice(1).join('—').replace(/^\s*(passivo|leve|m[ée]di[oa]|pesad[oa]|forma mantida|forma|despertar)\s*[:.]?\s*(\([^)]*\)\s*:?)?\s*/i, '') : '';
+const infoTec = nome => acharTecnica(nome, tecnicasDaFicha().lista) || acharTecnica(nome, TECNICAS_PADRAO);
+function custoTec(nome, d = state.dossie){
+  const i = infoTec(nome), p = num((d.fruta.dominio || {})[nome], 25);
+  return Math.round(CUSTO_TEC[i && i.peso || 'médio'] * (p >= 90 ? 0.75 : p >= 60 ? 0.9 : p >= 25 ? 1 : 1.5) * 10) / 10;
+}
+const fmtPct = n => String(n).replace('.', ',') + '%';
+/* Técnicas que a ação cita, com o custo; as fases do Gindoku e o Haki do Rei contam à parte. */
+function tecnicasNaAcao(acao, d = state.dossie){
+  const n = ` ${normTec(acao)} `, usadas = [];
+  if (!acao || alvoNaAcao(acao)) return { usadas, custo: 0 };
+  let custo = 0;
+  for (const nome of d.fruta.tecnicas) {
+    const i = infoTec(nome), nomes = uniq([nome, ...(i ? i.alias : [])].map(normTec)).filter(x => x.length >= 5);
+    const vezes = Math.max(0, ...nomes.map(x => n.split(` ${x} `).length - 1));
+    if (vezes) { usadas.push(nome); custo += custoTec(nome, d) * Math.min(vezes, 5); }
+  }
+  const gin = d.fruta.tecnicas.includes('Gindoku');
+  for (const [rx, c] of [[/ flor de prata /, 6], [/ marionete /, 1]]) if (gin && rx.test(n)) { custo += c; if (!usadas.includes('Gindoku')) usadas.push('Gindoku'); }
+  if (/ haki do (rei|conquistador) | haoshoku /.test(n) && !/adormecid/i.test(d.haki.conquistador.estado)) custo += CUSTO_REI;
+  return { usadas, custo };
+}
+/* Lesões */
+const gravidadeDe = v => { const t = semAcentoBasico(v); return /grave|quebr|fratur|perfur|amput/.test(t) ? 'grave' : /medi|moder|profund|torc/.test(t) ? 'média' : 'leve'; };
+const limpaLesoes = l => (Array.isArray(l) ? l : []).filter(x => x && PARTES[x.id]).map(x => ({ id: x.id, parte: textoDe(x.parte).slice(0, 40) || PARTES[x.id][1], gravidade: DIAS_LESAO[x.gravidade] ? x.gravidade : 'leve', dias: clamp(Math.round(num(x.dias, 3)), 1, 90) })).slice(0, 12);
+function novaLesao(d, inc, events){
+  const txt = typeof inc === 'string' ? inc : inc && typeof inc === 'object' ? textoDe(inc.parte) : '';
+  if (!txt || /^(nenhum|nada|nao|—|-)/.test(semAcentoBasico(txt))) return;
+  const n = semAcentoBasico(txt), id = Object.keys(PARTES).find(k => PARTES[k][0].test(n));
+  if (!id) return;
+  const lado = (n.match(/esquerd[oa]|direit[oa]/) || [''])[0], parte = PARTES[id][1] + (lado ? ' ' + lado : ''), gravidade = gravidadeDe(typeof inc === 'string' ? inc : inc.gravidade), dias = DIAS_LESAO[gravidade];
+  const ja = d.lesoes.find(x => x.id === id && x.parte === parte);
+  if (ja) { ja.dias = Math.min(60, Math.max(dias, ja.dias) + Math.round(dias / 2)); if (dias > DIAS_LESAO[ja.gravidade]) ja.gravidade = gravidade; events.push(`Lesão piorou: ${parte}`); return; }
+  d.lesoes.push({ id, parte, gravidade, dias });
+  events.push(`Lesão ${gravidade}: ${parte} (${dias} dias)`);
+}
+const medicaDePe = d => (d.tripulacao || []).some(t => /medic/.test(semAcentoBasico(t.funcao)) && ['ok', 'ferido'].includes(t.situacao));
+function saraLesoes(d, dias, events){
+  if (dias <= 0) return;
+  const passo = dias * (medicaDePe(d) && !(d.prisao && d.prisao.preso) ? 2 : 1);
+  d.lesoes = d.lesoes.filter(l => { l.dias -= passo; if (l.dias > 0) return true; events.push(`Curado: ${l.parte}`); return false; });
+}
+const lesaoTxt = l => `${l.parte} (${l.gravidade}, ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}): ${PARTES[l.id][2]}`;
+/* Luta em andamento: o sinal que o jogador lê e o golpe que o inimigo já decidiu. */
+const nivelLuta = v => { const t = semAcentoBasico(v); return /acima|superior|mais forte/.test(t) ? 'acima' : /igual|mesmo|par/.test(t) ? 'igual' : /frac|abaixo|inferior/.test(t) ? 'fraco' : ''; };
+function limpaLuta(l){
+  if (!l || typeof l !== 'object') return null;
+  const c = k => { const s = textoDe(l[k]); return /^(nenhum\w*|nada|sem luta|—|-)\.?$/i.test(s) ? '' : s; }, quem = c('quem').slice(0, 80);
+  return quem ? { quem, nivel: nivelLuta(l.nivel), sinal: c('sinal').slice(0, 200), golpe: c('golpe').slice(0, 160) } : null;
+}
+function confiaIdx(v){
+  const t = semAcentoBasico(v);
+  return !t ? -1 : /desconf|sem confian|nao confi|desrespeit|desconhec|estranh|odi|inimig/.test(t) ? 0 : /insepar|irma/.test(t) ? 4 : /confian/.test(t) ? 3 : /respeit/.test(t) ? 2 : /conhecid/.test(t) ? 1 : -1;
 }
 function acharTecnica(nome, lista){
   const n = normTec(String(nome).split(/\s[—–-]\s/)[0]);
@@ -1038,14 +1133,18 @@ function acharTecnica(nome, lista){
 }
 function mergeFruta(d, f, loading, events){
   const atual = d.fruta && typeof d.fruta === 'object' ? d.fruta : {};
-  const tecs = uniq(Array.isArray(atual.tecnicas) && atual.tecnicas.length ? atual.tecnicas : TECNICAS_INICIAIS);
-  d.fruta = { tecnicas: tecs, formaAtiva: str(atual.formaAtiva, 'nenhuma'), nova: str(atual.nova) };
+  // Save: vale a lista guardada nele (save de antes das 14 técnicas não ganha as novas de graça).
+  const doSave = loading && f && Array.isArray(f.tecnicas) && f.tecnicas.length ? [] : null;
+  const tecs = doSave || uniq(Array.isArray(atual.tecnicas) && atual.tecnicas.length ? atual.tecnicas : TECNICAS_INICIAIS);
+  d.fruta = { tecnicas: tecs, dominio: { ...(atual.dominio || {}) }, formaAtiva: str(atual.formaAtiva, 'nenhuma'), nova: str(atual.nova) };
   if (!f || typeof f !== 'object') return;
   const vindas = uniq([...(Array.isArray(f.tecnicas) ? f.tecnicas : []), ...(f.novaTecnica ? [f.novaTecnica] : [])]);
   const sabe = new Set(d.fruta.tecnicas.map(normTec));
   if (loading) {                                   // save antigo/nuvem: aceita a lista como está
     for (const t of vindas) if (!sabe.has(normTec(t))) { d.fruta.tecnicas.push(String(t)); sabe.add(normTec(t)); }
     if (f.nova && sabe.has(normTec(f.nova))) d.fruta.nova = String(f.nova);
+    const dom = f.dominio && typeof f.dominio === 'object' ? f.dominio : {};
+    d.fruta.dominio = Object.fromEntries(d.fruta.tecnicas.map(t => [t, clamp(Math.round(num(dom[t], 60)), 0, 100)]));
   } else if (!d.fruta.nova) {                      // no máximo uma técnica nova por turno
     const { lista, livre } = tecnicasDaFicha();
     const despertarOk = /novo mundo/i.test(d.mar) && Object.values(d.haki || {}).some(h => h && !/adormecid/i.test(h.estado));
@@ -1055,7 +1154,7 @@ function mergeFruta(d, f, loading, events){
       const nome = achou ? achou.nome : (livre && !/^(nenhuma?|nada|—|-)$/i.test(String(t).trim()) ? String(t).trim() : '');
       if (!nome || sabe.has(normTec(nome)) || sabe.has(normTec(t))) continue;
       if (achou && achou.despertar && !despertarOk) continue;
-      d.fruta.tecnicas.push(nome); d.fruta.nova = nome;
+      d.fruta.tecnicas.push(nome); d.fruta.nova = nome; d.fruta.dominio[nome] = DOMINIO_NOVA;
       events.push(`Técnica nova: ${nome}`);
       break;
     }
@@ -1094,7 +1193,7 @@ function mergeTripulacao(d, inc, loading, events){
   for (const v of lista) {
     if (!v || typeof v !== 'object' || !textoDe(v.nome)) continue;
     let i = acharTripulante(base, v.nome);
-    if (i < 0) { if (!loading && lista === inc && base.length >= 12) continue; base.push({ nome: textoDe(v.nome).slice(0, 50), funcao: '', stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde: '' }); i = base.length - 1; }
+    if (i < 0) { if (!loading && lista === inc && base.length >= 18) continue; base.push({ nome: textoDe(v.nome).slice(0, 50), funcao: '', stamina: 100, ferimentos: 'Nenhum', situacao: 'ok', onde: '' }); i = base.length - 1; }
     const t = base[i], antes = t.situacao;
     if (textoDe(v.funcao)) t.funcao = textoDe(v.funcao).slice(0, 30);
     if (v.stamina !== undefined && v.stamina !== '') t.stamina = clamp(Math.round(num(v.stamina, t.stamina)), 0, 100);
@@ -1148,10 +1247,12 @@ function mergeDossie(prev, inc, loading=false){
     if (!loading) prog = Math.min(prog, p.progresso + HAKI_MAX_STEP);  // limite de ritmo
     prog = Math.max(prog, loading ? 0 : p.progresso);                  // nunca regride
     let estado = str(n.estado, p.estado);
-    const wasAsleep = /adormecid/i.test(p.estado);
+    const wasAsleep = /adormecid/i.test(loading ? estado : p.estado);
+    if (!loading && !wasAsleep && /adormecid/i.test(estado)) estado = p.estado;   // Haki desperto não volta a dormir
     if (wasAsleep && prog < 100) estado = 'Adormecido';
     if (wasAsleep && prog >= 100 && /adormecid/i.test(estado)) estado = 'Desperto';
     if (!loading && wasAsleep && !/adormecid/i.test(estado)) events.push(`Haki do ${labels[t]} despertou`);
+    else if (!loading && semAcentoBasico(estado) !== semAcentoBasico(p.estado)) events.push(`Haki do ${labels[t]}: ${estado}`);
     d.haki[t] = { estado, progresso: prog };
   }
   mergeFruta(d, inc.fruta, loading, events);
@@ -1161,7 +1262,17 @@ function mergeDossie(prev, inc, loading=false){
     if (textoDe(inc.recursos.embarcacao)) d.recursos.embarcacao = textoDe(inc.recursos.embarcacao);
   }
   if (Array.isArray(inc.conhecidos)) d.conhecidos = uniq(listaTextos([...(d.conhecidos || []), ...inc.conhecidos]));
-  if (inc.romance && typeof inc.romance === 'object') {
+  if (inc.romance && typeof inc.romance === 'object' && (loading || !MENORES.test(semAcentoBasico(`${textoDe(inc.romance.com)} ${textoDe(inc.romance.relacionamento)}`)))) {
+    const rc = inc.romance, pr = d.romance, com = textoDe(rc.com).slice(0, 50);
+    pr.com = pr.com || ''; pr.clima = clamp(Math.round(num(pr.clima, 0)), 0, 100);
+    if (com && !loading && pr.com && semAcentoBasico(com) !== semAcentoBasico(pr.com)) {
+      // Outra pessoa: guarda o que já existia com a anterior e retoma o que houver com esta.
+      d.romances = { ...(d.romances || {}), [pr.com]: { clima: pr.clima, estagio: pr.estagio, sente: pr.sente } };
+      const k = Object.keys(d.romances).find(x => semAcentoBasico(x) === semAcentoBasico(com)), volta = k ? d.romances[k] : {};
+      if (k) delete d.romances[k];
+      Object.assign(pr, { com, clima: num(volta.clima, 0), estagio: str(volta.estagio), sente: str(volta.sente, '—'), momento: '—' });
+    } else if (com) pr.com = com;
+    if (textoDe(rc.clima)) { const c = clamp(Math.round(num(rc.clima, pr.clima)), 0, 100); pr.clima = loading ? c : clamp(c, pr.clima - 40, pr.clima + 12); }
     // Estágio do romance: sobe no máximo um degrau por turno; pode descer quanto for.
     const r = inc.romance, p = d.romance;
     const antes = estagioIdx(p.estagio), veio = estagioIdx(r.estagio);
@@ -1174,6 +1285,8 @@ function mergeDossie(prev, inc, loading=false){
     if (rel && !(limitado && novo < 4 && /namor/i.test(rel))) p.relacionamento = rel;
     for (const k of ['sente','momento']) if (str(r[k]).trim()) p[k] = str(r[k]).trim();
     p.estagio = novo >= 0 ? ROMANCE_ESTAGIOS[novo] : '';
+    if (!loading && novo > antes) p.clima = Math.max(num(p.clima, 0), novo * 20);
+    if (!loading && novo >= 0 && novo < antes) p.clima = Math.min(num(p.clima, 0), novo * 20 + 19);
     if (!loading && ((novo > antes && novo >= 1) || (novo < antes && antes >= 1))) events.push(`Coração: ${novo > antes ? 'aproximação' : 'afastamento'} — ${p.estagio || 'Solteiro'}`);
   }
   if (inc.prisao && typeof inc.prisao === 'object') {
@@ -1247,9 +1360,9 @@ function renderStory(){
   if (!state.capitulos.length) {
     story.innerHTML = `<div class="intro">
       <div class="kicker">Ano 1522 · Era dos Piratas · Dia 1</div>
-      <h2>O Viajante<br>Sem Nome</h2>
+      <h2>Piratas<br>Silver Fang</h2>
       ${ORNAMENT}
-      <p class="sub" style="margin-top:18px">East Blue. Velas prateadas, uma águia na proa, quatro piratas cruéis e leais, um capitão desarmado e um corpo que vira prata líquida.</p>
+      <p class="sub" style="margin-top:18px">Grand Line. Velas prateadas, uma águia na proa, nove piratas que amam lutar, um capitão de 200 milhões e um corpo que vira prata líquida.</p>
       <button class="big" id="startBtn">Começar a Jornada</button>
       <p class="hint">${hasKey() ? 'Pronto para zarpar.' : 'Antes, cole sua API Key em Configurações.'}</p>
     </div>`;
@@ -1270,6 +1383,13 @@ function renderChoices(){
     b.onclick = () => act(a);
     box.appendChild(b);
   });
+  if (state.luta && state.luta.sinal && list.length && !state.morto) {
+    const l = state.luta, el = document.createElement('div'), obs = !/adormecid/i.test(state.dossie.haki.observacao.estado);
+    // A Observação dele entrega o golpe de quem não está acima do nível dele.
+    el.className = 'sinal';
+    el.innerHTML = `<b>Leitura do inimigo</b>${esc(filtrarNomes([l.sinal], state.dossie.conhecidos)[0] || 'O corpo dele se prepara para atacar.')}${obs && l.golpe && l.nivel !== 'acima' && filtrarNomes([l.golpe], state.dossie.conhecidos).length ? `<br><i>Observação: ${esc(l.golpe)}</i>` : l.nivel === 'acima' ? '<br><i>Ele é forte demais: a Observação só pega vultos.</i>' : ''}`;
+    box.prepend(el);
+  }
   box.style.display = list.length ? '' : 'none';
   const started = state.capitulos.length > 0;
   $('freeText').disabled = state.morto || !started;
@@ -1298,17 +1418,41 @@ function coracaoHTML(r){
   return `<div class="heart">
       <div class="sub-h">${HEART_SVG}Coração</div>
       <div class="row"><span class="k">Situação</span><span class="v">${esc(str(r.relacionamento, 'Solteiro'))}</span></div>
+      ${r.com ? `<div class="row"><span class="k">${esc(nomeNaTela(r.com) || 'Alguém')}</span><span class="v">${num(r.clima, 0)}%</span></div><div class="bar"><i style="width:${num(r.clima, 0)}%"></i></div>` : ''}
+      ${Object.entries(state.dossie.romances || {}).filter(([, v]) => v && num(v.clima, 0) >= 10).map(([k, v]) => `<div class="row"><span class="k">${esc(nomeNaTela(k) || 'Alguém')}</span><span class="v">${num(v.clima, 0)}% · antes</span></div>`).join('')}
       <div class="ladder" title="Desconhecidos → Confiança → Interesse → Romance → Namoro">${pips}</div>
       <div class="ladder-l"><span>Estágio</span><span class="${i >= 0 ? 'cur' : ''}">${i >= 0 ? esc(ROMANCE_ESTAGIOS[i]) : '—'}</span></div>
       <div class="row"><span class="k">Sente por ele</span><span class="v">${esc(str(r.sente, '—'))}</span></div>
       <div class="row"><span class="k">Momento</span><span class="v">${esc(str(r.momento, '—'))}</span></div>
     </div>`;
 }
+// Nome só se Murilo o conhece; senão, a descrição (ou nada).
+function nomeNaTela(nome){
+  const k = chavePessoa(nome), sabe = [...listaTextos(state.dossie.conhecidos), ...(state.dossie.tripulacao || []).map(t => t.nome)].map(chavePessoa).filter(Boolean);
+  if (sabe.some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c))))) return nome;
+  return (state.pessoas[acharPessoa(nome)] || {}).desc || '';
+}
+function vinculosHTML(){
+  const lista = Object.values(state.pessoas || {}).map(p => ({ p, n: confiaIdx(p.confia), nome: nomeNaTela(p.nome) })).filter(x => x.n >= 1 && x.nome)
+    .sort((a, b) => b.n - a.n || (b.p.dia || 0) - (a.p.dia || 0)).slice(0, 18);
+  return lista.map(x => `<div class="row"><span class="k">${esc(x.nome)}</span><span class="v">${/mort/i.test(x.p.situacao || '') ? '✝ ' : ''}${CONFIANCA[x.n]}</span></div><div class="ladder">${CONFIANCA.map((_, i) => `<i class="${i <= x.n ? 'on' : ''}"></i>`).join('')}</div>`).join('') || '<ul class="list"><li class="empty">Ninguém ainda. A confiança se ganha com atitudes.</li></ul>';
+}
+/* Painel da fruta: efeito, domínio, custo e quantas vezes dá para usar; as que faltam ficam adormecidas. */
+function frutaHTML(d){
+  const { lista } = tecnicasDaFicha();
+  const minhas = d.fruta.tecnicas.map(nome => {
+    const i = infoTec(nome), p = num(d.fruta.dominio[nome], 25), c = custoTec(nome, d), vezes = c ? Math.floor(d.stamina / c) : 0, nova = nome === d.fruta.nova;
+    return `<details class="tec${nova ? ' nova' : ''}"><summary><b>${esc(nome)}${nova ? '<span class="tag-nova">nova</span>' : ''}</b><span>${dominioDe(p)}${c ? ' · ' + fmtPct(c) : ''}</span></summary><div class="bar"><i style="width:${p}%"></i></div><p>${esc(efeitoTec(i))}</p><p>Domínio ${p}% · ${!c ? 'não gasta stamina' : i && i.peso === 'forma' ? `${fmtPct(c)} por turno, dá para manter ${vezes}` : vezes ? `dá para usar ${vezes}×` : 'sem stamina para usar'}</p></details>`;
+  }).join('');
+  const sabe = d.fruta.tecnicas.map(normTec), faltam = lista.filter(x => ![x.nome, ...x.alias].some(n => sabe.includes(normTec(n))));
+  return `<div class="sub-h">Técnicas · ${d.fruta.tecnicas.length} de ${d.fruta.tecnicas.length + faltam.length}</div>${minhas}
+    ${faltam.length ? `<div class="sub-h">Adormecidas</div>${faltam.map((x, k) => `<details class="tec dorme"><summary><b>${esc(x.nome)}</b><span>${x.despertar ? 'Despertar' : k ? 'futura' : 'a próxima'}</span></summary><p>${esc(efeitoTec(x))}</p></details>`).join('')}` : ''}`;
+}
 function renderDossie(){
   const d = state.dossie;
   const low = d.stamina <= 20;
   $('dossie').innerHTML = `
-    <div class="d-title">Dossiê do Viajante</div>
+    <div class="d-title">Dossiê do Capitão</div>
     <div class="poster">
       <div class="nm">${esc(d.nome)}</div>
       <div class="cond">${esc(d.condicao)}</div>
@@ -1327,6 +1471,7 @@ function renderDossie(){
       <div class="row"><span class="k">Stamina</span><span class="v" ${low ? 'style="color:var(--blood-bright)"' : ''}>${d.stamina}%</span></div>
       <div class="bar ${low ? 'low' : ''}"><i style="width:${d.stamina}%"></i></div>
       <div class="row"><span class="k">Ferimentos</span><span class="v">${esc(d.ferimentos)}</span></div>
+      <div class="sub-h">Lesões</div>${d.lesoes.length ? `<ul class="list">${d.lesoes.map(l => `<li style="color:var(--blood-bright)">${esc(l.parte)} · ${l.gravidade} · ${l.dias} ${l.dias === 1 ? 'dia' : 'dias'}<br><span style="color:var(--paper-dim);font-size:13px">${PARTES[l.id][2]}</span></li>`).join('')}</ul>` : '<ul class="list"><li class="empty">Nenhuma.</li></ul>'}
     </div>
 
     <div class="sec" id="tripSec"><h3>⚓ Tripulação</h3>
@@ -1353,9 +1498,7 @@ function renderDossie(){
 
     <div class="sec"><h3>Suigin Suigin no Mi</h3>
       <div class="row"><span class="k">Forma ativa</span><span class="v">${esc(str(d.fruta.formaAtiva, 'nenhuma'))}</span></div>
-      <div class="sub-h">Técnicas aprendidas</div>
-      <ul class="list">${d.fruta.tecnicas.map(t => t === d.fruta.nova
-        ? `<li class="nova">${esc(t)}<span class="tag-nova">nova</span></li>` : `<li>${esc(t)}</li>`).join('')}</ul>
+      ${frutaHTML(d)}
     </div>
 
     <div class="sec"><h3>Recursos</h3>
@@ -1364,6 +1507,8 @@ function renderDossie(){
       <div class="row"><span class="k">Embarcação</span><span class="v">${esc(d.recursos.embarcacao)}</span></div>
       <div class="row" id="navioRow"><span class="k">Navio</span><span class="v">${esc(str(d.navio?.nome, 'Sem nome'))}<br><span style="color:var(--paper-dim)">${esc(str(d.navio?.tipo, ''))}${d.navio?.estado ? ' · ' + esc(d.navio.estado) : ''}</span></span></div>
     </div>
+
+    <div class="sec"><h3>Vínculos</h3>${vinculosHTML()}</div>
 
     <div class="sec"><h3>Crônica Permanente</h3>
       <div class="sub-h">Mortos</div>${listHTML(d.cronica.mortos, 'Ninguém, por enquanto.')}
@@ -2065,7 +2210,7 @@ function limpaAcoes(lista){
     .map(a => a.replace(/^[—–-]\s*/, '').replace(/^["“'«]\s*([\s\S]*?)\s*["”'»]$/, '$1').replace(/^[—–-]\s*/, '').trim())
     .filter(a => a.length >= 2)).slice(0, 4);
 }
-const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "acoes" (4 opções), "estado", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos) e o resto.';
+const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "estado", "mar", "ilha", "titulo", "dia", "narrativa" (4 a 6 parágrafos curtos), "acoes" (4 opções) e o resto.';
 function partialString(buf, key){
   const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
   if (!m) return null;
@@ -2160,7 +2305,7 @@ function fichaCompacta(){
       if (corpo) partes.push(`${sec.titulo.replace(/^\d+\.\s*/, '')}:\n${cortaTexto(corpo, max)}`);
     };
     pega(/dados/, Math.round(450 * (compacto.ficha || 1)));
-    pega(/origem/, Math.round(220 * (compacto.ficha || 1)));
+    pega(/origem/, Math.round(200 * (compacto.ficha || 1)));
     pega(/personalidade|postura|jeito/, Math.round(380 * (compacto.ficha || 1)));
     pega(/aparencia|vestimenta/, Math.round(330 * (compacto.ficha || 1)));
     // "Corpo e limites" já está nas regras (regra 8).
@@ -2172,7 +2317,9 @@ function fichaCompacta(){
     const sabe = (state.dossie.fruta?.tecnicas || []).map(normTec);
     const conhece = t => [t.nome, ...t.alias].some(x => sabe.includes(normTec(x)));
     const sabidas = lista.filter(conhece);
-    const linha = t => cortaTexto(String(t.texto || t.nome).replace(/\s*\([^)]*[　-鿿][^)]*\)/g, m => m.replace(/[　-鿿]+,?\s*/g, '')), compacto.fichaCurta ? 125 : 170);
+    // Efeito curto de cada uma (domínio e custo já vão no DOSSIÊ); a citada na ação vai inteira.
+    const citada = t => tecnicasNaAcao(acaoAtual).usadas.some(n => normTec(n) === normTec(t.nome));
+    const linha = t => `${t.nome}: ${cortaTexto(efeitoTec(t), citada(t) ? 480 : /^Gindoku/.test(t.nome) ? 230 : compacto.fichaCurta ? 60 : 85)}`;
     if (sabidas.length) partes.push(`TÉCNICAS QUE MURILO JÁ SABE:\n${sabidas.map(t => '- ' + linha(t)).join('\n')}`);
     const prox = lista.find(t => !t.despertar && !conhece(t));
     partes.push(`Técnicas futuras e Despertar estão na Ficha e só surgem na história, uma por vez (Despertar bloqueado até o Novo Mundo).${prox ? ` A próxima possível é ${linha(prox)}` : ''}`);
@@ -2209,6 +2356,7 @@ function fraquezasDaFicha(){
   return uniq(out.map(x => x.trim().replace(/\.$/, '')).filter(x => x.length > 2 && !/^nenhum/i.test(x) && !LIMITE_DA_FRUTA.test(semAcento(x))).map(x => x.slice(0, 90))).slice(0, FRAQUEZAS_MAX);
 }
 let fichaNota = '';
+let acaoAtual = '', planoAtual = null;   // ação e direção deste turno (escolhem quem da tripulação vai em detalhe)
 function sincronizaFicha(){
   fichaNota = '';
   const txt = String(settings.ctxFicha || '').trim();
@@ -2298,9 +2446,29 @@ function cenaMorna(cap){
   if (n(/\bcomida\b|\brefeic\w+|\bensopado\b|\bdorm\w+|\bsono\b|\bcobertor\b|\brede de dormir\b|\bfogueira\b|\bcaneca\w*|\bbocej\w+/g) >= 4) return 'rotina';
   return '';
 }
+/* Diretor da história: escolhe no máximo UMA cena por turno, na hora certa (chegadas, jornal, topo, rivais, romance, tripulação). */
+const RIVAIS_ALABASTA = ['Smoker e Tashigi: um sinal de que a Marinha chegou perto', 'Ace: rastro de fogo, conta não paga numa taverna ou encontro cara a cara', 'a elite da Baroque Works: alguém de codinome mede forças ou faz uma proposta', 'outro capitão novato de recompensa alta, com o próprio bando, querendo o mesmo que eles'];
+const RIVAIS_MUNDO = ['um capitão novato de recompensa alta, com o próprio bando, querendo o mesmo que eles', 'um oficial forte da Marinha destacado para caçá-los', 'um Corsário curioso com o poder deles manda alguém', 'um subordinado de um Yonkou aparece com um convite ou uma ameaça'];
+function planoDiretor(){
+  const d = state.dossie, D = state.diretor, t = state.turno, livre = !(state.luta && state.luta.quem) && !(d.prisao && d.prisao.preso), feito = k => D.feitos.includes(k), passou = k => t - num(D[k], 0);
+  const cronica = semAcento([...d.cronica.mortos, ...d.cronica.alteracoes].join(' | ')), alabasta = /alabasta/.test(semAcento(d.ilha));
+  if (!feito('palha') && alabasta && t >= 4 && (livre || t >= 8)) return { tipo: 'palha', texto: 'CHEGADA: um navio pequeno com cabeça de carneiro na proa atraca em Nanohana. Um garoto de chapéu de palha e um bando estranho desembarcam famintos, com uma garota de capuz que esconde o rosto. O caminho deles cruza o de Murilo ou o de alguém do bando. Nomes só se ditos em cena.' };
+  if (!feito('topo') && /crocodil[^|]*(?:mort|derrot|ca(?:iu|ido)|vencid|pres[oa]|execut|destron)|(?:mat|derrot|venc|derrub|prend)\w*[^|]*crocodil/.test(cronica)) return { tipo: 'topo', texto: 'O TOPO SE MEXE: a queda de um Corsário corre o mundo. Mostre, longe ou por Den Den Mushi e jornal, quem se interessou: um Almirante preguiçoso é enviado, outro Corsário ri, o Governo quer explicações. Ninguém forte chega ainda.' };
+  if (feito('topo') && !feito('aokiji') && passou('topo') >= 5 && livre) return { tipo: 'aokiji', texto: 'O ALMIRANTE CHEGA: o ar gela, a água do porto ou do mar endurece, e um homem altíssimo de bicicleta aparece sozinho. É Aokiji (nome só se dito). Ele está ACIMA de Murilo; vem julgar as intenções dele antes de decidir se luta. Dê sinais claros do perigo.' };
+  if (livre && t >= 3 && passou('jornal') >= 4 && (d.cronica.alteracoes.length > D.alteracoes || d.recompensa !== D.recompensa)) return { tipo: 'jornal', texto: `JORNAL: uma gaivota entregadora ou um boato traz a versão do mundo sobre o que o bando fez${d.cronica.alteracoes.length ? ` ("${cortaTexto(d.cronica.alteracoes[d.cronica.alteracoes.length - 1], 90)}")` : ''}: exagerada, injusta ou certeira. O bando comenta; se o feito foi grande e alguém relatou, sai cartaz novo ("recompensa").` };
+  const r = d.romance || {};
+  if (livre && r.com && num(r.clima, 0) >= 15 && passou('romance') >= 6 && !/mort/.test(semAcento((state.pessoas[acharPessoa(r.com)] || {}).situacao))) return { tipo: 'romance', quem: [r.com], texto: `CORAÇÃO: se ${r.com} puder estar por perto, dê um momento a sós com Murilo, com a personalidade dela e algo em jogo; senão, um sinal (recado, lembrança, ciúme de alguém). Nada sexual.` };
+  if (livre && passou('rival') >= 8) { const l = alabasta ? RIVAIS_ALABASTA : RIVAIS_MUNDO; return { tipo: 'rival', texto: `RIVAL: ${l[Math.floor(t / 8) % l.length]}. Ele tem objetivo próprio e não espera por Murilo.` }; }
+  const vivos = (d.tripulacao || []).filter(x => !['morto', 'preso', 'desacordado'].includes(x.situacao));
+  if (vivos.length > 1 && passou('trip') >= 3 && !(d.prisao && d.prisao.preso)) {
+    const quem = vivos.map((x, i) => [x.nome, num(D.visto[x.nome], 0), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).slice(0, 2).map(x => x[0]);
+    return { tipo: 'trip', quem, texto: livre ? `BANDO: ${quem.join(' e ')} estão sumidos da história. Dê a eles um momento verdadeiro neste turno: uma briga, uma piada, um pedido, um segredo ou um problema que só eles notaram.` : `BANDO: nesta luta, ${quem.join(' e ')} entram em cena, cada um vencendo do próprio jeito.` };
+  }
+  return null;
+}
 function direcaoTurno(acao = ''){
   if (!state.turno) return '';
-  const caps = state.capitulos.filter(c => c && c.tipo === 'cap'), out = [], a = semAcento(acao), mornas = caps.slice(-3).map(cenaMorna);
+  const caps = state.capitulos.filter(c => c && c.tipo === 'cap'), out = planoAtual ? [planoAtual.texto] : [], a = semAcento(acao), mornas = caps.slice(-3).map(cenaMorna);
   if (/\b(esper(?:o|ar|amos)|aguard\w*|durmo|dormir|descans\w*|viaj\w*|naveg\w*|zarp\w*|ate chegar|passar os dias)\b/.test(a)) out.push('Se a ação é só passar o tempo ou viajar, resolva a espera em 1 ou 2 frases e abra, no MESMO turno, o próximo acontecimento que exige uma decisão (avance o "dia" se preciso). O que a CRONOLOGIA e os EVENTOS PENDENTES marcam no caminho acontece EM CENA: nunca pule nem resuma.');
   if (mornas.filter(Boolean).length >= 2) out.push('Os últimos capítulos foram parados (viagem, comida, sono, espera). Este traz um ACONTECIMENTO que muda algo neste lugar: perigo, encontro, descoberta, proposta ou conflito, sem empurrar para outro arco.');
   if (treinoAlvo) {
@@ -2310,6 +2478,8 @@ function direcaoTurno(acao = ''){
       out.push(n >= FRUTA_SESSOES - 1 ? 'Ele já praticou o bastante desde a última técnica: nesta sessão a PRÓXIMA técnica da Ficha pode nascer, como momento marcante ("novaTecnica").' : 'Ainda é cedo para uma técnica nova: ele só refina as que já sabe ("novaTecnica":"").');
     }
   } else if (!(state.dossie.prisao && state.dossie.prisao.preso) && state.turno - Math.max(0, ...state.treinos.map(t => t.turno)) >= 6) out.push('Faz tempo que ele não treina: se não houver combate nem perigo, uma das "acoes" é um treino concreto (físico, técnicas que já sabe, luta com alguém ou um ponto fraco dele).');
+  const tec = tecnicasNaAcao(acao);
+  if (tec.custo) out.push(`CUSTO DESTA AÇÃO: ${fmtPct(Math.round(tec.custo * 10) / 10)} de stamina (${tec.usadas.map(n => `${n}, ${dominioDe(num(state.dossie.fruta.dominio[n], 25)).toLowerCase()}`).join('; ') || 'Haki do Rei'}).`);
   const titulos = uniq(caps.slice(-5).map(c => textoDe(c.titulo)).filter(t => t && t !== 'Sem título'));
   if (titulos.length) out.push(`"titulo" novo, diferente de: ${titulos.map(t => cortaTexto(t, 50)).join(' | ')}.`);
   return (fichaNota ? `\n\n${fichaNota}` : '') + (out.length ? `\n\nDIREÇÃO DESTE TURNO (do código do jogo; obrigatória e nunca citada):\n- ${out.join('\n- ')}` : '');
@@ -2344,29 +2514,30 @@ function tripulacaoDaFicha(secs){
   const k = n => Math.max(20, Math.round(n * (compacto.ficha || 1)));   // cena cheia ao extremo: tudo mais curto, ninguém sai
   // Pedaços inteiros (separados por vírgula/ponto e vírgula) até o limite: "alto e magro, cabelo preto…, duas katanas".
   const pedacos = (t, max) => {
-    const ps = String(t || '').replace(/\([^)]*\)/g, '').replace(/[.]+$/, '').split(/\s*[,;]\s*/).filter(Boolean);
+    const ps = String(t || '').replace(/\([^)]*\)/g, '').replace(/[.]+$/, '').split(/\s*[,;]\s+/).filter(Boolean);
     let out = '';
     for (const p of ps) { const n = out ? `${out}, ${p}` : p; if (n.length > max && out) break; out = n; if (out.length > max) break; }
     return out.trim();
   };
   const fraco = t => (String(t || '').match(/ponto fraco:\s*([^.]+)/i) || [])[1];
-  if (compacto.fichaCurta) {
-    // Cena cheia: uma linha só por tripulante (função, jeito, luta); a aparência completa volta quando a cena esvazia.
-    const curta = membros.map(t => `${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}; ${pedacos(String(t.campos.personalidade || '').split(/[.]/)[0], 28)}; ${pedacos(String(t.campos.combate || '').split(/\.\s/)[0], 30)})`);
-    return `TRIPULAÇÃO — Piratas Silver Fang (do Mestre; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis com inimigos, leais ao capitão): ${curta.join('; ')}${navio.length ? `. NAVIO: ${pedacos(navio.join(', '), 60)}` : ''}`;
-  }
-  const linhas = membros.map(t => {
+  // Só quem está na cena, foi citado ou entra pela direção do turno vai em detalhe; os outros, numa linha (ninguém some).
+  const foco = semAcento([...(state.emCena || []), ...(state.proximos || []), acaoAtual, ...(planoAtual && planoAtual.quem || [])].join(' | '));
+  const emFoco = t => !state.turno || temPalavra(foco, semAcento(t.nome).split(' ')[0]), aperto = compacto.fichaCurta;
+  const papel = t => t.funcao.toLowerCase().replace(/,.*$/, '');
+  const curta = t => aperto ? `${t.nome} (${papel(t)})` : `${t.nome} (${papel(t)}; ${pedacos(String(t.campos.personalidade || '').split(/[.]/)[0], 28)}; ${pedacos(String(t.campos.combate || '').split(/\.\s/)[0], 34)})`;
+  const cheios = membros.filter(emFoco).slice(0, !state.turno ? 9 : aperto ? 3 : 5), resto = membros.filter(t => !cheios.includes(t));
+  const linhas = cheios.map(t => {
     const f = t.campos, pf = fraco(f.combate);
-    return `- ${t.nome} (${t.funcao.toLowerCase().replace(/,.*$/, '')}): ${pedacos(f.aparencia, k(70))} | ${pedacos(String(f.personalidade || '').split(/[.]/)[0], k(40))} | luta: ${pedacos(String(f.combate || '').split(/\.\s/)[0], k(55))}${pf ? '; fraco: ' + pedacos(pf, 30) : ''}`;
+    return `- ${t.nome} (${papel(t)}): ${pedacos(f.aparencia, !state.turno ? 95 : k(130))} | ${pedacos(String(f.personalidade || '').split(/[.]/)[0], k(60))}${aperto ? '' : ` | fala: ${pedacos(f.fala, k(45))}`} | luta: ${pedacos(String(f.combate || '').split(/\.\s/)[0], k(60))}${pf && !aperto ? '; fraco: ' + pedacos(pf, 30) : ''}`;
   });
-  return `TRIPULAÇÃO — Piratas Silver Fang (do Mestre; sem fruta nem Haki; veteranos da Grand Line, acima do East Blue (nível dos agentes de elite da Baroque Works), abaixo de Corsários, Vice-Almirantes e de quem usa Haki; cruéis com inimigos, leais ao capitão):\n${linhas.join('\n')}${navio.length ? `\nNAVIO: ${pedacos(navio.join(', ').replace(/^\s*caravela/i, 'caravela'), k(90))}` : ''}`;
+  return `TRIPULAÇÃO — Piratas Silver Fang (${TRIP_NIVEL}):\n${linhas.join('\n')}${linhas.length && resto.length ? '\n' : ''}${resto.length ? `${linhas.length ? 'Os outros' : 'Todos'}: ${resto.map(curta).join('; ')}` : ''}${navio.length ? `\nNAVIO: ${cortaTexto(navio.map(x => x.replace(/\.$/, '')).join('; '), compacto.fichaCurta ? 120 : 330)}` : ''}`;
 }
 // A Ficha já traz a tripulação: os verbetes dela na Enciclopédia (seção 2B) não são repetidos no pedido.
 const fichaTemTripulacao = () => /TRIPULA[ÇC][ÃA]O/i.test(String(settings.ctxFicha || '')) && !!tripulacaoDaFicha((fichaCache.src === String(settings.ctxFicha || '').trim() && fichaCache.secs ? fichaCache.secs : secoesTxt(settings.ctxFicha)).filter(x => x.titulo));
 
 /* Enciclopédia por relevância: só os verbetes de quem está em cena, de quem Murilo conhece,
    dos inimigos e vínculos, do lugar atual e do que a ação e os últimos capítulos citam. */
-const ENC_PARADAS = new Set(['monkey','capitao','capita','almirante','vice','doutor','doutora','rei','rainha','princesa','principe','miss','mister','charlotte','donquixote','barba','branca','negra','grande','homem','homens','east','blue','grand','line','novo','mundo','haki','akuma','fruta','ilha','ilhas','vila','reino','pais','ainda','primeira','metade','resto','bando','fechado','metros','desconhecido','marinha','governo','mortos','morto','morta','sobre','entre','depois','antes']);
+const ENC_PARADAS = new Set(['gente','monkey','capitao','capita','almirante','vice','doutor','doutora','rei','rainha','princesa','principe','miss','mister','charlotte','donquixote','barba','branca','negra','grande','homem','homens','east','blue','grand','line','novo','mundo','haki','akuma','fruta','ilha','ilhas','vila','reino','pais','ainda','primeira','metade','resto','bando','fechado','metros','desconhecido','marinha','governo','mortos','morto','morta','sobre','entre','depois','antes']);
 const encCache = { src: null, itens: null };
 function encicloVerbetes(txt){
   if (encCache.src === txt) return encCache.itens;
@@ -2603,8 +2774,13 @@ function mesclarPessoas(inc, dia){
     const k = acharPessoa(nome) || chavePessoa(nome);
     if (!k) continue;
     const ant = state.pessoas[k] || {};
-    const novo = limpaPessoa({ ...ant, ...Object.fromEntries(Object.entries(v).filter(([c, x]) => c !== 'nome' && str(x).trim() && !/^(—|-|nada|nenhum|sem mudan[cç]a)$/i.test(str(x).trim()))), dia },
+    const novo = limpaPessoa({ ...ant,  ...Object.fromEntries(Object.entries(v).filter(([c, x]) => c !== 'nome' && str(x).trim() && !/^(—|-|nada|nenhum|sem mudan[cç]a)$/i.test(str(x).trim()))), dia },
       ant.nome && ant.nome.length >= nome.length ? ant.nome : nome);
+    // Vínculo: sobe no máximo um degrau por turno; pode cair quanto for.
+    const veio = confiaIdx(v.confia), antes = Math.max(0, confiaIdx(ant.confia));
+    if (veio < 0) { if (ant.confia) novo.confia = ant.confia; else delete novo.confia; }
+    else novo.confia = CONFIANCA[Math.min(veio, ant.confia || veio > 1 ? antes + 1 : veio)];
+    if (novo.confia && ant.confia && confiaIdx(novo.confia) !== antes) mudou.vinculos = [...(mudou.vinculos || []), [novo.nome, confiaIdx(novo.confia) > antes ? 'mais perto' : 'mais longe', novo.confia]];
     state.pessoas[k] = novo;
     mudou.push(novo.nome);
   }
@@ -2645,11 +2821,6 @@ function mesclarPendentes(inc){
 }
 // Eventos do arco atual, tirados da CRONOLOGIA da Enciclopédia ao entrar no arco (uma vez por arco).
 function preencherEventos(arcoTexto){
-  // Nezumi (gancho do Dia 1): pendente desde o começo até a IA marcar (save antigo que já o resolveu: a IA marca).
-  if (!state.arcosEventos.includes('#nezumi')) {
-    state.arcosEventos.push('#nezumi');
-    if (!(state.dossie.cronica.mortos || []).some(m => /nezumi/i.test(m))) novoEvento(EVENTO_NEZUMI, 'Arlong Park');
-  }
   if (arcoTexto && !state.arcosEventos.includes(arcoTexto.slice(0, 40))) {
     state.arcosEventos.push(arcoTexto.slice(0, 40));
     const [lugar, resto] = arcoTexto.replace(/^\d+\.\s*/, '').split(/\s[—–]\s/);
@@ -2670,7 +2841,7 @@ function listaInteira(arr, maxTotal, sep = ' | '){
 const linhaPessoa = p => {
   const q = (t, n) => t ? cortaTexto(t, Math.round(n * compacto.campo)).replace(/ …$/, '…') : '';
   const f = [q(p.onde, 40), p.com && 'com ' + q(p.com, 40), q(p.situacao, 30)].filter(Boolean).join('; ');
-  const extra = [p.luta && 'luta com: ' + q(p.luta, 40), p.sabe && 'sabe: ' + q(p.sabe, 90), p.sente && 'sente: ' + q(p.sente, 55), p.deve && 'deve/prometeu: ' + q(p.deve, 60)].filter(Boolean).join(' | ');
+  const extra = [confiaIdx(p.confia) > 0 && 'vínculo: ' + p.confia, p.luta && 'luta com: ' + q(p.luta, 40), p.sabe && 'sabe: ' + q(p.sabe, 90), p.sente && 'sente: ' + q(p.sente, 55), p.deve && 'deve/prometeu: ' + q(p.deve, 60)].filter(Boolean).join(' | ');
   return `- ${p.nome}${p.desc ? ` [visto como: ${q(p.desc, 50)}]` : ''}${p.dia ? ` (Dia ${p.dia})` : ''}: ${f || '—'}${extra ? ' | ' + extra : ''}`;
 };
 const curtoPessoa = p => `${p.nome} — ${(p.curto || [p.situacao, p.onde].filter(Boolean).join(', ') || '—').split(/\s+/).slice(0, 6).join(' ')}`;
@@ -2722,26 +2893,34 @@ function eventosTxt(){
   const feitos = state.eventos.filter(e => e.status !== 'pendente');
   return [
     // Evento de outro arco vai mais curto (o do arco atual, inteiro).
-    pend.map(e => `- ${e.id}: ${e.arco && state.arco && !state.arco.includes(e.arco) && !/nezumi/i.test(e.texto) ? cortaTexto(e.texto, 110) : e.texto}`).join('\n'),
+    pend.map(e => `- ${e.id}: ${e.arco && state.arco && !state.arco.includes(e.arco) ? cortaTexto(e.texto, 110) : e.texto}`).join('\n'),
     feitos.length ? 'Já resolvidos (não repita): ' + listaInteira(feitos.map(e => `${e.id} ${e.status}${e.nota ? ' — ' + e.nota : ''}`), 700, '; ') : ''
   ].filter(Boolean).join('\n');
 }
 
 const prisaoTxt = p => !p || !p.preso ? 'livre'
   : `Preso${p.por ? ' por ' + p.por : ''}${p.onde ? ' em ' + p.onde : ''}${p.condicao ? ' (' + p.condicao + ')' : ''}${p.desde ? ' · desde o Dia ' + p.desde : ''}`;
+function vinculosTrip(d){
+  const g = {};
+  for (const t of d.tripulacao || []) if (t.situacao !== 'morto') { const c = CONFIANCA[Math.max(0, confiaIdx((state.pessoas[acharPessoa(t.nome)] || {}).confia || 'Confiança'))]; (g[c] = g[c] || []).push(t.nome.split(' ')[0]); }
+  const ks = Object.keys(g);
+  return ks.length === 1 ? `todos ${ks[0]}` : ks.map(c => `${c}: ${g[c].join(', ')}`).join(' · ') || '—';
+}
 function dossieCompacto(){
   const d = state.dossie, h = d.haki, r = d.romance || {}, c = d.cronica || {}, f = d.fruta || {};
-  const hk = k => `${h[k].estado} ${h[k].progresso}/100`;
+  const hk = k => h[k].estado + (h[k].progresso < 100 ? ` ${h[k].progresso}/100` : '');
   return [
     `Dia ${d.dia} · ${d.mar} · ${d.ilha} · ${d.localizacao}`,
     `Stamina ${d.stamina} · Ferimentos: ${d.ferimentos} · Condição: ${d.condicao} · Recompensa ${d.recompensa} · Berries ${d.recursos.berries} · Suprimentos: ${d.recursos.suprimentos} · Embarcação: ${d.recursos.embarcacao}`,
-    `Fruta: técnicas ${JSON.stringify(f.tecnicas || [])} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
-    `Haki (oculto): Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Conquistador ${hk('conquistador')}`,
+    `Fruta (técnica domínio/custo): ${(f.tecnicas || []).map(n => `${n} ${dominioDe(num(f.dominio[n], 25))}${custoTec(n, d) ? '/' + fmtPct(custoTec(n, d)) : ''}`).join(', ')} · forma ativa: ${f.formaAtiva || 'nenhuma'}`,
+    `Haki: Armamento ${hk('armamento')} · Observação ${hk('observacao')} · Rei ${hk('conquistador')}`,
+    `Lesões: ${d.lesoes.map(lesaoTxt).join('; ') || 'nenhuma'}`,
     `Prisão: ${prisaoTxt(d.prisao)}`,
     `Físico do corpo real (nível 0–10): ${Object.keys(FISICO).map(k => `${FISICO[k][0].toLowerCase()} ${nivelDe(d.fisico[k])} (${FISICO_NOMES[nivelDe(d.fisico[k])]})`).join(' · ')}`,
     `Pontos fracos: ${d.fraquezas.filter(x => x.prog < 100).map(x => `${x.nome} (${x.prog}% superado)`).join('; ') || 'nenhum conhecido'}${d.fraquezas.some(x => x.prog >= 100) ? ` · JÁ SUPERADOS: ${d.fraquezas.filter(x => x.prog >= 100).map(x => x.nome).join('; ')}` : ''}`,
     `Tripulação: ${tripTxt(d.tripulacao) || 'nenhuma'} · Navio: ${str(d.navio?.nome, 'Sem nome')}${d.navio?.estado ? ', ' + d.navio.estado : ''}`,
-    `Coração: ${r.relacionamento || 'Solteiro'} · estágio ${r.estagio || '—'} · sente: ${r.sente || '—'} · momento: ${r.momento || '—'}`,
+    `Vínculos da tripulação: ${vinculosTrip(d)}`,
+    `Coração: ${r.relacionamento || 'Solteiro'}${r.com ? ` · com ${r.com}, clima ${r.clima}/100` : ''} · estágio ${r.estagio || '—'} · sente: ${r.sente || '—'} · momento: ${r.momento || '—'}`,
     // Listas inteiras (nada some do pedido); se crescerem, cada item é encurtado.
     `Mortos (todos): ${listaInteira(c.mortos, 1200 * compacto.listas)}`,
     `Mudanças no cânone (todas): ${listaInteira(c.alteracoes, 1500 * compacto.listas)}`,
@@ -2797,7 +2976,8 @@ function montaHistorico(nivel = NIVEIS[0]){
       // O último turno vai inteiro (só no nível final cada parágrafo dele fica em até 450 caracteres).
       const narrativa = (o.narrativa || []).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
       if (ultimo && nivel.semEstado) delete o.estado;   // o mesmo que o DOSSIÊ ATUAL
-      txt = JSON.stringify(ultimo ? { ...o, narrativa } : { titulo: o.titulo, dia: o.dia, ilha: o.ilha, narrativa });
+      const { acoes, ...resto } = o;   // saves antigos tinham as escolhas antes da cena
+      txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, ilha: o.ilha, narrativa });
     }
     hist.push({ role: 'user', text: ultimo ? u.text : SEM_INSTRUCAO(u.text) }, { role: 'model', text: txt });
   });
@@ -2819,10 +2999,10 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   encicloRelevante.alvos = [];
   const enc = encicloRelevante(acao);
   preencherEventos();
-  const crono = String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '') : '';
+  const crono = String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '').replace(/^(\d+\.[^—\n]*—).*/, (l, ini) => state.arcosEventos.some(a => l.startsWith(a)) ? `${ini} os passos estão em EVENTOS PENDENTES` : l) : '';
   const d0 = state.dossie;
-  const emArlongPark = state.turno > 0 && (/arlong/i.test(`${d0.ilha} ${d0.localizacao}`) || (d0.dia <= 1 && /conomi|cocoyasi/i.test(d0.ilha)));
-  const hoje = emArlongPark ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA (')[0].replace(/^[^\n]*\n/, '').trim() : '';
+  const emNanohana = state.turno > 0 && d0.dia <= 1 && /nanohana/i.test(`${d0.ilha} ${d0.localizacao}`);
+  const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA (')[0].replace(/^[^\n]*\n/, '').trim() : '';
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
   const fatosTxt = compacto.fatos ? listaInteira(state.fatos, compacto.fatos, '; ') : state.fatos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
@@ -2839,12 +3019,13 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
       + (eventos ? `\n\n## EVENTOS PENDENTES (cânone que ainda não aconteceu; acontece quando as condições baterem, a menos que a história o impeça; marque em "pendentes")\n${eventos}` : ''),
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
     cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada; nunca anuncie)\n${crono}` : '')
-      + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale enquanto durar a cena de Arlong Park, até a história mudar)\n${hoje}` : ''),
+      + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale no Dia 1 em Nanohana, até a história mudar)\n${hoje}` : ''),
     pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (registro do que cada uma viveu com Murilo; elas LEMBRAM)\n${pes.cena}` : '')
       + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE MURILO JÁ ENCONTROU (todas; se reaparecerem, lembram dele)\n${pes.outros}` : ''),
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
     dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`,
     cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${cortaTexto(state.cena, compacto.cena)}` : '')
+      + (state.luta ? `\n\n## LUTA EM ANDAMENTO\n${state.luta.quem} (${state.luta.nivel ? `nível ${state.luta.nivel}${state.luta.nivel === 'fraco' ? ': não consegue ferir nem cansar Murilo' : ''}` : 'nível a definir'}). Sinal mostrado ao jogador: ${state.luta.sinal || '—'}.${state.luta.golpe ? ` Golpe JÁ decidido, que vem NESTE turno se a ação não o impedir: ${state.luta.golpe}. Quem responde bem ao sinal ganha vantagem clara.` : ''}` : '')
       + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), compacto.desc)}` : ''),
     recentes: literal ? `\n\n## TURNOS ANTERIORES (resumo literal; os mais recentes vêm completos nas mensagens)\n${literal}` : ''
   };
@@ -2872,7 +3053,7 @@ function compactModelText(obj){
   // O "estado" vai junto: se a IA não o vê nos turnos anteriores, ela para de mandá-lo.
   // Parágrafo enorme não estoura o pedido seguinte (a cena e os fatos guardam os detalhes).
   const narrativa = (obj.narrativa || []).map(p => cortaTexto(p, 700));
-  return JSON.stringify({ acoes: obj.acoes, estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa });
+  return JSON.stringify({ estado: obj.estado, mar: obj.mar, ilha: obj.ilha, titulo: obj.titulo, dia: obj.dia, narrativa, acoes: obj.acoes });   // mesma ordem da resposta: as escolhas vêm depois da cena
 }
 
 /* =========================================================
@@ -2885,7 +3066,7 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois "acoes" (4 opções), depois o bloco "estado" (obrigatório, com Stamina, tripulação e mortes deste turno), depois a narrativa.`;
+  const userMsg = `[Ano 1522 — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com stamina, luta, tripulação e mortes deste turno), depois a "narrativa" e, logo após ela, "acoes" (4 opções nascidas do último parágrafo).`;
   runTurn(userMsg, text);
 }
 
@@ -2897,6 +3078,8 @@ async function runTurn(userMsg, displayText){
   sincronizaFicha();
   const fichaEnviada = String(settings.ctxFicha || '').trim();
   treinoAlvo = displayText ? alvoNaAcao(displayText) : null;
+  acaoAtual = displayText || '';
+  planoAtual = displayText ? planoDiretor() : null;
   const direcao = direcaoTurno(displayText || '');
   diag('turno', displayText ? 'ação do jogador enviada' : 'abertura da jornada');
   const story = $('story');
@@ -3077,7 +3260,8 @@ function estadoParaDossie(e){
 
 /* Regra 16 no código: tira dos eventos os que citam nomes que Murilo ainda não conhece. */
 const NOMES_CANON = ['Luffy','Zoro','Usopp','Sanji','Nami','Nojiko','Genzo','Johnny','Yosaku','Nezumi','Hatchan','Kuroobi','Chew','Bell-mère','Bellemere',
-  'Chapéu de Palha','Chapéus de Palha','Cocoyasi','Gosa','Mugiwara','Smoker','Tashigi','Buggy','Alvida','Kuro','Kaya','Zeff','Gin','Krieg','Mihawk','Coby','Helmeppo','Garp','Dragon','Shanks'];
+  'Chapéu de Palha','Chapéus de Palha','Cocoyasi','Gosa','Mugiwara','Smoker','Tashigi','Buggy','Alvida','Kuro','Kaya','Zeff','Krieg','Mihawk','Coby','Helmeppo','Garp','Dragon','Shanks',
+  'Vivi','Nefertari','Chopper','Robin','Ace','Kohza','Chaka','Pell','Igaram','Karoo','Bon Clay','Daz','Galdino','Barba Negra','Teach','Aokiji','Kuzan','Baroque Works','All Sunday'];
 function filtrarNomes(lista, conhecidos){
   const sabe = (conhecidos || []).map(c => String(c).toLowerCase());
   const conhece = n => { n = n.toLowerCase(); return sabe.some(c => c.includes(n) || (c.length >= 3 && n.includes(c))); };
@@ -3111,6 +3295,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   inicio.fruta.nova = '';                       // o aviso de técnica nova vale só para o turno em que ela surgiu
   const base = mergeDossie(inicio, obj.dossie || {}, false);
   const { dossie, events } = mergeDossie(base.dossie, veio);
+  const est = obj.estado && typeof obj.estado === 'object' ? obj.estado : {}, luta = limpaLuta(est.luta);
   events.unshift(...base.events);
   if (obj.dia !== undefined) dossie.dia = Math.max(dossie.dia, Math.round(num(obj.dia, dossie.dia)));
   if (obj.mar && !(obj.dossie && obj.dossie.mar)) dossie.mar = String(obj.mar);
@@ -3123,6 +3308,31 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   else if (treinou === 'fraqueza') treinou = '';   // sem saber qual ponto fraco, não conta
   // Resistência poupa stamina: 3% da perda por nível.
   if (dossie.stamina > 0 && dossie.stamina < inicio.stamina) dossie.stamina += Math.floor((inicio.stamina - dossie.stamina) * nivelDe(dossie.fisico.resistencia) * 0.03);
+  // Lesões: os dias passam, a médica acelera; quem é mais fraco não fere Murilo (só com Kairoseki, mar ou veneno).
+  saraLesoes(dossie, dossie.dia - inicio.dia, events);
+  const nivel = luta ? luta.nivel : state.luta && !est.luta ? state.luta.nivel : '';
+  const semFruta = /kairoseki|afog|agua do mar|no mar|veneno|algem/.test(semAcento(`${textoDe(obj.analise)} ${textoDe(est.ferimentos)}`));
+  if (nivel === 'fraco' && !semFruta) { if (!/^nenhum/i.test(dossie.ferimentos)) dossie.ferimentos = inicio.ferimentos; }
+  else novaLesao(dossie, est.lesao, events);
+  // Stamina: o código confere a conta. Sem inimigo à altura, só as técnicas usadas gastam.
+  const citadas = tecnicasNaAcao(displayText || '', inicio), forma = inicio.fruta.formaAtiva && !/^nenhum/i.test(inicio.fruta.formaAtiva) && dossie.fruta.formaAtiva === inicio.fruta.formaAtiva && !citadas.usadas.includes(inicio.fruta.formaAtiva) ? CUSTO_TEC.forma : 0;
+  const conta = citadas.custo + forma, gastou = inicio.stamina - dossie.stamina;
+  if (displayText && dossie.dia === inicio.dia && !semFruta && !dossie.prisao.preso) {
+    const teto = nivel === 'acima' ? 100 : nivel === 'igual' ? Math.ceil(conta) + 10 : alvo || treinou ? 25 : Math.max(3, Math.ceil(conta) + 1);
+    if (gastou > teto) dossie.stamina = Math.max(0, inicio.stamina - teto);
+    else if (gastou >= 0 && gastou < Math.round(conta)) dossie.stamina = Math.max(0, inicio.stamina - Math.round(conta));
+  }
+  // Domínio: cada técnica usada no turno sobe; no treino da fruta, a citada (ou as três mais cruas) sobe mais.
+  const sobeDominio = (nome, pts) => {
+    const era = num(dossie.fruta.dominio[nome], 25), fica = dossie.fruta.dominio[nome] = Math.min(100, era + pts);
+    if (dominioDe(fica) !== dominioDe(era)) events.push(`${nome}: domínio ${dominioDe(fica)}`);
+  };
+  const daIA = listaTextos(est.fruta && est.fruta.usadas).map(x => (acharTecnica(x, dossie.fruta.tecnicas.map(n => ({ nome: n, alias: (infoTec(n) || { alias: [] }).alias }))) || {}).nome).filter(Boolean);
+  for (const n of uniq([...citadas.usadas, ...daIA])) if (n !== dossie.fruta.nova) sobeDominio(n, DOMINIO_USO);
+  if (treinou === 'fruta') {
+    const a = ` ${normTec(displayText)} `, alvoTec = dossie.fruta.tecnicas.filter(n => [n, ...(infoTec(n) || { alias: [] }).alias].some(x => a.includes(` ${normTec(x)} `)));
+    for (const n of alvoTec.length ? alvoTec.slice(0, 2) : dossie.fruta.tecnicas.filter(n => n !== dossie.fruta.nova).sort((x, y) => num(dossie.fruta.dominio[x], 25) - num(dossie.fruta.dominio[y], 25)).slice(0, 3)) sobeDominio(n, alvoTec.length ? DOMINIO_TREINO : DOMINIO_TREINO / 2);
+  }
   const treinaFisico = (k, pts) => {
     const era = dossie.fisico[k], fica = dossie.fisico[k] = Math.min(100, era + pts);
     if (nivelDe(fica) > nivelDe(era)) events.push(`${FISICO[k][0]} subiu para o nível ${nivelDe(fica)}`);
@@ -3144,6 +3354,17 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
     events.push(`Novo ponto fraco: ${cortaTexto(fraca, 86)}`);
   }
   state.dossie = dossie;
+  state.luta = luta || (est.luta === undefined && state.luta && dossie.dia === inicio.dia ? { ...state.luta, sinal: '', golpe: '' } : null);
+  // Diretor: marca a cena que ele pediu e quem da tripulação apareceu.
+  const D = state.diretor, vezNova = state.turno + 1, textoCap = semAcento(narrativa.join(' '));
+  for (const x of dossie.tripulacao || []) if (temPalavra(textoCap, semAcento(x.nome).split(' ')[0])) D.visto[x.nome] = vezNova;
+  if (planoAtual && displayText) {
+    D[planoAtual.tipo] = vezNova;
+    if (['palha', 'topo', 'aokiji'].includes(planoAtual.tipo)) D.feitos = uniq([...D.feitos, planoAtual.tipo]);
+    if (planoAtual.tipo === 'jornal') { D.alteracoes = dossie.cronica.alteracoes.length; D.recompensa = dossie.recompensa; }
+  }
+  if ((Array.isArray(obj.emCena) ? obj.emCena : []).some(x => /luffy/i.test(textoDe(x)))) D.feitos = uniq([...D.feitos, 'palha']);
+  planoAtual = null;
 
   const eventos = uniq(listaTextos([...filtrarNomes(listaTextos(obj.eventos), dossie.conhecidos), ...events]));
   const cap = { tipo: 'cap', mar: obj.mar || dossie.mar, ilha: obj.ilha || dossie.ilha, titulo: obj.titulo || 'Sem título', dia: dossie.dia, narrativa, eventos };
@@ -3152,7 +3373,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   if (displayText) state.capitulos.push({ tipo: 'acao', texto: displayText });
   state.capitulos.push(cap);
   // A abertura é enorme e já virou o capítulo 1: no histórico fica só um lembrete curto.
-  state.historico.push({ role: 'user', text: displayText ? userMsg : 'INÍCIO DO JOGO: narre o Capítulo 1 (abertura em Arlong Park, como combinado).' });
+  state.historico.push({ role: 'user', text: displayText ? userMsg : 'INÍCIO DO JOGO: narre o Capítulo 1 (chegada a Nanohana, como combinado).' });
   state.historico.push({ role: 'model', text: compactModelText({ ...obj, narrativa, dia: dossie.dia }) });
   state.historico = state.historico.slice(-HIST_GUARDA);
   // Memória sem pedido extra: fatos de cada turno e, de tempos em tempos, a memória reescrita no próprio turno.
@@ -3164,6 +3385,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   if (state.fatos.length > 24) { const velhos = state.fatos.splice(0, state.fatos.length - FATOS_MAX); state.resumo += '\nOutros fatos: ' + listaInteira(velhos, 900, '; '); }
   // Memória por personagem, estado do mundo e eventos pendentes: só o que mudou vem no JSON; aqui é mesclado e guardado para sempre.
   const mudaramPessoas = mesclarPessoas(obj.pessoas, dossie.dia);
+  for (const [nome, rumo, grau] of mudaramPessoas.vinculos || []) { const n = nomeNaTela(nome); if (n) cap.eventos.push(`Vínculo com ${n}: ${rumo} (${grau})`); }
   mesclarMundo(obj.mundo);
   mesclarPendentes(obj.pendentes);
   if (state.reconstruir && mudaramPessoas.length) state.reconstruir = false;
