@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.7';
+const GAME_VERSION = '2026-12-25.8';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -576,17 +576,23 @@ const LS_SETTINGS = 'opRpg.settings.v1';
 const LS_SAVE = 'opRpg.save.v1';
 const LS_BACKUP = 'opRpg.backup.v1';   // cópia do save feita antes de a memória ser reescrita
 const SAVE_VERSION = 1;
-// Tamanho de cada pedido à IA (cota grátis: poucos tokens por minuto). Conta ~3,8 caracteres por token.
-const CHARS_POR_TOKEN = 3.8;
-const HIST_TURNS = 4;                   // turnos completos enviados na íntegra a cada ação (cena cheia: 3 + resumo literal)
+// Tamanho de cada pedido à IA. Caracteres por token: começa em 3,45 (medido no Gemini com textos deste jogo) e se ajusta
+// sozinho, por provedor, com a contagem real que cada resposta traz (usageMetadata / usage).
+const CHARS_POR_TOKEN = 3.45, LS_CPT = 'opRpg.charsPorToken.v1';
+let cptMedido = (() => { try { const o = JSON.parse(localStorage.getItem(LS_CPT) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();
+const charsPorToken = p => { const n = Number(cptMedido[p || providerChain()[0]]); return n >= 2.6 && n <= 4.2 ? n : CHARS_POR_TOKEN; };
+const HIST_TURNS = 4;                   // turnos completos enviados na íntegra a cada ação (cena cheia: menos turnos + resumo literal)
 const HIST_RESUMO = 3;                  // turnos anteriores a esses que vão como resumo literal curto
 const HIST_GUARDA = 20;                 // mensagens guardadas no save (para o botão Comprimir memória)
 const MEMORIA_CADA = 10;                // padrão: a cada 10 turnos o próprio turno reescreve a memória (sem pedido extra)
 const memoriaCada = () => clamp(Math.round(num(settings.compressAt, MEMORIA_CADA)), 5, 50);
 const FATOS_MAX = 18;                   // fatos acumulados antes de pedir a memória mais cedo
-const OUT_TOKENS = 2900, OUT_TOKENS_GRANDE = 3500, OUT_TOKENS_ABERTURA = 4600;   // resposta: turno normal / turno com memória / abertura (~10 parágrafos + estado + pessoas)
-// A resposta nunca fica menor que isso (capítulo + 4 ações + estado + tripulação cabem inteiros); a abertura tem mais espaço.
-const OUT_TOKENS_MIN = 1900, OUT_TOKENS_MIN_MEM = 2200, OUT_TOKENS_MIN_ABERTURA = 3400, TOTAL_MAX = 11000;   // a resposta nunca fica menor que isso; entrada + resposta ≤ 11 mil (autorizado pelo dono)
+/* TETO DO TURNO: 11 mil tokens somando TUDO (entrada, resposta, raciocínio oculto e pedidos extras do mesmo turno).
+   OUT_TOKENS: resposta pedida; OUT_TOKENS_MIN: o que ela precisa ter livre; RESERVA: sobra a mais, para a resposta não bater no limite e para completar o capítulo se a conexão cair ou ele vier curto. */
+const OUT_TOKENS = 2600, OUT_TOKENS_GRANDE = 3400, OUT_TOKENS_ABERTURA = 3000;
+const OUT_TOKENS_MIN = 1700, OUT_TOKENS_MIN_ABERTURA = 2100, RESERVA = 800, MARGEM = 150, TOTAL_MAX = 11000;
+/* TAMANHO DO CAPÍTULO: sempre de 6 a 8 parágrafos na tela, contando cada fala. Palavras: abaixo do 1º número tenta completar; abaixo do 2º não salva. */
+const PAR_MIN = 6, PAR_MAX = 8, PAL_NORMAL = [230, 180], PAL_MEMORIA = [190, 160], PAL_CHEIA = [160, 150], PAL_ABERTURA = [330, 260];
 const MEMORIA_MAX = 4200;               // memória da jornada: até ~600 palavras
 const FATOS_ARQUIVO = 400;              // fatos guardados no arquivo do save (os mais novos)
 const PESSOA_CAMPOS = { nome: 50, desc: 50, onde: 40, com: 40, situacao: 30, sabe: 90, sente: 55, deve: 60, luta: 40, confia: 20, curto: 45 };
@@ -598,17 +604,20 @@ const ENC_APARENCIA = 1400;             // linhas fixas de aparência de quem es
 const ENC_INDICE = 1050;                // índice curto: nome + aparência (~280 tokens)
 const FICHA_ORCAMENTO = 2600;           // caracteres da Ficha resumida, fora as técnicas
 const REGRAS_EXTRAS_MAX = 1600;         // Regras Extras do jogador, no máximo
-const tok = n => Math.round(Number(n || 0) / CHARS_POR_TOKEN);
+const tok = n => Math.ceil(Number(n || 0) / charsPorToken());
 const ROMANCE_ESTAGIOS = ['Desconhecidos', 'Confiança', 'Interesse', 'Romance', 'Namoro'];
 const HAKI_MAX_STEP = 15;               // limite de progresso de Haki por turno
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 // Plano grátis (AI Studio): 3.6/3.8 Flash, 3 Flash, 4 Hydrogen e 2.5 Flash Lite ~20 pedidos/dia; 3.5/3.1 Flash Lite ~500/dia.
 const GEMINI_ORDER = ['gemini-3.6-flash', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'];
-// Raciocínio: Gemini 3+ usa thinkingLevel ('minimal' nos Flash, 'low' nos outros e no 4 Hydrogen, que recusa 'minimal');
-// Gemini 2.x usa thinkingBudget e vai sem configuração (o Flash Lite já não pensa por padrão).
-// Lite pensa 'low' (com 'minimal' o texto saía raso); Flash completo 'minimal'; 4 Hydrogen e não-Flash 'low'.
-const geminiNivel = model => !/^gemini-[3-9]/i.test(model) ? null : /flash/i.test(model) && !/lite|hydrogen/i.test(model) ? 'minimal' : 'low';
+// Raciocínio oculto conta dentro do maxOutputTokens: vai sempre o MENOR nível que cada modelo aceita (documentação de dez/2026):
+// 'minimal' no 3.6 Flash, 3 Flash e Flash-Lite 3.x; 3.8 Flash, 4 Hydrogen e os Pro só aceitam de 'low' para cima.
+// Gemini 2.5 Flash-Lite já vem com o raciocínio desligado: vai sem configuração.
+const geminiNivel = model => !/^gemini-/i.test(model) || /^gemini-[12]\./i.test(model) ? null : /pro|gemini-3\.8|gemini-[4-9]/i.test(model) ? 'low' : 'minimal';
+// Folga além do texto para o raciocínio de quem não aceita 'minimal' (nunca passa do teto do turno).
+const geminiFolga = (model, nivel) => nivel === 'minimal' || /^gemini-2\.5-flash-lite/i.test(model) ? 0 : nivel === 'low' ? 900 : 1500;
+const geminiCortou = new Map();   // modelo que gastou o espaço do texto pensando: vai para o fim da fila por 15 min
 // Menu do Modelo nas Configurações: escolhido vai primeiro e a cadeia automática continua depois (geminiFila).
 const GEMINI_MENU = [
   ['gemini-3.6-flash', 'Automático (3.6 Flash primeiro)'],
@@ -842,7 +851,7 @@ NARRAÇÃO
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: nível do inimigo, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","lesao":{},"condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"usadas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"luta":{"quem":"","nivel":"","sinal":"","golpe":""},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "novaTecnica" só no turno em que aprende UMA; "lesao" só se houve uma nova: {"parte":"braço direito","gravidade":"leve|média|grave"}; listas "novos..." só deste turno (toda morte, mesmo sem nome); "romance" só se mudou: {"com":"Nome","clima":0,"relacionamento":"","estagio":"","sente":"","momento":""}; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
-- "narrativa": 5 a 8 parágrafos de até ~90 palavras, sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, com "— " ("— Verme — disse ele."); narração e fala NUNCA no mesmo item, e uma fala por item.
+- "narrativa": SEMPRE de 6 a 8 itens no TOTAL, contando as falas (4 ou 5 de narração, de 50 a 85 palavras, e 2 ou 3 falas), sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, com "— " ("— Verme — disse ele."); narração e fala NUNCA no mesmo item, e uma fala por item.
 - "acoes" SEMPRE, logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer NAQUELE instante, com as pessoas, objetos e perigos que estão ali, levando a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é AÇÃO, sem travessão nem aspas, nunca uma fala.
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
@@ -876,14 +885,14 @@ O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narr
 
 A CENA:
 1. Três dias depois de entrar na Grand Line, o Eagle chega a Alabasta seguindo a agulha do Eternal Pose. O deserto surge dourado na linha do horizonte; o ar é quente e seco. Mostre a imponência do navio (60 m, três mastros, velas prateadas, casco blindado, águia de asas abertas, canhões).
-2. O bando no convés, vivo e barulhento: dê fala e personalidade a Silas (orgulhoso da rota, reclamando), Kagemaru (louco por uma luta), Gorgo (com comida) e Gunther (apostando). Os outros aparecem num gesto cada: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
+2. O bando no convés, vivo e barulhento: dê personalidade a Silas (orgulhoso da rota, reclamando), Kagemaru (louco por uma luta), Gorgo (com comida) e Gunther (apostando); dois deles falam. Os outros aparecem num gesto cada: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
 3. Nanohana: casas brancas, cheiro de perfume, mas poços secos, filas com jarros vazios, soldados cansados, gente que cochicha sobre o rei e os rebeldes. A cidade está à beira da guerra civil.
 4. O Eagle atraca e o porto silencia. Um estivador olha para a proa, tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, "Demônio Prateado", 200 milhões. O estivador sussurra o apelido. O cochicho corre pelo cais; mães puxam os filhos; uma menina com um jarro vazio não corre, só olha.
 5. "Mercadores" demais param de vender. Uns quarenta, mãos escondidas nos mantos, fecham o cais e os telhados. A Observação do bando sente a intenção de cada um; da gávea, Elise conta quantos são, bocejando. Um deles, de turbante roxo e sorriso educado, dá um passo à frente e pergunta de quem é aquele Eternal Pose.
 6. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
 
 REGRAS DESTA ABERTURA:
-- Tamanho: 9 a 12 parágrafos de narração, mais as falas, cada uma em item próprio da lista (nunca no meio da narração).
+- Tamanho: EXATAMENTE 8 itens na lista "narrativa": 5 de narração (75 a 100 palavras cada, ricos em detalhe) e 3 falas curtas, cada fala em item próprio (nunca no meio da narração). Quem não tiver fala aparece num gesto marcante; as seis etapas da cena entram todas.
 - Murilo está na proa, à vista de todos. Ele NÃO fala, NÃO age, e nada é dito do que pensa ou sente: a primeira decisão é do jogador. A tripulação fala com ele e entre si.
 - Esses quarenta são fracos perto do bando, e o bando sabe disso: o clima é de expectativa, não de medo. O medo é do povo.
 - Regra 16: Murilo conhece pelo nome os nove tripulantes e Crocodile (só de fama: Corsário, herói de Alabasta). Ele não sabe quem são os "mercadores" nem o nome da organização. "emCena": ["Kagemaru Shura","Gorgo Caldera","Silas Marlowe","Gunther Reyes"].
@@ -1629,15 +1638,42 @@ const MISTRAL_GONE_MSG = 'A Mistral recusou por limite da conta (cota esgotada o
 // Sem streaming: a resposta chega inteira e passa pelo mesmo leitor, no formato dos pedaços do stream.
 const chatAdapt = d => [{ ...d, choices: (d.choices || []).map(c => ({ ...c, delta: { content: c.message?.content } })) }];
 const anthropicAdapt = d => d.type === 'error' ? [d] : [
+  { type: 'message_start', message: { usage: d.usage } },
   ...(d.content || []).filter(b => b.type === 'text').map(b => ({ type: 'content_block_delta', delta: { type: 'text_delta', text: b.text } })),
-  ...(d.stop_reason === 'refusal' ? [{ type: 'message_delta', delta: { stop_reason: 'refusal' } }] : [])];
-async function readBody(resp, stream, adapt, onData){
+  { type: 'message_delta', delta: { stop_reason: d.stop_reason }, usage: d.usage }];
+/* CONTA DE TOKENS DO TURNO: soma o que cada resposta gastou de verdade (contagem da API; sem ela, estimativa pelo tamanho).
+   turnoGasto só existe durante um turno; fora dele a contagem serve apenas para ajustar charsPorToken. */
+let turnoGasto = null;
+const fimNormal = f => /^(?:stop|end_turn|stop_sequence|eos)$/i.test(String(f || ''));
+const charsPedido = (system, messages) => String(system).length + messages.reduce((a, m) => a + String(m.text).length, 0);
+const sobraTurno = () => turnoGasto ? TOTAL_MAX - turnoGasto.total : Infinity;
+function contaGasto(prov, out, chars){
+  const u = out.uso || {};
+  if (!u.entrada && !u.saida && !u.total && !out.text && !out.bruto) return 0;   // recusado ou sem resposta: não gastou
+  if (u.entrada > 300 && chars > 1500) {
+    const r = clamp(chars / u.entrada, 2.6, 4.2), era = Number(cptMedido[prov]);
+    cptMedido[prov] = Math.round((era ? era * 0.4 + r * 0.6 : r) * 1000) / 1000;
+    try { localStorage.setItem(LS_CPT, JSON.stringify(cptMedido)); } catch {}
+  }
+  const cpt = Math.min(3.4, charsPorToken(prov)), entrada = u.entrada || Math.ceil(chars / charsPorToken(prov));
+  let saida = Math.max(u.saida || 0, u.saida && fimNormal(out.fim) ? 0 : Math.ceil(((out.text || '').length + (out.bruto || 0)) / cpt));
+  if (!u.saida && /max|length/i.test(out.fim) && out.teto) saida = Math.max(saida, out.teto);
+  const total = Math.max(u.total || 0, entrada + saida + (u.raciocinio || 0));
+  if (turnoGasto) { turnoGasto.total += total; turnoGasto.pedidos.push(total); diag('pedido', `gasto real deste pedido: ${total} tokens (entrada ${entrada}, saída ${saida}${u.raciocinio ? `, raciocínio ${u.raciocinio}` : ''}) · turno ${turnoGasto.total} de ${TOTAL_MAX}`); }
+  return total;
+}
+// Formato OpenAI (Mistral e OpenRouter): contagem e motivo do fim.
+function leUsoChat(d, out){
+  const f = d.choices?.[0]?.finish_reason; if (f) out.fim = f;
+  if (d.usage) out.uso = { entrada: num(d.usage.prompt_tokens), saida: num(d.usage.completion_tokens), raciocinio: 0, total: num(d.usage.total_tokens) };
+}
+async function readBody(resp, stream, adapt, onData, out = {}){
   if (stream) return readSSE(resp, onData);
   const txt = await resp.text();
   aiTick();
   diag('ia', `resposta sem streaming: ${txt.length} caracteres`);
   let d;
-  try { d = JSON.parse(txt); } catch { throw new ApiError('A resposta da IA veio cortada. Toque em Tentar de novo.', txt.slice(0, 200)); }
+  try { d = JSON.parse(txt); } catch { out.bruto = txt.length; throw new ApiError('A resposta da IA veio cortada pela conexão. Nada foi salvo: toque em Tentar de novo.', txt.slice(0, 200)); }
   for (const x of (adapt ? adapt(d) : (Array.isArray(d) ? d : [d]))) onData(x);
 }
 async function readSSE(resp, onData){
@@ -1699,15 +1735,22 @@ const deltaText = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x =>
 // Ordem automática: o modelo escrito nas Configurações (se houver) vai primeiro e depois esta lista, sem repetir.
 // 429 (por minuto ou do dia), erro de servidor, 400 ou tempo esgotado → passa sozinho para o próximo.
 // 404 (modelo não existe) → pula e não tenta de novo naquele dia. Cota do dia → registrada como esgotada hoje.
-const geminiFila = () => [...new Set((geminiReparo ? [...GEMINI_ORDER.slice(0, 3), (settings.geminiModel || '').trim(), ...GEMINI_ORDER] : [(settings.geminiModel || '').trim(), ...GEMINI_ORDER]).filter(Boolean))];
+// Pedidos extras (geminiReparo): primeiro quem não gasta com raciocínio.
+const geminiFila = () => {
+  const l = [...new Set([(settings.geminiModel || '').trim(), ...GEMINI_ORDER].filter(Boolean))];
+  const peso = m => (Date.now() - (geminiCortou.get(m) || 0) < 15 * 60e3 ? 2 : 0) + (geminiReparo && geminiFolga(m, geminiNivel(m)) ? 1 : 0);
+  return l.sort((a, b) => peso(a) - peso(b));
+};
 const GEMINI_ESPERA = { stream: 20000, semStream: 36000 };   // até a resposta começar, por modelo (ms)
-async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, onRetry, signal, stream = true }){
+async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, teto = Infinity, out, onRetry, signal, stream = true }){
   if (!settings.geminiKey) throw new ApiError('Cole sua API Key do Gemini em Configurações.');
   const candidates = geminiFila();
+  const chars = charsPedido(system, messages);
   const makeBody = (model, nivel) => {
-    const gen = { temperature: 0.95, maxOutputTokens: maxOut };
+    // O raciocínio sai do mesmo limite do texto: quem pensa ganha folga, sem passar do que resta do turno.
+    out.teto = Math.floor(Math.min(maxOut + geminiFolga(model, nivel), teto, sobraTurno() - (turnoGasto ? tok(chars) : 0)));
+    const gen = { temperature: 0.95, maxOutputTokens: out.teto };
     if (json) gen.responseMimeType = 'application/json';
-    // A análise oculta já faz o raciocínio; pensar pouco deixa o texto começar mais rápido.
     if (nivel) gen.thinkingConfig = { thinkingLevel: nivel };
     return JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
@@ -1770,19 +1813,23 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
   // Lê o corpo de uma resposta 200. Erro DENTRO do corpo (ex.: "high demand" depois do HTTP 200) sem JSON aproveitável
   // conta como falha daquele modelo: o texto parcial é descartado e a fila segue.
   const leCorpo = async model => {
-    blocked = null; fim = ''; callGemini.uso = null;
+    blocked = null; fim = ''; callGemini.uso = null; out.uso = null; out.fim = '';
     let erroCorpo = null;
     await readBody(resp, stream, null, d => {
       if (d.error) { erroCorpo = d.error; blocked = d.error.message || 'Erro da API.'; }
       if (d.promptFeedback?.blockReason) blocked = `O Gemini bloqueou o pedido (${d.promptFeedback.blockReason}).`;
       const c = d.candidates?.[0];
       if (c?.content?.parts) for (const part of c.content.parts) if (!part.thought) out.push(part.text);
-      if (c?.finishReason) fim = c.finishReason;
-      if (d.usageMetadata) callGemini.uso = d.usageMetadata;
+      if (c?.finishReason) out.fim = fim = c.finishReason;
+      if (d.usageMetadata) { const m = callGemini.uso = d.usageMetadata; out.uso = { entrada: num(m.promptTokenCount), saida: num(m.candidatesTokenCount), raciocinio: num(m.thoughtsTokenCount), total: num(m.totalTokenCount) }; }
       if (c?.finishReason && ['SAFETY','PROHIBITED_CONTENT','BLOCKLIST','SPII','RECITATION'].includes(c.finishReason))
         blocked = `O Gemini interrompeu a resposta (${c.finishReason}).`;
-    });
-    if (erroCorpo && !extractJSON(out.text)) { out.text = ''; return erroCorpo; }
+    }, out);
+    if (erroCorpo && !extractJSON(out.text)) {
+      // Num turno, o que já chegou custou tokens: em vez de jogar fora e pedir tudo de novo, o capítulo é completado a partir dali.
+      if (turnoGasto && out.text.trim()) { blocked = null; out.fim = fim = 'ERRO'; return null; }
+      contaGasto('gemini', out, chars); out.text = ''; out.uso = null; return erroCorpo;
+    }
     return null;
   };
   // Erro no corpo de um 200: classifica como se fosse o status HTTP daquele modelo.
@@ -1801,6 +1848,7 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
   };
   for (let i = 0; i < queue.length; i++) {
     const model = queue[i];
+    if (semVerba(chars)) break;
     diag('ia', `Gemini ${model}: enviando (${i + 1}/${queue.length})`);
     resp = await sendModel(model);
     used = model;
@@ -1828,7 +1876,7 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
     proximo(model, i, s >= 500 ? 'overload' : 'error', { status: s, switching: true });
   }
   // Todos falharam e algum só tinha limite por minuto: espera UMA vez (com contagem) e tenta esse modelo de novo.
-  if (!sucesso && !keyFail && porMinuto.length) {
+  if (!sucesso && !keyFail && porMinuto.length && !semVerba(chars)) {
     const alvo = porMinuto.reduce((a, b) => (b.delay ?? 60) < (a.delay ?? 60) ? b : a);
     const secs = Math.max(1, Math.min(60, Math.ceil(alvo.delay ?? 60)));
     for (let left = secs; left > 0; left--) { onRetry?.({ model: alvo.model, status: 429, kind: 'minute', seconds: left }); await waitMs(1000, signal); }
@@ -1852,9 +1900,10 @@ async function callGemini({ system, messages, json, maxOut = OUT_TOKENS, out, on
     throw e;
   }
   const u = callGemini.uso || {};
-  diag('ia', `Gemini ${used}: fim ${fim || '?'}${u.candidatesTokenCount != null ? ` · saída ${u.candidatesTokenCount}${u.thoughtsTokenCount ? ' + raciocínio ' + u.thoughtsTokenCount : ''} de ${maxOut}` : ''}`);
+  diag('ia', `Gemini ${used}: fim ${fim || '?'}${u.candidatesTokenCount != null ? ` · saída ${u.candidatesTokenCount}${u.thoughtsTokenCount ? ' + raciocínio ' + u.thoughtsTokenCount : ''} de ${out.teto}` : ''}`);
+  if (fim === 'MAX_TOKENS' && num(u.thoughtsTokenCount) > 300) { geminiCortou.set(used, Date.now()); diag('ia', `${used} gastou o espaço do texto pensando: vai para o fim da fila por 15 min`); }
   if (fim === 'MAX_TOKENS') diag('ia', 'AVISO: a resposta bateu no limite de tokens (o fim do JSON pode ter sido cortado)'), ultimoPedido && (ultimoPedido.maxTokens = true);
-  if (blocked && !extractJSON(out.text)) throw new ApiError(blocked + '\nTente de novo ou reformule a ação.');
+  if (blocked && !extractJSON(out.text)) throw Object.assign(new ApiError(blocked + '\nTente de novo ou reformule a ação.'), { semParcial: true });
   return used;
 }
 
@@ -1875,6 +1924,7 @@ async function callMistral({ system, messages, json, maxOut = OUT_TOKENS, out, o
     candidates.some(m => exhausted.has(m)) ? MISTRAL_GONE_MSG : 'O turno é grande demais para o limite por minuto dos modelos da Mistral escolhidos.',
     `Mistral: ${candidates.join(', ')} — ~${need} tokens`);
   const send = model => {
+    out.teto = maxOut;
     const body = { model, stream, temperature: 0.95, max_tokens: maxOut, messages: chatMessages(system, messages) };
     if (json) body.response_format = { type: 'json_object' };
     return fetch('https://api.mistral.ai/v1/chat/completions', {
@@ -1940,43 +1990,58 @@ async function callMistral({ system, messages, json, maxOut = OUT_TOKENS, out, o
   let err = null;
   await readBody(resp, stream, chatAdapt, d => {
     if (d.error || d.object === 'error') err = d.error?.message || d.message || 'Erro da Mistral.';
+    leUsoChat(d, out);
     out.push(deltaText(d.choices?.[0]?.delta?.content));
-  });
+  }, out);
   if (err && !extractJSON(out.text)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
   return used;
 }
 
 /* ---------- OpenRouter ---------- */
-async function callOpenRouter({ system, messages, json, maxOut = OUT_TOKENS, out, signal, stream = true }){
+async function callOpenRouter({ system, messages, json, maxOut = OUT_TOKENS, teto = Infinity, out, signal, stream = true }){
   if (!settings.openrouterKey) throw new ApiError('Cole sua API Key do OpenRouter em Configurações.');
   const model = (settings.openrouterModel || 'google/gemini-2.5-flash').trim();
-  const body = { model, stream, temperature: 0.95, max_tokens: maxOut, messages: chatMessages(system, messages) };
+  const body = { model, stream, temperature: 0.95, max_tokens: out.teto = maxOut, messages: chatMessages(system, messages), reasoning: { effort: 'none' } };
+  if (stream) body.stream_options = { include_usage: true };
   if (json) body.response_format = { type: 'json_object' };
-  const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+  const send = () => fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.openrouterKey.trim(), 'X-Title': 'Cronicas de Murilo Vance' },
     body: JSON.stringify(body)
   });
+  let resp = await send();
+  // Modelo que não deixa desligar o raciocínio: pede o mínimo e dá folga para ele, dentro do teto do turno.
+  if (resp.status === 400 && /reasoning|thinking|effort/i.test(await resp.clone().text().catch(() => ''))) {
+    diag('ia', `OpenRouter ${model}: raciocínio obrigatório → 'minimal' com folga`);
+    body.reasoning = { effort: 'minimal' }; body.max_tokens = out.teto = Math.floor(Math.min(maxOut + 900, teto));
+    resp = await send();
+  }
   diag('ia', `OpenRouter ${model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'openrouter');
   let err = null;
   await readBody(resp, stream, chatAdapt, d => {
     if (d.error) err = d.error.message || 'Erro do OpenRouter.';
+    leUsoChat(d, out);
     out.push(deltaText(d.choices?.[0]?.delta?.content));
-  });
+  }, out);
   if (err && !out.text) throw new ApiError(err);
   return model;
 }
 
 /* ---------- Anthropic ---------- */
-async function callAnthropic({ system, messages, maxOut = OUT_TOKENS, out, signal, stream = true }){
+// Raciocínio no menor nível que cada modelo aceita (documentação de dez/2026); os antigos já vêm sem ele.
+const claudePensa = m => /sonnet-5-5/.test(m) ? { thinking: { type: 'between_tools' } } : /haiku-5|(?:opus|sonnet)-5(?:-2\d{7})?$/.test(m) ? { thinking: { type: 'disabled' } }
+  : /claude-(?:fable|mythos)|(?:opus|sonnet)-5-/.test(m) ? { output_config: { effort: 'low' }, folga: 900 } : {};
+async function callAnthropic({ system, messages, maxOut = OUT_TOKENS, teto = Infinity, out, signal, stream = true }){
   if (!settings.anthropicKey) throw new ApiError('Cole sua API Key da Anthropic em Configurações.');
   const body = {
     model: (settings.anthropicModel || 'claude-sonnet-5-5').trim(),
     max_tokens: maxOut, stream, system,
     messages: messages.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
   };
-  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+  const { folga = 0, ...pensa } = claudePensa(body.model);
+  Object.assign(body, pensa); body.max_tokens = out.teto = Math.floor(Math.min(maxOut + folga, teto));
+  const send = () => fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal,
     headers: {
       'Content-Type': 'application/json',
@@ -1986,6 +2051,11 @@ async function callAnthropic({ system, messages, maxOut = OUT_TOKENS, out, signa
     },
     body: JSON.stringify(body)
   });
+  let resp = await send();
+  if (resp.status === 400 && Object.keys(pensa).length && /thinking|effort|output_config/i.test(await resp.clone().text().catch(() => ''))) {
+    delete body.thinking; delete body.output_config; body.max_tokens = out.teto = Math.floor(Math.min(maxOut + 1500, teto));
+    resp = await send();
+  }
   diag('ia', `Claude ${body.model} → HTTP ${resp.status}`);
   if (!resp.ok) throw await httpError(resp, 'anthropic');
   let err = null;
@@ -1993,7 +2063,10 @@ async function callAnthropic({ system, messages, maxOut = OUT_TOKENS, out, signa
     if (d.type === 'error') err = d.error?.message || 'Erro da Anthropic.';
     if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') out.push(d.delta.text);
     if (d.type === 'message_delta' && d.delta?.stop_reason === 'refusal') err = 'O Claude recusou esta cena.';
-  });
+    if (d.type === 'message_delta' && d.delta?.stop_reason) out.fim = d.delta.stop_reason;
+    const u = d.type === 'message_start' ? d.message?.usage : d.type === 'message_delta' ? d.usage : null;
+    if (u) out.uso = { entrada: Math.max(num(u.input_tokens), num(out.uso?.entrada)), saida: Math.max(num(u.output_tokens), num(out.uso?.saida)), raciocinio: 0, total: 0 };
+  }, out);
   if (err && !extractJSON(out.text)) throw new ApiError(err + '\nTente de novo ou reformule a ação.');
   return body.model;
 }
@@ -2036,7 +2109,11 @@ function medirPedido(system, hist, acao, maxOut, nivel = 0){
   diag('pedido', `~${ultimoPedido.entrada} tokens de entrada (fixa ~${ultimoPedido.fixa}, pessoas ~${ultimoPedido.pessoas}, mundo+eventos ~${ultimoPedido.mundo}, histórico ${ultimoPedido.turnos} turnos ~${ultimoPedido.historico}, corte nível ${nivel}) + resposta até ${maxOut}`);
   return ultimoPedido;
 }
-async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, onText = () => {}, onRetry = () => {}, onProvider = () => {}, signal }){
+// Outro pedido não cabe mais no teto do turno? (o que falhou no meio também gastou)
+const semVerba = (chars, minimo = 200) => !!turnoGasto && turnoGasto.total > 0 && sobraTurno() - tok(chars) < minimo;
+const VERBA_MSG = 'A IA falhou no meio da resposta e pedir tudo de novo passaria do limite de tokens do turno. Nada foi salvo: toque em Tentar de novo.';
+// parcial: true → resposta cortada no meio (queda, erro) volta como veio, com callAI.fim dizendo o motivo, para ser completada.
+async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, teto = Infinity, parcial = false, onText = () => {}, onRetry = () => {}, onProvider = () => {}, signal }){
   const chain = providerChain();
   if (!chain.length) throw new ApiError('Cole uma API Key em Configurações.');
   const travada = p => (aiTravadas[p] || 0) > Date.now();
@@ -2076,11 +2153,12 @@ async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, onTe
     diag('ia', `${PROV_NAMES[p]}: ${stream ? 'streaming' : 'sem streaming'}, espera até ${Math.round(limite / 1000)} s`);
     try {
       return await Promise.race([
-        PROVIDERS[p]({ system, messages, json, maxOut, out, stream, signal: inner.signal, onRetry: info => { tick(); onRetry({ ...info, provider: PROV_NAMES[p] }); } }),
+        PROVIDERS[p]({ system, messages, json, maxOut, teto, out, stream, signal: inner.signal, onRetry: info => { tick(); onRetry({ ...info, provider: PROV_NAMES[p] }); } }),
         tempo, parado
       ]);
     } finally {
       clearTimeout(timer);
+      contaGasto(p, out, charsPedido(system, messages));
       if (!bytes) restante -= Date.now() - ultimo;
       signal?.removeEventListener('abort', passaAbort);
       if (aiWatch?.tick === chegou) aiWatch = null;
@@ -2092,8 +2170,9 @@ async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, onTe
     let out = null;
     for (const stream of semStream ? [false] : [true, false]) {
       if (restante < AI_MIN_TRY) break;
+      if (semVerba(charsPedido(system, messages))) { fails.push({ p, e: new ApiError(VERBA_MSG) }); break; }
       if (!stream && out) onRetry({ kind: 'nostream', provider: PROV_NAMES[p] });
-      out = { text: '', push(t){ if (t) { this.text += t; onText(this.text); } } };
+      out = { text: '', uso: null, fim: '', bruto: 0, teto: maxOut, push(t){ if (t) { this.text += t; onText(this.text); } } };
       try {
         const model = await tentar(p, stream, out);
         if (!out.text.trim()) throw new ApiError('A IA não devolveu nenhum texto. Tente de novo.');
@@ -2101,7 +2180,7 @@ async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, onTe
           try { localStorage.setItem(LS_NOSTREAM, String(Date.now())); } catch {}
           diag('ia', 'o streaming não anda neste aparelho: próximos turnos vêm sem streaming');
         }
-        callAI.last = { provider: p, model, stream };
+        callAI.last = { provider: p, model, stream }; callAI.fim = out.fim || 'SEM_FIM';
         delete aiTravadas[p];
         diag('ia', `${PROV_NAMES[p]} (${model}${stream ? '' : ', sem streaming'}) respondeu: ${out.text.length} caracteres`);
         onProvider(PROV_NAMES[p], model);
@@ -2110,6 +2189,10 @@ async function callAI({ system, messages, json = true, maxOut = OUT_TOKENS, onTe
         if (signal?.aborted) { diag('ia', 'parado pelo jogador'); throw abortError(); }
         if (e?.name === 'AbortError') e = new ApiError(`${PROV_NAMES[p]} foi cancelada. Toque em Tentar de novo.`, 'cancelado');
         diag('ia', `${PROV_NAMES[p]} falhou: ${e.message}${e.detail ? ' | ' + e.detail : ''}`);
+        if (out.text.trim() && parcial && !e.semParcial) {
+          diag('ia', `a resposta parou no meio (${out.text.length} caracteres): o capítulo será completado ou descartado`);
+          callAI.fim = 'QUEDA'; return out.text;
+        }
         if (out.text.trim()) throw e;   // já estava escrevendo: não recomeça (nada é duplicado)
         fails.push({ p, e });
         if (e.timeout && e.semBytes) aiTravadas[p] = Date.now() + 10 * 60e3;
@@ -2142,8 +2225,24 @@ function extractJSON(t){
     try { return JSON.parse(core); } catch {}
     // Consertos comuns da IA: quebra de linha crua dentro do texto e vírgula sobrando antes de } ou ].
     try { return JSON.parse(consertaJSON(core)); } catch {}
+    try { return JSON.parse(consertaJSON(escapaAspas(core))); } catch {}
   }
   return null;
+}
+// Aspas soltas dentro de um texto ("Ele disse "vamos" e saiu"): só fecha o texto a aspa seguida de , : ] } ou do fim.
+function escapaAspas(s){
+  let out = '', dentro = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === '\\' && dentro) { out += c + (s[i + 1] ?? ''); i++; continue; }
+    if (c === '"') {
+      if (!dentro) dentro = true;
+      else if (/^\s*(?:[,:\]}]|$)/.test(s.slice(i + 1, i + 40))) dentro = false;
+      else { out += '\\"'; continue; }
+    }
+    out += c;
+  }
+  return out;
 }
 // Dentro das aspas: quebra de linha/tab crua vira \n; fora delas: tira a vírgula antes de } ou ].
 function consertaJSON(s){
@@ -2162,55 +2261,81 @@ function consertaJSON(s){
   }
   return out;
 }
-/* JSON cortado no meio (a resposta parou antes do fim): fecha aspas, listas e chaves abertas.
-   Tenta do ponto mais tardio para trás, cortando no último item completo. */
-function fechaJSON(t){
-  const a = String(t || '').indexOf('{');
-  if (a < 0) return null;
-  const s = t.slice(a);
-  const pilha = [], cortes = [];
-  let dentro = false, esc = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (dentro) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') dentro = false; continue; }
-    if (c === '"') dentro = true;
-    else if (c === '{' || c === '[') pilha.push(c === '{' ? '}' : ']');
-    else if (c === '}' || c === ']') pilha.pop();
-    else if (c === ',') cortes.push([i, pilha.slice()]);
+/* JSON do turno que parou no meio: aproveita SÓ os campos que chegaram fechados. Devolve { obj, aberto, metade }:
+   aberto = campo cortado; metade = o parágrafo que ficou pela metade (será reescrito inteiro). */
+function leParcial(t){
+  const s = String(t || ''), obj = {};
+  let i = s.indexOf('{') + 1;
+  if (!i) return null;
+  const pula = () => { while (/[\s,]/.test(s[i] || '')) i++; };
+  const texto = () => {   // lê um texto entre aspas a partir de i; null = não fechou
+    let j = i + 1;
+    while (j < s.length && s[j] !== '"') j += s[j] === '\\' ? 2 : 1;
+    if (j >= s.length) return null;
+    const cru = s.slice(i, j + 1); i = j + 1;
+    try { return JSON.parse(consertaJSON(cru)); } catch { return cru.slice(1, -1); }
+  };
+  const solto = () => { try { return JSON.parse(consertaJSON(s.slice(i).replace(/\\(?:u[0-9a-f]{0,3})?$/i, '') + '"')); } catch { return ''; } };
+  while (true) {
+    pula();
+    if (s[i] === '}') return { obj, aberto: '', metade: '' };
+    if (s[i] !== '"') return { obj, aberto: i < s.length ? '?' : '', metade: '', fim: true };
+    const chave = texto(); pula();
+    if (chave === null || s[i] !== ':') return { obj, aberto: chave || '?', metade: '' };
+    i++; pula();
+    if (chave === 'narrativa' && s[i] === '[') {
+      const l = obj.narrativa = []; i++;
+      while (true) {
+        pula();
+        if (s[i] === ']') { i++; break; }
+        if (s[i] !== '"') return { obj, aberto: chave, metade: '' };
+        const ini = i, x = texto();
+        if (x === null) return { obj, aberto: chave, metade: solto() };
+        // Aspa solta no meio do parágrafo: dali em diante a lista não é confiável.
+        if (!/^\s*(?:[,\]]|$)/.test(s.slice(i))) { i = ini; return { obj, aberto: chave, metade: x }; }
+        l.push(String(x));
+      }
+      continue;
+    }
+    // Outro valor: anda até ele fechar.
+    const ini = i;
+    if (s[i] === '"') { const x = texto(); if (x === null) { return { obj, aberto: chave, metade: chave === 'narrativa' ? solto() : '' }; } obj[chave] = x; continue; }
+    let fundo = 0, dentro = false, fechou = false;
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (dentro) { if (c === '\\') i++; else if (c === '"') dentro = false; continue; }
+      if (c === '"') dentro = true;
+      else if (c === '{' || c === '[') fundo++;
+      else if (c === '}' || c === ']') { if (!fundo) { fechou = true; break; } if (!--fundo) { i++; fechou = true; break; } }
+      else if (c === ',' && !fundo) { fechou = true; break; }
+    }
+    if (!fechou) return { obj, aberto: chave, metade: '' };
+    try { obj[chave] = JSON.parse(consertaJSON(s.slice(ini, i))); } catch { return { obj, aberto: chave, metade: '' }; }
   }
-  const fecha = p => p.slice().reverse().join('');
-  const tentativas = [[s + (dentro ? '"' : ''), pilha]];
-  for (let k = cortes.length - 1; k >= 0 && tentativas.length < 40; k--) tentativas.push([s.slice(0, cortes[k][0]), cortes[k][1]]);
-  for (const [corpo, p] of tentativas) {
-    try { const o = JSON.parse(consertaJSON(corpo + fecha(p))); if (o && typeof o === 'object') return o; } catch {}
-  }
-  return null;
 }
-// Lê o JSON do turno (inteiro, consertado ou salvo do corte). Campos novos são opcionais.
+// Campos da resposta que precisam ter chegado; o que faltar num corte é pedido de novo (nunca inventado nem esquecido).
+const CAMPOS_FIM = ['eventos', 'fatos', 'emCena', 'proximos', 'descricoes', 'cena', 'pessoas', 'mundo', 'pendentes', 'morte'];
+/* Lê o JSON do turno. Inteiro → pronto. Cortado → só o que chegou fechado, com:
+   cortado: true · narrAberta (a narração parou no meio) · metade (parágrafo interrompido) · faltam (campos que não vieram). */
 function leTurno(full){
-  let obj = extractJSON(full), salvo = false;
-  if (!obj) { obj = fechaJSON(full); salvo = !!obj; }
+  let obj = extractJSON(full), corte = null;
+  if (!obj) { corte = leParcial(full); obj = corte && corte.obj; }
   if (!obj || typeof obj !== 'object') return null;
+  // Cortado antes de o "estado" fechar: não há turno para completar.
+  if (corte && !(obj.estado && typeof obj.estado === 'object')) return null;
+  if (corte && obj.narrativa === undefined) obj.narrativa = [];
   if (typeof obj.narrativa === 'string') obj.narrativa = obj.narrativa.split(/\n+/).filter(x => x.trim());
   if (!Array.isArray(obj.narrativa)) return null;
   obj.narrativa = obj.narrativa.map(String).filter(x => x.trim());
-  if (salvo) {
-    // Parou no meio da narrativa: o último parágrafo pode estar cortado.
-    const narrFechada = /"narrativa"\s*:\s*\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]/.test(String(full));
-    if (!narrFechada && obj.narrativa.length > 1 && !/[.!?…"”»)]\s*$/.test(obj.narrativa[obj.narrativa.length - 1])) obj.narrativa.pop();
-    if (obj.narrativa.length < 2) return null;
-    diag('turno', `JSON cortado salvo: ${obj.narrativa.length} parágrafos${Array.isArray(obj.acoes) ? '' : ', sem ações'}`);
-  }
-  if (!obj.narrativa.length) return null;
-  if (salvo) obj.cortado = true;
+  if (corte) {
+    obj.cortado = true;
+    obj.narrAberta = corte.aberto === 'narrativa' || !obj.narrativa.length;
+    obj.metade = String(corte.metade || '').trim();
+    obj.faltam = ['titulo', 'dia', ...CAMPOS_FIM].filter(k => obj[k] === undefined);
+    diag('turno', `resposta cortada${corte.aberto ? ` em "${corte.aberto}"` : ''}: ${obj.narrativa.length} parágrafos inteiros; faltam ${[obj.narrAberta && 'o resto da narração', !Array.isArray(obj.acoes) && 'as ações', ...obj.faltam].filter(Boolean).join(', ') || 'só o fecho do JSON'}`);
+  } else if (!obj.narrativa.length) return null;
   if (!Array.isArray(obj.acoes)) obj.acoes = typeof obj.acoes === 'string' ? [obj.acoes] : [];
   obj.acoes = limpaAcoes(obj.acoes);
-  // Ações cortadas no meio da lista: aproveita as que chegaram inteiras.
-  if (obj.acoes.length < 4) {
-    const arr = partialStringArray(String(full), 'acoes') || [];
-    const fechada = /"acoes"\s*:\s*\[(?:\s*"(?:[^"\\]|\\.)*"\s*,?)*\s*\]/.test(String(full));
-    obj.acoes = limpaAcoes([...obj.acoes, ...(fechada ? arr : arr.slice(0, -1))]);   // a última pode estar cortada
-  }
   return obj;
 }
 // Ações: texto curto, sem número na frente, sem repetir, no máximo 4.
@@ -2221,7 +2346,6 @@ function limpaAcoes(lista){
     .map(a => a.replace(/^[—–-]\s*/, '').replace(/^["“'«]\s*([\s\S]*?)\s*["”'»]$/, '$1').replace(/^[—–-]\s*/, '').trim())
     .filter(a => a.length >= 2)).slice(0, 4);
 }
-const FORMATO_LEMBRETE = '\n\nATENÇÃO: a resposta anterior veio fora do formato. Responda SOMENTE com o objeto JSON completo e válido, sem nada fora dele, nesta ordem: "analise", "estado", "mar", "ilha", "titulo", "dia", "narrativa" (5 a 7 parágrafos), "acoes" (4 opções) e o resto.';
 function partialString(buf, key){
   const m = buf.match(new RegExp(`"${key}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`));
   if (!m) return null;
@@ -2991,24 +3115,25 @@ function dossieCompacto(){
 }
 
 const ENC_CABECALHO = 'Verbetes desta cena (psicologia, voz, aparência; "EM 1522" é a situação do Dia 1 e perde para o MUNDO AGORA). Murilo não sabe nada disto; a cronologia é o que aconteceria sem interferência, nunca a anuncie.';
-/* Níveis de corte em cena cheia, nesta ordem: índice geral → verbetes de quem está fora de cena → tamanho dos verbetes
-   de cena → histórico de 4 para 3 turnos completos (+ resumo literal) → parágrafos longos dos turnos antigos.
-   Nunca cortados: regras, Ficha, pessoas em cena, mundo, eventos pendentes, cronologia, memória, listas da crônica. */
+/* Níveis de corte para caber no teto, nesta ordem: índice geral → verbetes de quem está fora de cena → turnos completos do
+   histórico (4 → 1; os outros viram resumo literal) → tamanho dos verbetes de cena → texto da cronologia (crono).
+   Nunca cortados: regras, Ficha, pessoas em cena, mundo, eventos pendentes, memória, listas da crônica. */
 // c = compactação do texto (não de itens): registro dos que só estão por perto, listas da crônica, descrições.
 const NIVEIS = [
   { fator: 1,    indice: true,  fora: true,  focoMax: 1000, hist: 4, resumo: 2, par: 700, c: 0 },
   { fator: 1,    indice: false, fora: true,  focoMax: 1000, hist: 4, resumo: 2, par: 700, c: 0 },
   { fator: 1,    indice: false, fora: false, focoMax: 1000, hist: 4, resumo: 2, par: 700, c: 0 },
   { fator: 0.8,  indice: false, fora: false, focoMax: 700,  hist: 3, resumo: 3, par: 700, c: 0 },
-  { fator: 0.7,  indice: false, fora: false, focoMax: 600,  hist: 3, resumo: 3, par: 520, c: 0 },
-  { fator: 0.6,  indice: false, fora: false, focoMax: 500,  hist: 3, resumo: 3, par: 420, c: 1 },
-  { fator: 0.5,  indice: false, fora: false, focoMax: 420,  hist: 3, resumo: 3, par: 340, c: 2 },
-  { fator: 0.4,  indice: false, fora: false, focoMax: 360,  hist: 3, resumo: 3, par: 280, c: 3 },
-  { fator: 0.3,  indice: false, fora: false, focoMax: 320,  hist: 3, resumo: 3, par: 220, c: 4 },
-  { fator: 0.2,  indice: false, fora: false, focoMax: 250,  hist: 3, resumo: 3, par: 180, c: 4 },
-  { fator: 0,    indice: false, fora: false, focoMax: 0,    hist: 3, resumo: 3, par: 160, c: 4, ultimo: 450 },
+  { fator: 0.7,  indice: false, fora: false, focoMax: 700,  hist: 2, resumo: 4, par: 520, c: 0 },
+  { fator: 0.7,  indice: false, fora: false, focoMax: 700,  hist: 2, resumo: 4, par: 340, c: 1 },
+  { fator: 0.6,  indice: false, fora: false, focoMax: 600,  hist: 1, resumo: 4, par: 340, c: 1 },
+  { fator: 0.5,  indice: false, fora: false, focoMax: 500,  hist: 1, resumo: 4, par: 340, c: 2, crono: 1800 },
+  { fator: 0.45, indice: false, fora: false, focoMax: 420,  hist: 1, resumo: 4, par: 340, c: 3, crono: 1500, ultimo: 600 },
+  { fator: 0.4,  indice: false, fora: false, focoMax: 360,  hist: 1, resumo: 4, par: 340, c: 4, crono: 1200, ultimo: 500 },
+  { fator: 0.3,  indice: false, fora: false, focoMax: 300,  hist: 1, resumo: 4, par: 340, c: 4, crono: 900, ultimo: 450, semEstado: true },
+  { fator: 0.15, indice: false, fora: false, focoMax: 250,  hist: 1, resumo: 3, par: 340, c: 4, crono: 700, ultimo: 400, semEstado: true },
   // Emergência (cena lotada numa jornada longa): só comprime texto; nenhum item, pessoa, fato ou evento sai do pedido.
-  { fator: 0,    indice: false, fora: false, focoMax: 0,    hist: 3, resumo: 3, par: 120, c: 5, ultimo: 300, semEstado: true }
+  { fator: 0,    indice: false, fora: false, focoMax: 0,    hist: 1, resumo: 3, par: 340, c: 5, crono: 600, ultimo: 300, semEstado: true }
 ];
 const COMPACTO = [   // por nível c: orçamento (caracteres) dos registros completos de quem só está por perto, listas, descrições, cena
   { extra: 2400, listas: 1,    outros: 1500, desc: 700, cena: 700, campo: 1 },
@@ -3019,11 +3144,9 @@ const COMPACTO = [   // por nível c: orçamento (caracteres) dos registros comp
   { extra: 0,    listas: 0.25, outros: 450,  desc: 150, cena: 300, campo: 0.4, fatos: 600, ficha: 0.55, mundo: 140, fichaCurta: true }
 ];
 let compacto = COMPACTO[0];
-const NIVEIS_MEMORIA = 10;
-const NIVEL_MEMORIA_EXTRA = { ...NIVEIS[NIVEIS.length - 1], c: 4 };              // turno de memória só até este nível de corte; mais cheio que isso, ela espera
 // Histórico enviado: os últimos N turnos completos (o "estado" e as ações só no mais recente; parágrafo enorme encurtado)
 // e, antes deles, um resumo literal curto de alguns turnos anteriores.
-const SEM_INSTRUCAO = t => String(t).replace(/\n\nResponda apenas com o JSON completo[\s\S]*$/, '');
+const SEM_INSTRUCAO = t => String(t).replace(/\n\nResponda apenas com o JSON[\s\S]*$/, '');
 function montaHistorico(nivel = NIVEIS[0]){
   const h = state.historico;
   const pares = [];
@@ -3041,7 +3164,7 @@ function montaHistorico(nivel = NIVEIS[0]){
       const { acoes, ...resto } = o;   // saves antigos tinham as escolhas antes da cena
       txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, ilha: o.ilha, narrativa });
     }
-    hist.push({ role: 'user', text: ultimo ? u.text : SEM_INSTRUCAO(u.text) }, { role: 'model', text: txt });
+    hist.push({ role: 'user', text: SEM_INSTRUCAO(u.text) }, { role: 'model', text: txt });
   });
   const literal = antigos.map(([u, m]) => {
     const o = extractJSON(m.text) || {};
@@ -3064,7 +3187,7 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   const crono = String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '').replace(/^(\d+\.[^—\n]*—).*/, (l, ini) => state.arcosEventos.some(a => l.startsWith(a)) ? `${ini} os passos estão em EVENTOS PENDENTES` : l) : '';
   const d0 = state.dossie;
   const emNanohana = state.turno > 0 && d0.dia <= 1 && /nanohana/i.test(`${d0.ilha} ${d0.localizacao}`);
-  const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA (')[0].replace(/^[^\n]*\n/, '').trim() : '';
+  const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA:')[0].replace(/^[^\n]*\n/, '').trim() : '';
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
   const fatosTxt = compacto.fatos ? listaInteira(state.fatos, compacto.fatos, '; ') : state.fatos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
@@ -3080,7 +3203,7 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
     mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; vale acima da cronologia e do "EM 1522"; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
       + (eventos ? `\n\n## EVENTOS PENDENTES (roteiro do cânone, em ordem; cada cena acontece no seu dia, com ou sem Murilo por perto, a menos que a história a impeça; marque em "pendentes")\n${eventos}` : ''),
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
-    cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada; nunca anuncie)\n${crono}` : '')
+    cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada; nunca anuncie)\n${nivel.crono ? cortaTexto(crono, nivel.crono) : crono}` : '')
       + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale no Dia 1 em Nanohana, até a história mudar)\n${hoje}` : ''),
     pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (registro do que cada uma viveu com Murilo; elas LEMBRAM)\n${pes.cena}` : '')
       + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE MURILO JÁ ENCONTROU (todas; se reaparecerem, lembram dele)\n${pes.outros}` : ''),
@@ -3101,12 +3224,28 @@ function memoriaDevida(){
   return !!state.memoriaPendente || (state.turno > 0 && (state.turno + 1) % memoriaCada() === 0)
     || state.fatos.length >= FATOS_MAX || state.resumo.length > MEMORIA_MAX + 1300;
 }
+/* Memória reescrita dentro do turno. Inteira enquanto ela é curta e cabe na resposta; depois, por TRECHO: a parte mais antiga
+   volta condensada junto com os fatos recentes, e o resto da memória fica como está. */
+const MEM_TRECHO = 1500, MEM_INTEIRA = 2600;
+function planoMemoria(){
+  const r = state.resumo;
+  if (r.length <= MEM_INTEIRA) return { modo: 'inteira', trecho: r, out: Math.min(1250, 220 + tok(r.length + 900)) };
+  // Ainda cabe no limite: só soma os fatos. Passou: condensa também o começo (o mais antigo).
+  const trecho = r.length < MEMORIA_MAX - 500 ? '' : cortaTexto(r, MEM_TRECHO).replace(/ …$/, '');
+  return { modo: 'trecho', trecho, out: trecho ? 480 : 260 };
+}
+const memPedido = p => p.modo === 'inteira' ? MEM_PEDIDO + MEM_REGRAS : `
+
+MEMÓRIA (só neste turno): devolva também a chave "memoria", logo depois de "acoes", com ${p.trecho ? `até 130 palavras que SUBSTITUEM só este trecho antigo da MEMÓRIA: do começo até «${p.trecho.slice(-70)}», somando no fim os "Fatos recentes" e este turno` : 'até 80 palavras corridas que resumem os "Fatos recentes" e este turno (elas são SOMADAS ao fim da memória; não repita o que ela já diz)'}.` + MEM_REGRAS;
+const MEM_REGRAS = ` Não apague nada importante: lugares e dias, decisões, inimigos, mortes, ferimentos, promessas, quem sabe o quê de Murilo, mudanças no cânone, vínculos, itens, dinheiro; desconhecidos pela descrição com o nome real entre colchetes.
+
+TAMANHO (só neste turno): "narrativa" com 6 ou 7 itens no total, contando as falas (4 ou 5 de narração e 2 falas), 230 a 280 palavras.`;
 const MEM_PEDIDO = `
 
-MEMÓRIA (só neste turno): narrativa de 3 a 4 parágrafos e a chave "memoria": até 600 palavras, corrida e cronológica, que SUBSTITUI a memória atual somando os fatos recentes e este turno; não apague nada antigo (encurte frases). Lugares e dias, decisões, inimigos, mortes, ferimentos, promessas, quem sabe o quê de Murilo, mudanças no cânone, vínculos, itens, dinheiro; desconhecidos pela descrição com o nome real entre colchetes.`;
+MEMÓRIA (só neste turno): devolva também a chave "memoria", logo depois de "acoes": até 450 palavras, corrida e cronológica, que SUBSTITUI a memória atual somando os fatos recentes e este turno.`;
 const CENA_CHEIA_CURTA = `
 
-CENA CHEIA (só neste turno): narrativa de 3 parágrafos curtos; "cena" até 50 palavras; "pessoas" só o essencial.`;
+CENA CHEIA (só neste turno): "narrativa" com 6 itens no total, contando as falas (4 de narração de 45 a 55 palavras e 2 falas curtas); "cena" até 50 palavras; "pessoas" só o essencial.`;
 const RECONSTRUIR_PEDIDO = `
 
 RECONSTRUÇÃO (só neste turno; save antigo): devolva também "pessoas" com TODOS os personagens com quem Murilo já interagiu (pela MEMÓRIA, fatos, crônica e nomes conhecidos) e "mundo" com onde cada grupo importante está AGORA nesta história.`;
@@ -3128,39 +3267,23 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano ${anoDe(state.dossie.dia)} — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (obrigatório, com stamina, luta, tripulação e mortes deste turno), depois a "narrativa" e, logo após ela, "acoes" (4 opções nascidas do último parágrafo).`;
+  const userMsg = `[Ano ${anoDe(state.dossie.dia)} — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (stamina, luta, tripulação e mortes deste turno), "narrativa" (6 a 8 itens) e "acoes" (4 opções nascidas do último parágrafo).`;
   runTurn(userMsg, text);
 }
 
+let turnoSeq = 0;   // identifica o turno no ar: resposta de um turno que já não vale é ignorada
 async function runTurn(userMsg, displayText){
   if (busy) return;
   if (!hasKey()) { openSettings(); toast('Cole sua API Key primeiro.'); return; }
   busy = true;
   pendingAction = { userMsg, displayText };
-  sincronizaFicha();
-  const fichaEnviada = String(settings.ctxFicha || '').trim();
-  treinoAlvo = displayText ? alvoNaAcao(displayText) : null;
-  acaoAtual = displayText || '';
-  planoAtual = displayText ? planoDiretor() : null;
-  const direcao = direcaoTurno(displayText || '');
-  diag('turno', displayText ? 'ação do jogador enviada' : 'abertura da jornada');
+  const meuTurno = ++turnoSeq, vale = () => meuTurno === turnoSeq;
+  const copia = JSON.stringify(state);   // o estado de antes: volta inteiro se o turno não terminar
   const story = $('story');
-  if (!state.capitulos.length) story.innerHTML = '';
-  story.querySelectorAll('.err').forEach(e => e.remove());
-
-  let actEl = null;
-  if (displayText) { actEl = itemEl({ tipo: 'acao', texto: displayText }); story.appendChild(actEl); }
-  const chEl = document.createElement('div');
-  chEl.className = 'chapter';
-  chEl.innerHTML = `<div class="loading">A maré se move <i>…</i></div>`;
-  story.appendChild(chEl);
-  renderChoices();
-  scrollToEl(actEl || chEl);
-
-  controller = new AbortController();
-  let raf = 0, lastBuf = '', narrador = '';
+  let actEl = null, chEl = null, raf = 0, lastBuf = '', narrador = '', aplicado = false;
   const paint = () => {
     raf = 0;
+    if (!vale() || !lastBuf) return;
     const narr = partialStringArray(lastBuf, 'narrativa');
     if (narr === null && !partialString(lastBuf, 'titulo')) return;
     const follow = nearBottom();
@@ -3173,82 +3296,87 @@ async function runTurn(userMsg, displayText){
     }, true);
     if (follow) scrollBottom();
   };
+  const espera = txt => { if (raf) cancelAnimationFrame(raf); raf = 0; lastBuf = ''; if (vale()) chEl.innerHTML = `<div class="loading">${esc(txt)} <i>…</i></div>`; };
 
   try {
+    sincronizaFicha();
+    const fichaEnviada = String(settings.ctxFicha || '').trim();
+    treinoAlvo = displayText ? alvoNaAcao(displayText) : null;
+    acaoAtual = displayText || '';
+    planoAtual = displayText ? planoDiretor() : null;
+    const direcao = direcaoTurno(displayText || '');
+    diag('turno', displayText ? 'ação do jogador enviada' : 'abertura da jornada');
+    if (!state.capitulos.length) story.innerHTML = '';
+    story.querySelectorAll('.err').forEach(e => e.remove());
+    if (displayText) { actEl = itemEl({ tipo: 'acao', texto: displayText }); story.appendChild(actEl); }
+    chEl = document.createElement('div');
+    chEl.className = 'chapter';
+    chEl.innerHTML = `<div class="loading">A maré se move <i>…</i></div>`;
+    story.appendChild(chEl);
+    renderChoices();
+    scrollToEl(actEl || chEl);
+    controller = new AbortController();
+    const signal = controller.signal;
+    turnoGasto = { total: 0, pedidos: [] };
+
     // Os últimos turnos vão na íntegra; o resto está no resumo literal, na memória, nos fatos e no registro de pessoas.
-    let pedirMemoria = memoriaDevida();
-    // Cena cheia demais: corta na ordem de NIVEIS (índice geral, verbetes fora de cena, tamanho dos verbetes, 4→3 turnos
-    // completos, parágrafos longos dos turnos antigos). Regras, Ficha, pessoas em cena, mundo, eventos, cronologia e memória ficam.
-    let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0, cenaCurta = false, bruto = '';
-    const monta = (comMemoria, ate = NIVEIS.length - 1) => {
-      const outMin = !state.turno ? OUT_TOKENS_MIN_ABERTURA : comMemoria ? OUT_TOKENS_MIN_MEM : OUT_TOKENS_MIN;
-      const extra = direcao + (comMemoria ? MEM_PEDIDO : state.turno ? LEMBRETE_TEXTO : '') + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
-      // Turno de memória: depois do nível 10, um último degrau com os parágrafos curtos do nível 11 mas sem encurtar fatos e registros.
-      const lista = comMemoria ? [...NIVEIS.slice(0, ate + 1), NIVEL_MEMORIA_EXTRA] : NIVEIS.slice(0, ate + 1);
-      for (let n = 0; n < lista.length; n++) {
+    let memoria = memoriaDevida() ? planoMemoria() : null;
+    const abertura = !state.turno, outMin = abertura ? OUT_TOKENS_MIN_ABERTURA : OUT_TOKENS_MIN;
+    let system = '', entrada = 0, hist = [], messages = [], nivelUsado = 0, cenaCurta = false;
+    // Corta na ordem de NIVEIS até sobrar espaço para a resposta inteira e para a reserva de completar o capítulo.
+    const monta = (mem, reserva) => {
+      const extra = direcao + (mem ? memPedido(mem) : abertura ? '' : LEMBRETE_TEXTO) + (state.reconstruir && state.turno > 0 ? RECONSTRUIR_PEDIDO : '');
+      for (let n = 0; n < NIVEIS.length; n++) {
         nivelUsado = n;
-        hist = montaHistorico(lista[n]).hist;
-        // Turno de memória em cena cheia (último nível): o "estado" do turno anterior sai do histórico (é o mesmo do DOSSIÊ ATUAL).
-        if (comMemoria && n >= NIVEIS.length - 2 && hist.length) { const o = extractJSON(hist[hist.length - 1].text); if (o) { delete o.estado; hist[hist.length - 1] = { role: 'model', text: JSON.stringify(o) }; } }
+        hist = montaHistorico(NIVEIS[n]).hist;
         messages = [...hist, { role: 'user', text: userMsg + extra }];
-        system = buildSystem(displayText || userMsg, lista[n]);
-        entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
-        if (entrada + outMin <= TOTAL_MAX) return true;
+        system = buildSystem(displayText || userMsg, NIVEIS[n]);
+        entrada = tok(charsPedido(system, messages));
+        if (entrada + outMin + (mem ? mem.out : 0) + reserva + MARGEM <= TOTAL_MAX) return true;
       }
       return false;
     };
-    // A memória reescrita precisa de resposta longa: se a cena está cheia demais para ela, fica para um turno mais leve
-    // (continua pendente; os fatos seguem indo no pedido).
-    if (pedirMemoria && !monta(true, NIVEIS_MEMORIA)) { runTurn.adiado = { partes: buildSystem.partes, msgs: messages.map(m => tok(m.text.length)) }; pedirMemoria = false; state.memoriaPendente = true; diag('memória', `cena cheia (~${entrada} tokens com a memória no nível ${nivelUsado}): memória adiada para o próximo turno`); }
-    if (!pedirMemoria && !monta(false)) {
-      // Último recurso: capítulo mais curto, para a resposta caber inteira no que sobra do teto.
+    // Memória que não cabe junto com o capítulo fica para um turno mais leve (continua pendente; os fatos seguem indo no pedido).
+    let cabe = !!memoria && (monta(memoria, RESERVA) || monta(memoria, 200));
+    if (memoria && !cabe) { memoria = null; state.memoriaPendente = true; diag('memória', `cena cheia (~${entrada} tokens com a memória): adiada para o próximo turno`); }
+    if (!memoria && !monta(null, RESERVA) && entrada + outMin + MARGEM > TOTAL_MAX) {
+      // Último recurso: capítulo mais enxuto (ainda com 6 parágrafos), para a resposta caber inteira no que sobra do teto.
       const ult = messages[messages.length - 1];
       messages = [...messages.slice(0, -1), { role: 'user', text: ult.text.replace(LEMBRETE_TEXTO, '') + CENA_CHEIA_CURTA }];
-      cenaCurta = true;
-      entrada = tok(system.length + messages.reduce((a, m) => a + m.text.length, 0));
-      diag('pedido', `cena cheia: ~${entrada} tokens no último nível; capítulo curto pedido`);
+      cenaCurta = !abertura;
+      entrada = tok(charsPedido(system, messages));
+      diag('pedido', `cena cheia: ~${entrada} tokens no último nível; capítulo enxuto pedido`);
     }
-    // Resposta: mais espaço na abertura e no turno da memória, sem passar de TOTAL_MAX somando a entrada.
-    const maxOut = Math.max(Math.min(TOTAL_MAX - entrada, !state.turno ? OUT_TOKENS_ABERTURA : pedirMemoria ? OUT_TOKENS_GRANDE : OUT_TOKENS), 1000);   // cena cheia ao extremo: capítulo curto (CENA_CHEIA_CURTA)
+    // Resposta: todo o espaço livre (o que ela não usar serve para completar). "teto" é o máximo com a folga do raciocínio.
+    const livre = TOTAL_MAX - MARGEM - entrada, quer = (abertura ? OUT_TOKENS_ABERTURA : memoria ? Math.min(OUT_TOKENS_GRANDE, OUT_TOKENS + memoria.out) : OUT_TOKENS);
+    if (livre < 1000) throw new ApiError('Esta cena ficou grande demais para o limite de 11 mil tokens do turno. Use Comprimir memória no menu (ou encurte as Regras Extras) e toque em Tentar de novo.', `entrada ~${entrada} tokens`);
+    const maxOut = Math.min(quer, livre);
     medirPedido(system, hist, messages[messages.length - 1].text, maxOut, nivelUsado);
-    if (pedirMemoria) guardaBackup();   // cópia antes de a memória ser reescrita
-    const pedir = msgs => callAI({
-      system, messages: msgs, json: true, maxOut, signal: controller.signal,
-      onText: t => { lastBuf = t; if (!raf) raf = requestAnimationFrame(paint); },
-      onProvider: (nome, modelo) => { narrador = modelo && nome === 'Gemini' ? `${nome} · ${modelo}` : nome; },
-      onRetry: info => { if (!lastBuf) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
-    });
+    if (memoria) guardaBackup();   // cópia antes de a memória ser reescrita
     callGemini.uso = null;
-    let obj = leTurno(bruto = await pedir(messages));
-    if (raf) cancelAnimationFrame(raf);
-    if (!obj) {
-      // JSON quebrado que nem o conserto salvou: refaz UMA vez com um lembrete curto do formato.
-      diag('turno', 'resposta fora do formato: pedindo de novo (1 vez)');
-      lastBuf = ''; raf = 0;
-      chEl.innerHTML = `<div class="loading">A resposta veio fora do formato — pedindo de novo <i>…</i></div>`;
-      const ult = messages[messages.length - 1];
-      obj = leTurno(bruto = await pedir([...messages.slice(0, -1), { role: 'user', text: ult.text + FORMATO_LEMBRETE }]));
-      if (raf) cancelAnimationFrame(raf);
-    }
-    if (!obj) throw new ApiError('A resposta da IA veio fora do formato JSON esperado. Tente de novo.');
-    // O texto é conferido antes de valer: curto, repetido, em outra língua, cortado ou com restos de código → reescrito.
-    await revisaTexto(obj, {
-      acao: displayText || '', minimo: !state.turno ? 420 : cenaCurta ? 130 : pedirMemoria ? 170 : 230,
-      gasto: Math.max(entrada + tok(String(bruto).length), num(callGemini.uso && callGemini.uso.totalTokenCount, 0)), signal: controller.signal,
-      aviso: () => { chEl.innerHTML = '<div class="loading">Revisando o texto do capítulo <i>…</i></div>'; }
+    const bruto = await callAI({
+      system, messages, json: true, maxOut, teto: livre, parcial: true, signal,
+      onText: tx => { lastBuf = tx; if (!raf) raf = requestAnimationFrame(paint); },
+      onProvider: (nome, modelo) => { narrador = modelo && nome === 'Gemini' ? `${nome} · ${modelo}` : nome; },
+      onRetry: info => { if (!lastBuf && vale()) chEl.innerHTML = `<div class="loading">${esc(retryText(info))} <i>…</i></div>`; }
     });
-    if (obj.acoes.length < 4) {
-      // O capítulo chegou sem as 4 escolhas (resposta cortada): pede SÓ as escolhas num pedido curtinho; se nem isso vier, completa aqui.
-      chEl.innerHTML = `<div class="loading">Escolhendo as opções do próximo passo <i>…</i></div>`;
-      obj.acoes = await pedeSoAcoes(obj, controller.signal);
-    }
+    if (!vale()) return;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    const fim = callAI.fim, obj = leTurno(bruto);
+    if (!obj) throw new ApiError('A resposta da IA veio cortada ou fora do formato antes de o capítulo começar. Nada foi salvo: toque em Tentar de novo.', `fim: ${fim}, ${bruto.length} caracteres`);
+    if (!fimNormal(fim)) diag('turno', `fim fora do normal (${fim}): ${obj.cortado ? 'só vale se der para completar' : 'mas o JSON chegou inteiro'}`);
+    // Capítulo inteiro, de 6 a 8 parágrafos, ou nada: completa e revisa dentro do teto; se não der, cai no erro.
+    await fechaCapitulo(obj, { acao: displayText || '', palavras: abertura ? PAL_ABERTURA : cenaCurta ? PAL_CHEIA : memoria ? PAL_MEMORIA : PAL_NORMAL, signal, aviso: espera });
+    if (!vale() || signal.aborted) throw abortError();
+    diag('turno', `capítulo aceito: ${obj.narrativa.length} parágrafos, ${contaPalavras(obj.narrativa)} palavras, ${turnoGasto.total} tokens no turno (${turnoGasto.pedidos.length} pedido${turnoGasto.pedidos.length > 1 ? 's' : ''})`);
     state.fichaVista = fichaEnviada; fichaNota = '';   // a IA já viu esta Ficha
-    applyTurn(obj, userMsg, displayText, narrador, pedirMemoria);
-    chEl.remove(); if (actEl) actEl.remove();
-    const items = state.capitulos.slice(displayText ? -2 : -1);
-    const els = items.map(itemEl);
-    els.forEach(e => story.appendChild(e));
+    applyTurn(obj, userMsg, displayText, narrador, memoria);
+    aplicado = true;
     pendingAction = null;
+    chEl.remove(); if (actEl) actEl.remove();
+    const els = state.capitulos.slice(displayText ? -2 : -1).map(itemEl);
+    els.forEach(e => story.appendChild(e));
     busy = false;
     renderChoices(); renderDossie();
     scrollToEl(els[els.length - 1]);
@@ -3256,12 +3384,15 @@ async function runTurn(userMsg, displayText){
     if (state.morto) { showDeath(); return; }
   } catch (e) {
     if (raf) cancelAnimationFrame(raf);
+    if (!vale()) return;   // outra jornada começou: este turno não mexe em mais nada
     busy = false;
-    chEl.remove();
-    if (actEl) actEl.remove();
+    if (aplicado) { console.error(e); renderAll(); return; }   // o turno já foi salvo: só a tela falhou
+    state = JSON.parse(copia);   // nada do turno que falhou fica no estado
+    chEl?.remove();
+    actEl?.remove();
     if (!state.capitulos.length) renderStory();
     // A ação escrita volta para a caixa (dá para corrigir e mandar de novo).
-    if (displayText && !$('freeText').value.trim() && !state.acoes.includes(displayText)) { $('freeText').value = displayText; autoGrow(); }
+    if (displayText && !$('freeText').value.trim()) { $('freeText').value = displayText; autoGrow(); }
     diag('turno', e.name === 'AbortError' ? 'interrompido' : 'erro: ' + (e.message || e));
     if (e.name === 'AbortError') {
       toast('Turno interrompido.');
@@ -3269,9 +3400,9 @@ async function runTurn(userMsg, displayText){
     } else {
       showError(e);
     }
-    renderChoices();
+    renderChoices(); renderDossie();
   } finally {
-    controller = null;
+    if (vale()) { controller = null; turnoGasto = null; }
   }
 }
 /* =========================================================
@@ -3280,7 +3411,7 @@ async function runTurn(userMsg, displayText){
    ========================================================= */
 const LEMBRETE_TEXTO = `
 
-TAMANHO E QUALIDADE (obrigatório): "narrativa" com 5 a 8 parágrafos e 280 a 420 palavras no total, em português do Brasil. Mostre, nesta ordem: o que a ação de Murilo provoca (impacto, som, movimento); a reação de cada lado, com gestos concretos; ao menos um tripulante presente agindo ou falando do jeito dele; o lugar (luz, cheiro, calor); e termine num instante que pede decisão. Nada de resumo, frase repetida ou número de stamina no texto. ERRADO: "Silas bateu no mapa. — Eu avisei!". CERTO, em dois itens: "Silas bateu no mapa.", "— Eu avisei!". Confira a concordância ("viam-se filas", "um sorriso distante").`;
+TAMANHO E QUALIDADE (obrigatório; o jogo confere): "narrativa" com 6 a 8 ITENS NO TOTAL, contando cada fala: 4 ou 5 de narração (50 a 85 palavras cada) e 2 ou 3 falas (nunca mais de 3); 280 a 400 palavras somadas, em português do Brasil. Cumpra TODAS as partes da ação do jogador. Mostre, nesta ordem: o que a ação de Murilo provoca (impacto, som, movimento); a reação de cada lado, com gestos concretos; ao menos um tripulante presente agindo ou falando do jeito dele; o lugar (luz, cheiro, calor); e termine num instante que pede decisão. Nada de resumo, frase repetida ou número de stamina no texto. ERRADO: "Silas bateu no mapa. — Eu avisei!". CERTO, em dois itens: "Silas bateu no mapa.", "— Eu avisei!". Confira a concordância ("viam-se filas", "um sorriso distante").`;
 const contaPalavras = lista => lista.join(' ').split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
 /* FALAS SEPARADAS DA NARRAÇÃO: garantido aqui, seja qual for o modelo. Cada fala abre parágrafo próprio com "— ";
    o "— disse Fulano." fica com a fala dele; o que vem depois disso é narração e vai para outro parágrafo. */
@@ -3387,61 +3518,210 @@ function defeitosTexto(paras, { minimo = 0, acao = '', anterior = [] } = {}){
   if (acao && !/[—"“”]|\b(?:dig|fal|pergunt|respond|grit|orden|cham|pe[cç]|cont|convers|propo|amea|prov|zomb|minto|negoci|aceit|recus)/i.test(acao) && /—[^—\n]*—\s*(?:diz|disse|responde|respondeu|pergunta|perguntou|murmura|murmurou|ordena|ordenou|fala|falou|grita|gritou)\s+(?:o\s+)?(?:Murilo|Demônio Prateado)\b/i.test(tudo)) add('fala', true, 'fala inventada para Murilo (só o jogador decide o que ele diz)');
   return out;
 }
+/* DE 6 A 8 PARÁGRAFOS, sem perder uma palavra nem mudar a ordem. Sobrou: junta narrações vizinhas curtas (nunca fala com
+   narração, nunca duas falas, nunca acima de 110 palavras). Faltou: divide a narração mais longa no fim de uma frase. */
+const ehFala = p => p.startsWith('—');
+function ajustaParagrafos(lista){
+  const l = lista.slice(), mesmo = p => { const a = arrumaParagrafos([p]); return a.length === 1 && a[0] === p; };
+  while (l.length > PAR_MAX) {
+    let melhor = -1, menor = 111;
+    for (let i = 0; i + 1 < l.length; i++) {
+      if (ehFala(l[i]) || ehFala(l[i + 1]) || /:$/.test(l[i])) continue;
+      const n = contaPalavras([l[i], l[i + 1]]);
+      if (n < menor && mesmo(`${l[i]} ${l[i + 1]}`)) { menor = n; melhor = i; }
+    }
+    if (melhor < 0) break;
+    l.splice(melhor, 2, `${l[melhor]} ${l[melhor + 1]}`);
+  }
+  // Juntar de duas em duas não bastou: enche cada sequência de narração, da esquerda para a direita (o menor número possível).
+  if (l.length > PAR_MAX) {
+    const cheio = [];
+    for (const p of lista) {
+      const u = cheio[cheio.length - 1];
+      if (u && !ehFala(u) && !ehFala(p) && !/:$/.test(u) && contaPalavras([u, p]) <= 110 && mesmo(`${u} ${p}`)) cheio[cheio.length - 1] = `${u} ${p}`;
+      else cheio.push(p);
+    }
+    if (cheio.length < l.length) return cheio;
+  }
+  while (l.length < PAR_MIN) {
+    let feito = false;
+    for (const i of l.map((p, k) => k).filter(k => !ehFala(l[k]) && contaPalavras([l[k]]) >= 44).sort((a, b) => contaPalavras([l[b]]) - contaPalavras([l[a]]))) {
+      const fr = l[i].split(FRASE_FIM), total = contaPalavras([l[i]]);
+      let k = 0, dif = Infinity;
+      for (let j = 1; j < fr.length; j++) { const d = Math.abs(contaPalavras(fr.slice(0, j)) - total / 2); if (d < dif) { dif = d; k = j; } }
+      const a = fr.slice(0, k).join(' '), b = fr.slice(k).join(' ');
+      if (!k || contaPalavras([a]) < 18 || contaPalavras([b]) < 18 || !mesmo(a) || !mesmo(b)) continue;
+      l.splice(i, 1, a, b); feito = true; break;
+    }
+    if (!feito) break;
+  }
+  return l;
+}
+// O que ainda impede este capítulo de ser salvo ('' = nada). Conferido no fim, para qualquer IA.
+function problemaCapitulo(obj, duro){
+  const l = obj.narrativa || [], n = contaPalavras(l);
+  if (obj.narrAberta) return 'a narração parou no meio';
+  if (obj.cortado && (obj.faltam || []).length) return `o registro do turno veio cortado (${obj.faltam.join(', ')})`;
+  if (l.length < PAR_MIN) return `só ${l.length} parágrafos (o mínimo é ${PAR_MIN})`;
+  if (l.length > PAR_MAX) return `${l.length} parágrafos (o máximo é ${PAR_MAX})`;
+  if (n < duro) return `texto curto demais (${n} palavras)`;
+  if (RX_SEM_FIM.test(l[l.length - 1])) return 'o último parágrafo parou no meio da frase';
+  if (arrumaParagrafos(l).length !== l.length) return 'fala colada na narração';
+  return '';
+}
+const RX_SEM_FIM = /[^.!?…"”'’»)\]—\s]\s*$/;
+/* COMPLETAR O CAPÍTULO: pedido curto que escreve só o que falta (resto da narração, ações, campos cortados), dentro do que sobrou
+   do teto do turno. Também refaz o fim de um capítulo com parágrafos demais que não dá para juntar. */
+const RESTO_SYS = `Você é o Mestre de um RPG de texto de One Piece (Ano 1522), em português do Brasil. O capítulo deste turno está incompleto: escreva SÓ o que falta, seguindo do ponto exato, sem repetir o que já foi escrito e sem mudar o RESULTADO. Prosa rica e cinematográfica de mangá: som, luz, cheiro, gestos, reações; tripulantes com jeito próprio. Murilo Vance é do jogador: nunca invente fala, pensamento nem ação dele além da AÇÃO. Quem ele não conhece aparece só pela aparência. Cada fala é um item próprio, com "— "; narração e fala nunca no mesmo item. Responda SOMENTE com um objeto JSON com as chaves pedidas.`;
+const CAMPO_PEDIDO = {
+  titulo: '"titulo": título curto do capítulo', dia: '"dia": número do dia', eventos: '"eventos": [marcos curtos do turno]', fatos: '"fatos": [0 a 3 fatos permanentes curtos]',
+  emCena: '"emCena": [nomes reais dos canônicos presentes]', proximos: '"proximos": []', descricoes: '"descricoes": {"descrição usada":"Nome real"}',
+  cena: '"cena": até 50 palavras do fim do turno (quem está onde, feridos, objetos)', pessoas: '"pessoas": {"Nome real":{"desc":"","onde":"","sabe":"","sente":"","confia":""}} só de quem interagiu e mudou',
+  mundo: '"mundo": {} só o que mudou', pendentes: '"pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado"}] se algum evento andou', morte: '"morte": true só se Murilo morreu (e "causaMorte")'
+};
+function planoResto(obj, minimo){
+  const l = obj.narrativa, n = l.length, w = contaPalavras(l), aberta = !!obj.narrAberta, campos = obj.cortado ? [...(obj.faltam || [])] : [];
+  let manter = l, refazer = [], min = 0, max = 0;
+  if (n > PAR_MAX || (n === PAR_MAX && (aberta || w < minimo))) {
+    // Refaz só o fim, o menor pedaço possível: os 6 primeiros ficam como estão (4 se sobrou demais, 5 se faltou texto).
+    const k = n > PAR_MAX + 2 ? 4 : n > PAR_MAX || aberta ? 6 : 5;
+    manter = l.slice(0, k); refazer = l.slice(k); max = PAR_MAX - k; min = max - 1;
+  }
+  else if (aberta || n < PAR_MIN || w < minimo) { min = Math.max(1, PAR_MIN - n); max = PAR_MAX - n; }
+  else if (!campos.length) return null;
+  const falasJa = manter.filter(ehFala).length, alvo = minimo < 200 ? 220 : minimo > 300 ? 430 : 310;
+  let palavras = max ? clamp(alvo - contaPalavras(manter), 45 * min, 80 * max) : 0;
+  if (n > PAR_MAX && w >= minimo) palavras = clamp(contaPalavras(refazer), 45 * min, 80 * max);
+  const acoes = !!max || obj.acoes.length < 4;
+  if (max && !campos.includes('cena')) campos.push('cena');
+  return { manter, refazer, min, max, palavras, falas: Math.max(0, 3 - falasJa), acoes, campos, out: Math.round(palavras * 2 + (acoes ? 130 : 0) + campos.length * 28 + (campos.includes('cena') ? 90 : 0) + (campos.includes('pessoas') ? 60 : 0) + 60) };
+}
+async function pedeResto(obj, plano, { acao, signal, aviso }){
+  const d = state.dossie, est = obj.estado || {}, luta = est.luta && est.luta.quem ? est.luta : null, conhece = uniq([...(d.conhecidos || []).slice(-14), ...listaTextos(est.novosNomes)]).join(', ');
+  const cena = semAcento(`${acao} ${obj.narrativa.join(' ')} ${textoDe(obj.analise)}`), trip = (d.tripulacao || []).filter(t => t.situacao !== 'morto'), aqui = trip.filter(t => temPalavra(cena, semAcento(t.nome).split(' ')[0])).slice(0, 5);
+  const ja = plano.manter.length > 4 ? [cortaTexto(plano.manter[0], 160), ...plano.manter.slice(1, -3).map(p => cortaTexto(p, 110)), ...plano.manter.slice(-3)] : plano.manter;
+  const pede = [];
+  if (plano.max) pede.push(`"narrativa": ${plano.min === plano.max ? `EXATAMENTE ${plano.max}` : `${plano.min} a ${plano.max}`} itens${plano.refazer.length ? ' que substituem o TRECHO A REESCREVER, com os mesmos acontecimentos' : ' novos'}, cerca de ${Math.round(plano.palavras)} palavras somadas, no máximo ${plano.falas} fala${plano.falas === 1 ? '' : 's'} (cada uma conta como item)${obj.cortado ? '; narre as partes da AÇÃO que ainda não apareceram' : ''}; termine num instante que pede decisão`);
+  if (plano.acoes) pede.push('"acoes": EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer nesse instante final (uma ousada, uma de conversa, uma astuta, uma prudente), sem travessão nem aspas');
+  for (const c of plano.campos) pede.push(CAMPO_PEDIDO[c]);
+  const pedido = [
+    acao ? `AÇÃO DE MURILO: ${cortaTexto(acao, 450)}` : `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:'), OPENING.indexOf('REGRAS DESTA ABERTURA')), obj.cortado && plano.max ? 1900 : 300)}`,
+    `RESULTADO: ${cortaTexto(textoDe(obj.analise), 300) || '—'}${luta ? ` | inimigo: ${cortaTexto(textoDe(luta.quem), 60)} (${textoDe(luta.nivel)}); ${cortaTexto(textoDe(luta.sinal), 90)}` : ''}${est.ferimentos ? ` | ferimentos de Murilo: ${cortaTexto(textoDe(est.ferimentos), 60)}` : ''}${listaTextos(est.novosMortos).length ? ` | mortos: ${cortaTexto(listaTextos(est.novosMortos).join(', '), 120)}` : ''} | lugar: ${cortaTexto(textoDe(est.localizacao) || d.localizacao, 80)} | dia ${num(obj.dia, d.dia)}`,
+    `TRIPULANTES EM CENA: ${(aqui.length ? aqui : trip.slice(0, 3)).map(t => `${t.nome} (${t.funcao || 'tripulante'})`).join(', ') || '—'}\nNOMES QUE MURILO CONHECE: ${cortaTexto(conhece, 200) || '(só a tripulação)'}`,
+    ja.length ? `JÁ ESCRITO (não repita):\n${ja.join('\n')}` : '',
+    obj.metade ? `PARÁGRAFO INTERROMPIDO (reescreva-o inteiro como primeiro item): ${cortaTexto(obj.metade, 500)}` : '',
+    plano.refazer.length ? `TRECHO A REESCREVER:\n${plano.refazer.join('\n')}` : '',
+    `FALTA (JSON só com estas chaves):\n- ${pede.join('\n- ')}`
+  ].filter(Boolean).join('\n\n');
+  const sobra = sobraTurno() - tok(RESTO_SYS.length + pedido.length) - 60;
+  if (sobra < plano.out * 0.85) { diag('texto', `falta completar, mas restam ${Math.max(0, sobra)} tokens de ~${plano.out} necessários`); return false; }
+  diag('texto', `completando: ${plano.max ? `${plano.min}–${plano.max} parágrafos` : 'sem narração'}${plano.refazer.length ? ' (refaz o fim)' : ''}${plano.acoes ? ', ações' : ''}${plano.campos.length ? ', ' + plano.campos.join(', ') : ''}`);
+  const txt = await pedidoExtra({ system: RESTO_SYS, pedido, maxOut: Math.min(sobra, Math.round(plano.out * 1.5) + 80), teto: sobra, signal, aviso: () => aviso('Completando o capítulo') });
+  if (!txt) return false;
+  const inteiro = extractJSON(txt), corte = inteiro ? null : leParcial(txt), o = inteiro || (corte && corte.obj);
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return false;
+  if (plano.max) {
+    const veio = limpaNarrativa(typeof o.narrativa === 'string' ? o.narrativa.split(/\n+/) : listaTextos(o.narrativa)), aberta = !!corte && corte.aberto === 'narrativa';
+    // Fim refeito pela metade não substitui nada; continuação pela metade ainda serve de base para a próxima.
+    if (!veio.length || (aberta && plano.refazer.length)) return false;
+    const novo = ajustaParagrafos(limpaNarrativa([...plano.manter, ...veio]));
+    if (novo.length <= plano.manter.length) return false;   // só repetiu o que já existia
+    obj.narrativa = novo; obj.narrAberta = aberta; obj.metade = aberta ? String(corte.metade || '').trim() : '';
+    obj.acoes = [];   // as escolhas nascem do novo fim
+    obj.refeito = true;
+  }
+  const ac = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : []);
+  if (ac.length > obj.acoes.length) obj.acoes = ac;
+  for (const c of plano.campos) if (o[c] !== undefined) obj[c] = o[c];
+  if (o.morte === true) obj.causaMorte = str(o.causaMorte, obj.causaMorte);
+  // Resposta inteira: o campo que ela não trouxe é porque não mudou. Resposta cortada: continua faltando.
+  if (obj.cortado) obj.faltam = inteiro ? [] : obj.faltam.filter(c => o[c] === undefined);
+  return true;
+}
+// Pedido curto dentro do mesmo turno (completar, reescrever, escolhas). null = falhou; Parar interrompe tudo.
+async function pedidoExtra({ system, pedido, maxOut, teto, signal, aviso }){
+  const antes = callAI.last, tentativas = callGemini.tentativas;
+  try {
+    if (aviso) aviso();
+    geminiReparo = true;
+    return await callAI({ system, messages: [{ role: 'user', text: pedido }], json: true, maxOut: Math.floor(maxOut), teto: Math.floor(teto), parcial: true, signal });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    diag('texto', `pedido extra falhou: ${e && e.message || e}`);
+    return null;
+  } finally { geminiReparo = false; callAI.last = antes; callGemini.tentativas = tentativas; }
+}
+/* PORTÃO DO CAPÍTULO: arruma, completa, revisa e confere. Sai um capítulo inteiro, de 6 a 8 parágrafos, ou um erro (e nada é salvo). */
+async function fechaCapitulo(obj, { acao, palavras, signal, aviso }){
+  const [minimo, duro] = palavras;
+  const arruma = () => {
+    obj.narrativa = tirarCabecalho(limpaNarrativa(obj.narrativa));
+    // Terminou "normal", mas a última frase parou no meio: também é corte.
+    const u = obj.narrativa[obj.narrativa.length - 1];
+    if (u && !obj.narrAberta && RX_SEM_FIM.test(u)) { obj.narrativa.pop(); obj.narrAberta = true; obj.metade = u; }
+    obj.narrativa = ajustaParagrafos(obj.narrativa);
+  };
+  arruma();
+  for (let vez = 0; vez < 3; vez++) {
+    const plano = planoResto(obj, minimo);
+    if (!plano || (vez && !problemaCapitulo(obj, duro))) break;   // já dá para salvar: não gasta mais
+    if (!(await pedeResto(obj, plano, { acao, signal, aviso }))) break;
+    arruma();
+  }
+  if (!problemaCapitulo(obj, duro)) await revisaTexto(obj, { acao, minimo, duro, signal, aviso });
+  const erro = problemaCapitulo(obj, duro);
+  if (erro) {
+    diag('turno', `capítulo recusado: ${erro}`);
+    throw new ApiError('O capítulo veio incompleto e não deu para completar dentro do limite do turno. Nada foi salvo e a sua ação voltou para a caixa de texto. Toque em Tentar de novo.', `Motivo: ${erro}.`);
+  }
+  if (obj.acoes.length < 4) { aviso('Escolhendo as opções do próximo passo'); obj.acoes = await pedeSoAcoes(obj, signal); }
+  delete obj.metade; delete obj.faltam; delete obj.narrAberta;
+  return obj;
+}
 const pesoDefeitos = ds => ds.reduce((a, d) => a + (d.grave ? 10 : 3), 0);
 const REVISAO_SYS = `Você é o escritor de um RPG de texto de One Piece (Ano 1522), em português do Brasil. Reescreva o RASCUNHO de um capítulo corrigindo os DEFEITOS. Mantenha exatamente os mesmos acontecimentos, resultado, feridos, lugares e nomes; não crie personagens nem fatos importantes. Prosa rica e cinematográfica de mangá: impacto, som, cheiro, calor, reação dos inimigos, tripulantes com gestos e falas próprias. Murilo Vance é do jogador: nunca invente fala, pensamento, sentimento nem ação dele além da AÇÃO. Quem Murilo não conhece aparece só pela aparência. Cada fala em parágrafo próprio, com "— ". Termine num instante que pede decisão. Responda SOMENTE com JSON {"narrativa":["parágrafo", "..."],"acoes":["","","",""]}: "acoes" são 4 opções variadas de até 12 palavras do que Murilo pode fazer naquele instante, sem travessão nem aspas.`;
-let geminiReparo = false;   // na reescrita, os modelos mais fortes vão primeiro (o escolhido entra se a cota deles acabou)
-async function revisaTexto(obj, { acao, minimo, gasto, signal, aviso }){
+let geminiReparo = false;   // nos pedidos extras, quem não gasta com raciocínio vai primeiro (geminiFila)
+async function revisaTexto(obj, { acao, minimo, duro, signal, aviso }){
   const ult = state.capitulos.filter(c => c && c.tipo === 'cap').at(-1), anterior = ult ? listaTextos(ult.narrativa) : [], opc = { minimo, acao, anterior };
-  obj.narrativa = limpaNarrativa(obj.narrativa);
   const ds = defeitosTexto(obj.narrativa, opc);
-  if (!ds.length) return obj;
+  if (!ds.some(x => x.grave)) return obj;   // só curto: já passou do mínimo e foi completado no que cabia
   diag('texto', `revisão: ${ds.map(d => d.texto).join('; ')}`);
   const d = state.dossie, est = obj.estado || {}, abertura = !state.turno, cena = semAcento(`${obj.narrativa.join(' ')} ${textoDe(obj.cena)} ${acao}`);
   const presentes = (d.tripulacao || []).filter(t => temPalavra(cena, semAcento(t.nome).split(' ')[0])).slice(0, 5).map(t => `${t.nome} (${t.funcao || 'tripulante'})`).join(', ');
-  const alvo = abertura ? '9 a 12 parágrafos, 600 a 800 palavras' : minimo < 200 ? '4 parágrafos, 180 a 240 palavras' : '5 a 7 parágrafos, 280 a 360 palavras';
-  const pedido = `${abertura ? `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:')), 2600)}` : `ANTES: ${cortaTexto(anterior.slice(-1)[0] || '', 260)}\n\nAÇÃO DE MURILO: ${cortaTexto(acao, 400)}`}\n\nRASCUNHO:\n${cortaTexto(obj.narrativa.join('\n'), abertura ? 2400 : 1500)}\n\nO QUE ACONTECE: ${cortaTexto(textoDe(obj.analise), 260)}${obj.cena ? ` | FIM: ${cortaTexto(textoDe(obj.cena), 260)}` : ''}${est.luta && est.luta.quem ? ` | INIMIGO: ${cortaTexto(textoDe(est.luta.quem), 60)} (${textoDe(est.luta.nivel)})` : ''}${presentes ? `\nTRIPULANTES EM CENA: ${presentes}` : ''}\nNOMES QUE MURILO CONHECE: ${cortaTexto((d.conhecidos || []).slice(-12).join(', '), 220) || '(só a tripulação)'}\n\nDEFEITOS: ${ds.map(x => x.texto).join('; ')}.\nTAMANHO: ${alvo}.`;
-  // Cabe no que sobrou do teto do turno. Só defeito grave pode passar um pouco dele, para o capítulo não ficar estragado.
-  const ent = tok(REVISAO_SYS.length + pedido.length), sobra = TOTAL_MAX - gasto - ent, grave = ds.some(x => x.grave);
-  const maxOut = Math.min(abertura ? 2400 : 1500, sobra >= 600 ? sobra : grave ? (abertura ? 1800 : 1000) : 0);
-  const antes = callAI.last, tentativas = callGemini.tentativas;
-  if (maxOut) try {
-    aviso(); geminiReparo = true;
-    const txt = await callAI({ system: REVISAO_SYS, messages: [{ role: 'user', text: pedido }], json: true, maxOut, signal });
-    const o = extractJSON(txt) || fechaJSON(txt) || {}, inteiro = !!extractJSON(txt);
-    let novo = limpaNarrativa(listaTextos(typeof o.narrativa === 'string' ? o.narrativa.split(/\n+/) : o.narrativa));
-    if (!inteiro && novo.length > 1 && !/[.!?…"”»)]\s*$/.test(novo[novo.length - 1])) novo.pop();
-    const ds2 = defeitosTexto(novo, opc), melhor = novo.length > 1 && (pesoDefeitos(ds2) < pesoDefeitos(ds) || (pesoDefeitos(ds2) === pesoDefeitos(ds) && contaPalavras(novo) > contaPalavras(obj.narrativa)));
-    diag('texto', `reescrita (${callAI.last ? callAI.last.model : '—'}): ${contaPalavras(novo)} palavras, ${ds2.length ? ds2.map(x => x.tipo).join(', ') : 'sem defeitos'} → ${melhor ? 'aceita' : 'recusada'}`);
-    if (melhor) { obj.narrativa = novo; const ac = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : []); if (ac.length === 4) obj.acoes = ac; }
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw e;
-    diag('texto', `reescrita falhou (${e && e.message || e}): fica o texto limpo`);
-  } finally { geminiReparo = false; callAI.last = antes; callGemini.tentativas = tentativas; }
-  else diag('texto', 'sem espaço no teto para reescrever');
+  const alvo = `${PAR_MIN} a ${PAR_MAX} itens no TOTAL, contando as falas (no máximo 3 falas), ${abertura ? '420 a 480' : minimo < 200 ? '220 a 260' : '280 a 340'} palavras`;
+  const pedido = `${abertura ? `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:')), 2600)}` : `ANTES: ${cortaTexto(anterior.slice(-1)[0] || '', 260)}\n\nAÇÃO DE MURILO: ${cortaTexto(acao, 400)}`}\n\nRASCUNHO:\n${cortaTexto(obj.narrativa.join('\n'), abertura ? 2800 : 2000)}\n\nO QUE ACONTECE: ${cortaTexto(textoDe(obj.analise), 260)}${obj.cena ? ` | FIM: ${cortaTexto(textoDe(obj.cena), 260)}` : ''}${est.luta && est.luta.quem ? ` | INIMIGO: ${cortaTexto(textoDe(est.luta.quem), 60)} (${textoDe(est.luta.nivel)})` : ''}${presentes ? `\nTRIPULANTES EM CENA: ${presentes}` : ''}\nNOMES QUE MURILO CONHECE: ${cortaTexto((d.conhecidos || []).slice(-12).join(', '), 220) || '(só a tripulação)'}\n\nDEFEITOS: ${ds.map(x => x.texto).join('; ')}.\nTAMANHO: ${alvo}.`;
+  // Só quando cabe no que sobrou do teto do turno. Reescrita cortada, curta ou fora de 6 a 8 parágrafos não substitui nada.
+  const sobra = sobraTurno() - tok(REVISAO_SYS.length + pedido.length) - 60, precisa = abertura ? 1050 : minimo < 200 ? 600 : 780;
+  if (sobra >= precisa) {
+    const txt = await pedidoExtra({ system: REVISAO_SYS, pedido, maxOut: Math.min(sobra, precisa * 1.5), teto: sobra, signal, aviso: () => aviso('Revisando o texto do capítulo') });
+    const o = extractJSON(txt);
+    if (o) {
+      const novo = ajustaParagrafos(limpaNarrativa(typeof o.narrativa === 'string' ? o.narrativa.split(/\n+/) : listaTextos(o.narrativa))), ds2 = defeitosTexto(novo, opc);
+      const melhor = !problemaCapitulo({ narrativa: novo }, duro) && pesoDefeitos(ds2) < pesoDefeitos(ds);
+      diag('texto', `reescrita: ${novo.length} parágrafos, ${contaPalavras(novo)} palavras, ${ds2.length ? ds2.map(x => x.tipo).join(', ') : 'sem defeitos'} → ${melhor ? 'aceita' : 'recusada'}`);
+      if (melhor) { obj.narrativa = novo; const ac = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : []); if (ac.length === 4) obj.acoes = ac; }
+    }
+  } else diag('texto', 'sem espaço no teto para reescrever');
   // Último recurso: tira só os parágrafos estragados, se sobrar história.
   const bons = obj.narrativa.filter((p, i, l) => !defeitosTexto([p]).some(x => x.grave && (x.tipo !== 'cortado' || i === l.length - 1)));
-  if (bons.length >= 2 && bons.length < obj.narrativa.length) obj.narrativa = bons;
+  if (bons.length < obj.narrativa.length && !problemaCapitulo({ narrativa: bons }, duro)) obj.narrativa = bons;
   return obj;
 }
-/* Reparo curto: só as 4 escolhas (~1.000 tokens de entrada, até 300 de saída). Falhou ou foi parado → escolhas padrão. */
+/* Reparo curto: só as 4 escolhas, se couber no teto do turno. Falhou → escolhas padrão. Parar interrompe o turno. */
 const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
   const narr = (obj.narrativa || []).slice(-4).map(p => cortaTexto(p, 400)).join('\n');
   const d = state.dossie;
   const pedido = `FIM DO CAPÍTULO "${str(obj.titulo, '')}":\n${narr}${obj.cena ? `\n\nCENA: ${cortaTexto(String(obj.cena), 500)}` : ''}\n\nNOMES QUE MURILO CONHECE: ${uniq([...(d.conhecidos || []), ...((obj.estado && obj.estado.novosNomes) || [])]).join(', ') || '(nenhum)'}\nTRIPULAÇÃO: ${(d.tripulacao || []).map(t => `${t.nome} (${t.situacao})`).join(', ')}${tem.length ? `\nJÁ ESCOLHIDAS (não repita): ${tem.join(' | ')}` : ''}\n\nResponda só com o JSON das 4 ações.`;
-  const antes = callAI.last, tentativas = callGemini.tentativas;
-  try {
-    diag('turno', `capítulo sem as 4 escolhas (${tem.length}): pedido curto só das escolhas`);
-    const txt = await callAI({ system: ACOES_REPARO_SYS, messages: [{ role: 'user', text: pedido }], json: true, maxOut: 300, signal });
-    const o = extractJSON(txt) || fechaJSON(txt) || {};
-    const veio = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : Array.isArray(o) ? o : []);
-    diag('turno', `escolhas do reparo: ${veio.length}`);
-    return completaAcoes([...tem, ...veio].slice(0, 4));
-  } catch (e) {
-    diag('turno', `reparo das escolhas falhou (${e && e.message || e}): escolhas padrão`);
-    return completaAcoes(tem);
-  } finally { callAI.last = antes; callGemini.tentativas = tentativas; }
+  const sobra = sobraTurno() - tok(ACOES_REPARO_SYS.length + pedido.length) - 40;
+  diag('turno', `capítulo sem as 4 escolhas (${tem.length}): ${sobra >= 130 ? 'pedido curto só das escolhas' : 'sem espaço no teto, escolhas padrão'}`);
+  if (sobra < 130) return completaAcoes(tem);
+  const txt = await pedidoExtra({ system: ACOES_REPARO_SYS, pedido, maxOut: Math.min(300, sobra), teto: sobra, signal });
+  const o = txt && (extractJSON(txt) || (leParcial(txt) || {}).obj) || {};
+  const veio = limpaAcoes(Array.isArray(o.acoes) ? o.acoes : Array.isArray(o) ? o : []);
+  diag('turno', `escolhas do reparo: ${veio.length}`);
+  return completaAcoes(limpaAcoes([...tem, ...veio]));
 }
 // Texto da espera enquanto a IA é chamada de novo.
 function retryText(i = {}){
@@ -3505,8 +3785,8 @@ function fatoCoberto(fato, memoria){
   if (nomes.length) return nomes.every(n => temPalavra(m, n)) && palavras.filter(w => temPalavra(m, w)).length >= Math.min(2, palavras.length);
   return palavras.filter(w => temPalavra(m, w)).length >= Math.ceil(palavras.length * 0.6);
 }
-function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = false){
-  const narrativa = tirarCabecalho(obj.narrativa.map(x => String(x)).filter(x => x.trim()));
+function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = null){
+  const narrativa = obj.narrativa.map(x => String(x)).filter(x => x.trim());   // já conferida por fechaCapitulo
   const veio = estadoParaDossie(obj.estado);
   if (obj.prisao && typeof obj.prisao === 'object') veio.prisao = obj.prisao;
   if (!obj.estado && !obj.dossie) toast('O Mestre não mandou o Dossiê neste turno; ele será atualizado no próximo.');
@@ -3636,9 +3916,18 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = fals
   for (const [k, v] of Object.entries(desc)) { const n = semAcento(v); if (sabe.some(c => c && (c.includes(n) || n.includes(c)))) delete desc[k]; }
   state.descricoes = Object.fromEntries(Object.entries(desc).slice(-20));
   const memoria = typeof obj.memoria === 'string' ? obj.memoria.trim() : '';
-  if (memoria.length > 80 && obj.cortado) diag('memória', 'resposta cortada: a memória nova pode estar incompleta e não substitui a atual (fica pendente)');
-  if (memoria.length > 80 && !obj.cortado) {
-    state.resumo = cortaTexto(memoria, MEMORIA_MAX);
+  // Só entra memória que chegou fechada (num corte, leParcial descarta a que ficou pela metade e ela é pedida no próximo turno).
+  const plano = pedirMemoria || { modo: 'inteira', trecho: '' }, curta = plano.modo === 'inteira' && memoria.length < state.resumo.length * 0.45;
+  if (curta && memoria) diag('memória', `veio curta demais (${memoria.length} de ${state.resumo.length} caracteres): a atual fica`);
+  if (memoria.length > 80 && !curta && pedirMemoria) {
+    const antiga = state.resumo;
+    if (plano.modo === 'inteira') state.resumo = cortaTexto(memoria, MEMORIA_MAX);
+    else {
+      state.resumo = plano.trecho && antiga.startsWith(plano.trecho) ? `${memoria}\n${antiga.slice(plano.trecho.length).trim()}` : `${antiga}\n${memoria}`;
+      // Frase do trecho antigo que a versão condensada esqueceu volta, curta.
+      const faltam = plano.trecho.split(FRASE_FIM).filter(f => f.length > 25 && !fatoCoberto(f, state.resumo));
+      if (faltam.length) state.resumo += '\nTambém: ' + listaInteira(faltam, 450, '; ');
+    }
     guardaFatosNaoCobertos();
     state.memoriaPendente = false;
     diag('memória', `reescrita no turno ${state.turno + 1}: ${memoria.length} caracteres`);
@@ -3687,6 +3976,7 @@ async function compressMemory(){
   if (busy || state.morto) return;
   const keep = HIST_TURNS * 2;
   if (state.historico.length <= keep) { toast('Ainda não há turnos antigos para comprimir.'); return; }
+  const meu = state;
   busy = true; renderChoices();
   const note = itemEl({ tipo: 'aviso', texto: 'Comprimindo memória…' });
   $('story').appendChild(note);
@@ -3713,6 +4003,8 @@ Escreva uma memória única e cronológica (no máximo 600 palavras; não apague
   try {
     controller = new AbortController();
     const text = await callAI({ system, messages: [{ role: 'user', text: prompt }], json: false, maxOut: 1800, signal: controller.signal });
+    if (state !== meu) return;   // a jornada foi trocada enquanto a IA escrevia
+    if (!fimNormal(callAI.fim)) throw new ApiError('a memória veio cortada; a atual foi mantida');
     state.resumo = cortaTexto(text.trim(), MEMORIA_MAX);
     guardaFatosNaoCobertos();
     state.memoriaPendente = false;
@@ -3723,9 +4015,9 @@ Escreva uma memória única e cronológica (no máximo 600 palavras; não apague
     toast('Memória comprimida. Há uma cópia de segurança em Configurações.');
   } catch (e) {
     note.remove();
-    if (e.name !== 'AbortError') toast('Não foi possível comprimir: ' + (e.message || e).toString().split('\n')[0]);
+    if (e.name !== 'AbortError' && state === meu) toast('Não foi possível comprimir: ' + (e.message || e).toString().split('\n')[0]);
   } finally {
-    controller = null; busy = false; renderChoices(); renderDossie();
+    if (state === meu) { controller = null; busy = false; renderChoices(); renderDossie(); }
   }
 }
 
@@ -3779,6 +4071,7 @@ function showDeath(){
 }
 function newJourney(){
   if (controller) controller.abort();
+  turnoSeq++; controller = null; pendingAction = null; turnoGasto = null;   // o turno que estava no ar não vale mais nada
   const hadJourney = state.capitulos.length > 0 || state.morto;
   state = newState();
   localStorage.removeItem(LS_SAVE);
@@ -4109,6 +4402,8 @@ async function cloudPull(initial){
     const F = cloud.fb.F;
     diag('nuvem', initial ? 'lendo a nuvem' : 'conferindo a nuvem');
     const [sSnap, gSnap] = await withTimeout(Promise.all([F.getDoc(cloudDoc('settings')), F.getDoc(cloudDoc('save'))]), CLOUD_TIMEOUT, 'ler a nuvem');
+    // Um turno começou enquanto a nuvem respondia: não troca a jornada no meio dele; confere de novo depois.
+    if (busy) { clearTimeout(cloud.retryPull); cloud.retryPull = setTimeout(() => cloudPull(false), 20000); setSync('ok'); return; }
 
     // Configurações: vence a mais recente.
     if (sSnap.exists()) {
