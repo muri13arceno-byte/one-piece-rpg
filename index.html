@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-26.1';
+const GAME_VERSION = '2026-12-26.2';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -761,6 +761,7 @@ const DEFAULT_DOSSIE = () => ({
 const DIRETOR_INICIAL = () => ({ feitos: [], visto: {}, alteracoes: 0, recompensa: 200000000, jornal: 0, rival: 3, romance: 0, trip: 0, topo: 0 });
 const newState = () => ({
   version: SAVE_VERSION,
+  chegada: 'junta',    // o Eagle e o Going Merry chegam ao mesmo tempo (26.2); jornada começada antes disso fica com '' e segue como foi vivida
   criadoEm: new Date().toISOString(),
   morto: false,
   causaMorte: '',
@@ -797,7 +798,7 @@ const newState = () => ({
 /* Estado do mundo no Dia 1 (a IA atualiza em "mundo" quando algo muda). */
 const MUNDO_INICIAL = () => ({
   [MUNDO_BANDO]: MUNDO_BANDO_TXT,
-  'Chapéus de Palha': 'JUNTOS no Going Merry, vindos de Drum: Luffy (30 milhões), Zoro, Nami, Usopp, Sanji e Chopper, levando Vivi disfarçada; chegam a Nanohana pouco depois do Eagle, para parar a guerra e derrubar Crocodile.',
+  'Chapéus de Palha': 'JUNTOS no Going Merry, vindos de Drum: Luffy (30 milhões), Zoro, Nami, Usopp, Sanji e Chopper, levando Vivi disfarçada; no Dia 1 atracam em Nanohana ao MESMO TEMPO que o Eagle, no cais vizinho, para parar a guerra e derrubar Crocodile.',
   'Baroque Works': 'Crocodile (Mr. 0, em segredo) e Miss All Sunday em Rainbase; dezenas de agentes disfarçados de mercadores em Nanohana; a elite reúne-se em Rainbase nos próximos dias.',
   'Reino de Alabasta': 'à beira da guerra civil; rei Cobra, Chaka e Pell no palácio de Alubarna.',
   'Exército Rebelde': 'Kohza e milhares de rebeldes em Katorea, ao lado de Nanohana, quase sem armas.',
@@ -805,6 +806,8 @@ const MUNDO_INICIAL = () => ({
   'Smoker e Tashigi': 'desembarcando em Nanohana com seus marinheiros, atrás de Luffy.',
   'Almirantes': 'em Marineford; ainda tratam os Silver Fang como piratas novatos.'
 });
+// Jornadas começadas antes da 26.2: nelas o Eagle chegou primeiro, e continua assim.
+const MUNDO_PALHA_ANTES = 'JUNTOS no Going Merry, vindos de Drum: Luffy (30 milhões), Zoro, Nami, Usopp, Sanji e Chopper, levando Vivi disfarçada; chegam a Nanohana pouco depois do Eagle, para parar a guerra e derrubar Crocodile.';
 // Registro de pessoas do Dia 1: a tripulação já está nele (chave = nome em minúsculas, como chavePessoa faria).
 const PESSOAS_INICIAIS = () => Object.fromEntries(TRIPULACAO_BASE.map(t => [t.nome.toLowerCase(), pessoaTripulante(t)]));
 /* =========================================================
@@ -877,30 +880,36 @@ TRIPULAÇÃO — Piratas Silver Fang (${TRIP_NIVEL}):
 - Silas Marlowe "Bússola Negra" (navegador): baixo, cacheado, óculos redondos, disco de aço com quatro lâminas (Rosa dos Ventos) | falador, reclama do capitão
 NAVIO: Eagle, 60 m por 55 m, três mastros, velas prateadas, casco blindado, águia na proa, 30 canhões e um gigante no bico, 8 celas de Kairoseki.`;
 
+const HOJE_JUNTA = '- O navio que chegou ao porto no MESMO instante que o Eagle é o Going Merry, vindo de Drum, com Luffy, Zoro, Nami, Usopp, Sanji, Chopper e a princesa Vivi, disfarçada. Os dois bandos nunca se viram. Luffy corre atrás de comida, e os EVENTOS do dia seguem a partir daí.';
+const HOJE_ANTES = '- Os Chapéus de Palha, com a princesa Vivi escondida entre eles, chegam a Nanohana pouco depois do Eagle.';
 const OPENING = `INÍCIO DO JOGO. Narre o CAPÍTULO 1 com a cena de abertura abaixo, sem pular nada:
 
 Ano 1522 da Era dos Piratas — Dia 1 — Grand Line, Reino de Alabasta, porto de Nanohana, ao amanhecer.
 
-O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; Murilo NÃO viu nada disso e a narração não revela):
+O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; a narração não revela):
 - O Eternal Pose que guiou o Eagle foi tomado de um agente da Baroque Works no mar. Os colegas dele em Nanohana, disfarçados de mercadores, esperavam por ele hoje e reconhecem a peça na mão errada.
 - Crocodile, em Rainbase, ainda não sabe do Eagle; vai saber por Den Den Mushi em poucas horas e vai achar que são só novatos do North Blue.
-- Os Chapéus de Palha, com a princesa Vivi escondida entre eles, chegam a Nanohana pouco depois do Eagle.
+${HOJE_JUNTA}
 
-A CENA:
-1. Três dias depois de entrar na Grand Line, o Eagle chega a Alabasta seguindo a agulha do Eternal Pose. O deserto surge dourado na linha do horizonte; o ar é quente e seco. Mostre a imponência do navio (60 m, três mastros, velas prateadas, casco blindado, águia de asas abertas, canhões).
-2. O bando no convés, vivo e barulhento: dê personalidade a Silas (orgulhoso da rota, reclamando), Kagemaru (louco por uma luta), Gorgo (com comida) e Gunther (apostando); dois deles falam. Os outros aparecem num gesto cada: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
-3. Nanohana: casas brancas, cheiro de perfume, mas poços secos, filas com jarros vazios, soldados cansados, gente que cochicha sobre o rei e os rebeldes. A cidade está à beira da guerra civil.
-4. O Eagle atraca e o porto silencia. Um estivador olha para a proa, tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, "Demônio Prateado", 200 milhões. O estivador sussurra o apelido. O cochicho corre pelo cais; mães puxam os filhos; uma menina com um jarro vazio não corre, só olha.
-5. "Mercadores" demais param de vender. Uns quarenta, mãos escondidas nos mantos, fecham o cais e os telhados. A Observação do bando sente a intenção de cada um; da gávea, Elise conta quantos são, bocejando. Um deles, de turbante roxo e sorriso educado, dá um passo à frente e pergunta de quem é aquele Eternal Pose.
-6. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
+A CENA (cada número é um item da "narrativa"; 2, 4 e 8 são falas):
+1. Três dias depois de entrar na Grand Line, seguindo a agulha do Eternal Pose, o Eagle chega à boca do porto NO MESMO INSTANTE que outro navio, e os dois entram lado a lado, quase raspando os cascos. O Eagle é imponente: 60 m, três mastros, velas prateadas, casco blindado, águia de asas abertas, canhões. O outro cabe na sombra dele: uma caravela pequena, com cabeça de carneiro na proa e uma caveira de chapéu de palha na vela. Deserto dourado no horizonte, ar quente e seco.
+2. FALA: Silas, orgulhoso da rota, reclama do barquinho que se meteu no caminho.
+3. O convés da caravela, a poucos metros: o garoto de chapéu de palha e colete vermelho, em pé na cabeça do carneiro, fareja comida; o espadachim de cabelo verde, que cochilava, abre um olho e pousa a mão nas três espadas; a garota de cabelo laranja calcula o preço das velas prateadas; o narigudo de macacão treme atrás do mastro contando os canhões; o loiro de terno preto se derrete por Elise e Iris; uma rena pequenina de chapéu rosa tapa o focinho, tonta de perfume; a garota de capuz esconde o rosto e aperta os punhos ao olhar a cidade.
+4. FALA: o garoto berra que quer comida, já saltando para o cais.
+5. O bando do Eagle, vivo e barulhento: Kagemaru, louco por uma luta, sorri para o espadachim; Gorgo, de panela na mão, ri do garoto faminto; Gunther aposta em quem atraca primeiro. Os outros num gesto: Ragnar no leme, Elise deitada na gávea com o rifle, Dante polindo um canhão, Felix afinando o contrabaixo, Iris guardando frascos.
+6. Os dois atracam juntos, em cais vizinhos. Nanohana está à beira da guerra civil: casas brancas e perfume, mas poços secos, filas de jarros vazios, soldados cansados, cochichos sobre o rei e os rebeldes. Um estivador tira do bolso um cartaz amassado e fica branco: é o rosto de Murilo, "Demônio Prateado", 200 milhões. O apelido corre num sussurro e o porto silencia; mães puxam os filhos; uma menina com um jarro vazio só olha.
+7. "Mercadores" demais param de vender: uns quarenta, mãos escondidas nos mantos, fecham os telhados e o cais do Eagle. O garoto atravessa o cerco correndo, sem notar nada, e some rumo ao mercado; os amigos dele, na caravela, notam. O bando sente pela Observação a intenção de cada mercador, e Elise os conta bocejando. Um deles, de turbante roxo e sorriso educado, dá um passo à frente.
+8. FALA: o do turbante pergunta de quem é aquele Eternal Pose. TERMINE AÍ, com todos esperando o que Murilo vai fazer. Nenhum golpe foi dado.
 
 REGRAS DESTA ABERTURA:
-- Tamanho: EXATAMENTE 8 itens na lista "narrativa": 5 de narração (75 a 100 palavras cada, ricos em detalhe) e 3 falas curtas, cada fala em item próprio (nunca no meio da narração). Quem não tiver fala aparece num gesto marcante; as seis etapas da cena entram todas.
-- Murilo está na proa, à vista de todos. Ele NÃO fala, NÃO age, e nada é dito do que pensa ou sente: a primeira decisão é do jogador. A tripulação fala com ele e entre si.
-- Esses quarenta são fracos perto do bando, e o bando sabe disso: o clima é de expectativa, não de medo. O medo é do povo.
-- Regra 16: Murilo conhece pelo nome os nove tripulantes e Crocodile (só de fama: Corsário, herói de Alabasta). Ele não sabe quem são os "mercadores" nem o nome da organização. "emCena": ["Kagemaru Shura","Gorgo Caldera","Silas Marlowe","Gunther Reyes"].
-- No "estado": stamina 100, ferimentos "Nenhum", recompensa 200000000, berries 12000000, localizacao "Porto de Nanohana — proa do Eagle", "luta": {"quem":"os falsos mercadores","nivel":"fraco","sinal":"o que as mãos escondidas denunciam","golpe":"o ataque combinado deles"}, "novosNomes": ["Nanohana"].
-- "pessoas": o homem do turbante roxo, a menina do jarro e o estivador, cada um com o que sabe e sente. Curto. As 4 "acoes" abrem caminhos bem diferentes (lutar, conversar, enganar, olhar o povo).`;
+- Tamanho: EXATAMENTE 8 itens, nessa ordem: 5 de narração (75 a 100 palavras cada, ricos em detalhe) e 3 falas curtas, sozinhas no item.
+- Murilo está na proa, à vista de todos. Ele NÃO fala, NÃO age, e nada é dito do que pensa ou sente: a primeira decisão é do jogador.
+- Os quarenta são fracos perto do bando, e o bando sabe disso: o clima é de expectativa, não de medo. O medo é do povo.
+- Regra 16: Murilo só conhece os nove tripulantes e Crocodile (de fama: Corsário, herói de Alabasta). Não sabe quem são os "mercadores" e NUNCA viu nem ouviu falar da gente da caravela: em "narrativa", "acoes", "titulo", "eventos" e "novosNomes", eles e o navio só pela aparência; ninguém diz os nomes nem insinua quem é a garota de capuz.
+- "emCena": ["Kagemaru Shura","Gorgo Caldera","Silas Marlowe","Gunther Reyes"]. No "estado": stamina 100, ferimentos "Nenhum", recompensa 200000000, berries 12000000, localizacao "Porto de Nanohana — proa do Eagle", "luta": {"quem":"os falsos mercadores","nivel":"fraco","sinal":"o que as mãos escondidas denunciam","golpe":"o ataque combinado deles"}, "novosNomes": ["Nanohana"].
+- "pessoas": o homem do turbante roxo, a menina do jarro e o estivador, com o que sabem e sentem. Curto. As 4 "acoes" abrem caminhos bem diferentes (lutar, conversar ou enganar, olhar o povo, a gente da caravela).`;
+// As etapas da cena, uma por item da narrativa; "de" pula as que já foram escritas.
+const cenaAbertura = (de = 0) => OPENING.slice(OPENING.indexOf('A CENA ('), OPENING.indexOf('REGRAS DESTA ABERTURA')).trim().split(/\r?\n/).slice(1 + de).join('\n');
 
 /* =========================================================
    ESTADO
@@ -994,6 +1003,11 @@ function normalizeState(s){
   // Jornada começada antes do roteiro cena a cena: Ace e Smoker já estão em Nanohana, como no mangá (se a história não os mudou).
   if (out.mundo['Portgas D. Ace'] === 'sozinho no deserto perto de Nanohana, caçando Barba Negra.') out.mundo['Portgas D. Ace'] = MUNDO_INICIAL()['Portgas D. Ace'];
   if (out.mundo['Smoker e Tashigi'] === 'num navio da Marinha a caminho de Alabasta, atrás de Luffy.') out.mundo['Smoker e Tashigi'] = MUNDO_INICIAL()['Smoker e Tashigi'];
+  // Chegada: quem já jogou antes da 26.2 fica com a que viveu (o Eagle primeiro); jornada ainda sem capítulo ganha a nova.
+  if (s.chegada !== 'junta') {
+    if (num(s.turno, 0) > 0 || out.capitulos.length) { out.chegada = ''; if (!obj(s.mundo)) out.mundo['Chapéus de Palha'] = MUNDO_PALHA_ANTES; }
+    else { out.chegada = 'junta'; out.mundo = MUNDO_INICIAL(); out.eventos = []; out.arcosEventos = []; }
+  }
   out.fatosArquivo = Array.isArray(s.fatosArquivo) ? s.fatosArquivo.map(String).slice(-FATOS_ARQUIVO) : out.fatos.slice();
   // Save de antes da memória por personagem: no próximo turno a IA reconstrói pessoas e mundo pela memória.
   out.reconstruir = s.reconstruir !== undefined ? !!s.reconstruir : (!obj(s.pessoas) && num(s.turno, 0) > 0);
@@ -3002,6 +3016,13 @@ function andaRoteiro(plano){
   }
   for (const e of passosCanon()) if (e.quando < state.dossie.dia - 1) { e.status = mortosNaCena(e.texto).length ? 'evitado' : 'aconteceu'; e.nota = 'sem Murilo'; e.dia = e.quando; }
 }
+// A abertura já mostrou a 1ª cena do roteiro (o Going Merry atraca e Luffy corre atrás de comida): ela não acontece de novo.
+const DESC_ABERTURA = { 'garoto de chapéu de palha': 'Luffy', 'espadachim de cabelo verde': 'Zoro', 'garota de cabelo laranja': 'Nami', 'narigudo de macacão': 'Usopp', 'loiro de terno preto': 'Sanji', 'rena pequenina de chapéu rosa': 'Chopper', 'garota de capuz': 'Vivi' };
+function chegadaFeita(){
+  if (state.chegada === 'junta') state.descricoes = { ...DESC_ABERTURA, ...state.descricoes };   // quem é quem, para os próximos turnos
+  const e = state.chegada === 'junta' && state.eventos.find(x => x.canon && x.arco === 'Alabasta');
+  if (e && /\bMerry\b/.test(e.texto)) { e.status = 'aconteceu'; e.nota = 'os dois navios atracaram juntos; Luffy já corre pela cidade atrás de comida'; e.dia = state.dossie.dia; }
+}
 function preencherEventos(arcoTexto){
   if (!arcoTexto || state.arcosEventos.includes(arcoTexto.slice(0, 40))) return;
   const num0 = (arcoTexto.match(/^\d+\. /) || [''])[0], [lugar0, resto] = arcoTexto.replace(/^\d+\.\s*/, '').split(/\s[—–]\s/), lugar = lugar0.trim().slice(0, 40);
@@ -3011,7 +3032,7 @@ function preencherEventos(arcoTexto){
   if (!roteiro) { for (const p of partes) novoEvento(`${lugar}: ${p}`, lugar); return; }
   const base = atualiza && antigos.length ? Math.min(...antigos.map(e => num(e.dia, 1)), state.dossie.dia) : Math.max(state.dossie.dia, num(DIA_ARCO[parseInt(num0, 10)], 0));
   // Jornada começada antes do roteiro cena a cena: troca os passos vagos que faltavam e respeita o que já aconteceu.
-  const feito = rx => antigos.some(e => e.status !== 'pendente' && rx.test(e.texto)), aceVeio = feito(/\bAce aparece/), palha = state.diretor.feitos.includes('palha') || feito(/desembarcam/);
+  const feito = rx => antigos.some(e => e.status !== 'pendente' && rx.test(e.texto)), aceVeio = feito(/\bAce aparece/), palha = state.diretor.feitos.includes('palha') || feito(/desembarcam/) || (state.chegada === 'junta' && state.turno > 0);
   if (atualiza) state.eventos = state.eventos.filter(e => !(antigos.includes(e) && e.status === 'pendente'));
   partes.forEach((p, i) => {
     const e = novoEvento(p.replace(/^\[\d+\]\s*/, ''), lugar, { canon: true, quando: base + Math.max(0, num((p.match(/^\[(\d+)\]/) || [])[1], 1) - 1) });
@@ -3194,17 +3215,18 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   encicloRelevante.alvos = [];
   const enc = encicloRelevante(acao);
   preencherEventos();
-  const crono = String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '').replace(/^(\d+\.[^—\n]*—).*/, (l, ini) => state.arcosEventos.some(a => l.startsWith(a)) ? `${ini} os passos estão em EVENTOS PENDENTES` : l) : '';
+  // A abertura já traz a cena inteira: cronologia e eventos só entram depois dela.
+  const crono = state.turno && String(settings.ctxEnciclo || '').trim() ? (encicloRelevante.cronologia || '').replace(/^(\d+\.[^—\n]*—).*/, (l, ini) => state.arcosEventos.some(a => l.startsWith(a)) ? `${ini} os passos estão em EVENTOS PENDENTES` : l) : '';
   const d0 = state.dossie;
   const emNanohana = state.turno > 0 && d0.dia <= 1 && /nanohana/i.test(`${d0.ilha} ${d0.localizacao}`);
-  const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA:')[0].replace(/^[^\n]*\n/, '').trim() : '';
+  const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA (')[0].replace(/^[^\n]*\n/, '').trim().replace(HOJE_JUNTA, state.chegada === 'junta' ? HOJE_JUNTA : HOJE_ANTES) : '';
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
   const fatosLimpos = state.fatos.map(f => segMemoria(f)).filter(f => f.trim());
   const fatosTxt = compacto.fatos ? listaInteira(fatosLimpos, compacto.fatos, '; ') : fatosLimpos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
   const mem = [state.resumo ? segMemoria(state.resumo) : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
   const pes = pessoasPedido(acao, encicloRelevante.alvos || []);
-  const mundo = mundoTxt(), eventos = eventosTxt();
+  const mundo = mundoTxt(), eventos = state.turno ? eventosTxt() : '';
   const { literal } = montaHistorico(nivel);
   const extras = String(settings.ctxRegras || '').trim();
   const partes = {
@@ -3619,7 +3641,7 @@ async function pedeResto(obj, plano, { acao, signal, aviso }){
   if (plano.acoes) pede.push('"acoes": EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer nesse instante final (uma ousada, uma de conversa, uma astuta, uma prudente), sem travessão nem aspas');
   for (const c of plano.campos) pede.push(CAMPO_PEDIDO[c]);
   const pedido = [
-    acao ? `AÇÃO DE MURILO: ${cortaTexto(acao, 450)}` : `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:'), OPENING.indexOf('REGRAS DESTA ABERTURA')), obj.cortado && plano.max ? 1900 : 300)}`,
+    acao ? `AÇÃO DE MURILO: ${cortaTexto(acao, 450)}` : `CENA PEDIDA (${obj.cortado && plano.max ? 'as etapas que faltam' : 'o fim dela'}):\n${cenaAbertura(obj.cortado && plano.max ? clamp(plano.manter.length - 1, 0, 6) : 7)}`,
     `RESULTADO: ${cortaTexto(textoDe(obj.analise), 300) || '—'}${luta ? ` | inimigo: ${cortaTexto(textoDe(luta.quem), 60)} (${textoDe(luta.nivel)}); ${cortaTexto(textoDe(luta.sinal), 90)}` : ''}${est.ferimentos ? ` | ferimentos de Murilo: ${cortaTexto(textoDe(est.ferimentos), 60)}` : ''}${listaTextos(est.novosMortos).length ? ` | mortos: ${cortaTexto(listaTextos(est.novosMortos).join(', '), 120)}` : ''} | lugar: ${cortaTexto(textoDe(est.localizacao) || d.localizacao, 80)} | dia ${num(obj.dia, d.dia)}`,
     `TRIPULANTES EM CENA: ${(aqui.length ? aqui : trip.slice(0, 3)).map(t => `${t.nome} (${t.funcao || 'tripulante'})`).join(', ') || '—'}\nNOMES QUE MURILO CONHECE: ${cortaTexto(conhece, 200) || '(só a tripulação)'}`,
     ja.length ? `JÁ ESCRITO (não repita):\n${ja.join('\n')}` : '',
@@ -3695,6 +3717,7 @@ async function fechaCapitulo(obj, { acao, palavras, signal, aviso }){
     throw new ApiError('O capítulo veio incompleto e não deu para completar dentro do limite do turno. Nada foi salvo e a sua ação voltou para a caixa de texto. Toque em Tentar de novo.', `Motivo: ${erro}.`);
   }
   if (obj.acoes.length < 4) { aviso('Escolhendo as opções do próximo passo'); obj.acoes = await pedeSoAcoes(obj, signal); }
+  if (!state.turno) semNomesNaAbertura(obj);
   await confereSegredos(obj, { acao, duro, signal, aviso });
   delete obj.metade; delete obj.faltam; delete obj.narrAberta;
   return obj;
@@ -3710,7 +3733,7 @@ async function revisaTexto(obj, { acao, minimo, duro, signal, aviso }){
   const d = state.dossie, est = obj.estado || {}, abertura = !state.turno, cena = semAcento(`${obj.narrativa.join(' ')} ${textoDe(obj.cena)} ${acao}`);
   const presentes = (d.tripulacao || []).filter(t => temPalavra(cena, semAcento(t.nome).split(' ')[0])).slice(0, 5).map(t => `${t.nome} (${t.funcao || 'tripulante'})`).join(', ');
   const alvo = `${PAR_MIN} a ${PAR_MAX} itens no TOTAL, contando as falas (no máximo 3 falas), ${abertura ? '420 a 480' : minimo < 200 ? '220 a 260' : '280 a 340'} palavras`;
-  const pedido = `${abertura ? `CENA PEDIDA:\n${cortaTexto(OPENING.slice(OPENING.indexOf('A CENA:')), 2600)}` : `ANTES: ${cortaTexto(anterior.slice(-1)[0] || '', 260)}\n\nAÇÃO DE MURILO: ${cortaTexto(acao, 400)}`}\n\nRASCUNHO:\n${cortaTexto(obj.narrativa.join('\n'), abertura ? 2800 : 2000)}\n\nO QUE ACONTECE: ${cortaTexto(textoDe(obj.analise), 260)}${obj.cena ? ` | FIM: ${cortaTexto(textoDe(obj.cena), 260)}` : ''}${est.luta && est.luta.quem ? ` | INIMIGO: ${cortaTexto(textoDe(est.luta.quem), 60)} (${textoDe(est.luta.nivel)})` : ''}${presentes ? `\nTRIPULANTES EM CENA: ${presentes}` : ''}\nNOMES QUE MURILO CONHECE: ${cortaTexto((d.conhecidos || []).slice(-12).join(', '), 220) || '(só a tripulação)'}\n\nDEFEITOS: ${ds.map(x => x.texto).join('; ')}.\nTAMANHO: ${alvo}.`;
+  const pedido = `${abertura ? `CENA PEDIDA:\n${cenaAbertura()}` : `ANTES: ${cortaTexto(anterior.slice(-1)[0] || '', 260)}\n\nAÇÃO DE MURILO: ${cortaTexto(acao, 400)}`}\n\nRASCUNHO:\n${cortaTexto(obj.narrativa.join('\n'), abertura ? 2800 : 2000)}\n\nO QUE ACONTECE: ${cortaTexto(textoDe(obj.analise), 260)}${obj.cena ? ` | FIM: ${cortaTexto(textoDe(obj.cena), 260)}` : ''}${est.luta && est.luta.quem ? ` | INIMIGO: ${cortaTexto(textoDe(est.luta.quem), 60)} (${textoDe(est.luta.nivel)})` : ''}${presentes ? `\nTRIPULANTES EM CENA: ${presentes}` : ''}\nNOMES QUE MURILO CONHECE: ${cortaTexto((d.conhecidos || []).slice(-12).join(', '), 220) || '(só a tripulação)'}\n\nDEFEITOS: ${ds.map(x => x.texto).join('; ')}.\nTAMANHO: ${alvo}.`;
   // Só quando cabe no que sobrou do teto do turno. Reescrita cortada, curta ou fora de 6 a 8 parágrafos não substitui nada.
   const sobra = sobraTurno() - tok(REVISAO_SYS.length + pedido.length) - 60, precisa = abertura ? 1050 : minimo < 200 ? 600 : 780;
   if (sobra >= precisa) {
@@ -3917,6 +3940,40 @@ function segTroca(texto, nomeRx, [art, termo]){
     const c = p1 && casa[p1.toLowerCase()], r = `${c || art} ${termo}`;
     return !pos || /[.!?…—]\s*$/.test(texto.slice(0, pos)) ? r[0].toUpperCase() + r.slice(1) : r;
   });
+}
+/* Abertura: a gente da caravela está em cena, mas Murilo nunca a viu. Nome que escapar vira a aparência, sem gastar tokens
+   (antes da conferência de segredos, que roda igual). Chamado numa fala ("Luffy, volta!") vira "garoto", "moça"… */
+const NOMES_ABERTURA = [
+  ['(?:Piratas\\s+d[oe]s?\\s+)?Chap[ée]us\\s+de\\s+Palha|Piratas\\s+do\\s+Chap[ée]u\\s+de\\s+Palha', ['o', 'bando da caravela'], 'pessoal'],
+  ['(?:Going\\s+)?Merry', ['a', 'caravela do carneiro'], 'navio'],
+  ['(?:Monkey\\s+D\\.?\\s+)?Luffy(?:-\\p{L}+)?', ['o', 'garoto de chapéu de palha'], 'garoto'],
+  ['(?:Roronoa\\s+)?Zoro(?:-\\p{L}+)?', ['o', 'espadachim de cabelo verde'], 'espadachim'],
+  ['Nami(?:-\\p{L}+)?', ['a', 'garota de cabelo laranja'], 'moça'],
+  ['Usopp(?:-\\p{L}+)?', ['o', 'narigudo de macacão'], 'narigudo'],
+  ['Sanji(?:-\\p{L}+)?', ['o', 'loiro de terno preto'], 'loiro'],
+  ['(?:Tony\\s+Tony\\s+)?Chopper', ['a', 'rena pequenina de chapéu rosa'], 'bichinho'],
+  ['(?:princesa\\s+)?(?:Nefertari\\s+(?:D\\.?\\s+)?)?Vivi(?:-\\p{L}+)?', ['a', 'garota de capuz'], 'moça']
+];
+function semNomesNaAbertura(obj){
+  const tira = t => {
+    let r = String(t);
+    for (const [rx, neutro, chamado] of NOMES_ABERTURA) {
+      r = r.replace(new RegExp(`(^—\\s*|[,!?.…]\\s+)(?:${rx})(?=\\s*[,!?.…])`, 'gu'), (m, a) => ehFala(String(t)) ? a + (/,\s+$/.test(a) ? chamado : maiuscula(chamado)) : m);
+      r = segTroca(r, rx, neutro);
+    }
+    return r;
+  };
+  const antes = JSON.stringify([obj.narrativa, obj.acoes, obj.titulo]);
+  obj.narrativa = obj.narrativa.map(tira);
+  obj.acoes = (obj.acoes || []).map(tira);
+  if (obj.titulo) obj.titulo = maiuscula(tira(textoDe(obj.titulo)));
+  obj.eventos = listaTextos(obj.eventos).map(tira);
+  const e = obj.estado;
+  if (e && typeof e === 'object') {
+    if (e.novosNomes) e.novosNomes = listaTextos(e.novosNomes).filter(n => tira(n) === n);
+    for (const k of ['condicao', 'localizacao']) if (typeof e[k] === 'string') e[k] = tira(e[k]);
+  }
+  if (JSON.stringify([obj.narrativa, obj.acoes, obj.titulo]) !== antes) diag('texto', 'abertura: nome que Murilo não conhece virou aparência');
 }
 /* Conserto sem gastar tokens: nome → termo neutro. Só vale se o segredo sumir de verdade; senão devolve ''. */
 function segNeutro(texto, ids, quem, descricoes = {}){
@@ -4221,6 +4278,7 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = null
   for (const [nome, rumo, grau] of mudaramPessoas.vinculos || []) { const n = nomeNaTela(nome); if (n) cap.eventos.push(`Vínculo com ${n}: ${rumo} (${grau})`); }
   mesclarMundo(obj.mundo);
   mesclarPendentes(obj.pendentes);
+  if (!displayText) chegadaFeita();
   andaRoteiro(planoFeito);
   if (state.reconstruir && mudaramPessoas.length) state.reconstruir = false;
   // Quem morreu na crônica fica "morto" no registro.
