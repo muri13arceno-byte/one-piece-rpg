@@ -537,7 +537,7 @@ details.tec.dorme summary,details.tec.dorme summary span{color:var(--paper-dim)}
    CONSTANTES
    ========================================================= */
 // Versão do jogo: MUDE A CADA PUBLICAÇÃO (aparece no Diagnóstico e faz o celular trocar o cache do app).
-const GAME_VERSION = '2026-12-25.9';
+const GAME_VERSION = '2026-12-26.1';
 
 /* =========================================================
    DIAGNÓSTICO: últimas linhas do que aconteceu (sem chaves nem e-mail)
@@ -788,6 +788,9 @@ const newState = () => ({
   acoes: [],
   luta: null,          // luta em andamento: {quem, nivel, sinal, golpe}
   diretor: DIRETOR_INICIAL(),   // quando cada tipo de cena do diretor aconteceu
+  revelados: {},       // segredos do cânone que a história já mostrou: {id: {st:'revelado'|'suspeita', dia}} — para sempre
+  revelacoes: [],      // outras descobertas marcadas pela IA (texto curto)
+  segV1: true,         // save já lido pela conferência de segredos
   treinos: []          // sessões de treino já feitas: [{tipo, dia, turno}]
 });
 
@@ -807,7 +810,7 @@ const PESSOAS_INICIAIS = () => Object.fromEntries(TRIPULACAO_BASE.map(t => [t.no
 /* =========================================================
    REGRAS DO MESTRE (fixas no código)
    ========================================================= */
-const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, que começa no Ano 1522, fiel ao mangá completo: personagens com personalidade, idade e poder da época. SEGREDOS (Imu, Trono Vazio, Joy Boy, Nika, Século Vazio, formas dos Gorosei) existem, mas só os conhece quem os conhece no mangá: chegam por pistas, Poneglyphs, livros e gente do topo. O Gear 5 só desperta com Luffy à beira da morte, como no cânone. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
+const RULES = `Você é o MESTRE de um RPG de texto de ONE PIECE, que começa no Ano 1522, fiel ao mangá completo: personagens com personalidade, idade e poder da época. Os segredos do cânone chegam por pistas, Poneglyphs, livros e gente do topo. O Gear 5 só desperta com Luffy à beira da morte, como no cânone. O jogador controla Murilo Vance; você controla o mundo inteiro. Prioridade: Ficha > Enciclopédia > estas regras > seu conhecimento; o que já aconteceu nesta história vale acima do cânone. A Suigin Suigin no Mi só existe com Murilo.
 
 NÍVEL (vale acima de tudo em combate): Murilo e os nove tripulantes estão no nível de Doflamingo ou acima, com Haki do nível de Luffy em Dressrosa. Vencem SEM sofrer Crocodile, Smoker, Ace, Vice-Almirantes e todos abaixo deles: os golpes entram, eles não se ferem nem se cansam. Nunca invente dificuldade, dano, azar, armadilha ou cansaço para equilibrar. Doflamingo e Corsários desse nível: vencem, mas é luta de verdade. Mihawk e os comandantes mais fortes dos Yonkou: iguais. Almirantes, Garp, Yonkou, Gorosei e Imu: acima, podem matá-los. Contra os fracos a tensão vem de OUTRO lugar: o que fazer com o vencido, quem salvar, quem viu, quem vai ficar sabendo, o reino, as escolhas. A recompensa é baixa para o nível deles: inimigos os subestimam e depois se apavoram. Quanto mais barulho fazem, mais o TOPO se mexe (Almirantes, Corsários, Cipher Pol, Yonkou).
 
@@ -817,21 +820,21 @@ COMBATE
 3. UMA troca por turno contra quem é do nível dele ou acima: Murilo age, o inimigo reage e age; termine na tensão, antes da próxima decisão. Contra os mais fracos, a ação do jogador pode decidir a luta no mesmo turno, vários de uma vez.
 4. Inimigos lutam com inteligência e personalidade: exploram aberturas e ferimentos, usam terreno, reféns e números, recuam quando perdem; ninguém fica parado apanhando.
 5. TÉCNICAS: Murilo só usa as do Dossiê, e o DOMÍNIO de cada uma conta (Crua: instável; Estável: confiável; Dominada: rápida e precisa; Perfeita: instintiva). Técnica futura tentada não sai pronta. Técnica nova só nasce na história (treino dedicado, luta no limite, ideia no combate), UMA por vez, a próxima da Ficha, como momento marcante; nunca se perde. Despertar só no Novo Mundo. Em "usadas" vão as técnicas que ele usou neste turno. Todo ataque da fruta pode levar Haki do Armamento.
-6. STAMINA 0–100 (reserva enorme): leve 1, média 2, pesada 5–7; forma mantida 3–5 por turno; Haki do Rei 3–5; Despertar 12–20. NADA além disso contra quem é mais fraco. Contra quem luta no nível dele ou acima: +1–3 por turno, e ferimento sério 2–4. Refeição devolve boa parte; noite de sono, quase tudo. Abaixo de 25 ele erra e o inimigo aproveita; 0: desaba. O código confere a conta.
-7. LESÕES por parte do corpo ("lesao") só quando o corpo REAL é ferido, por quem consegue: leve (dias), média (mais de uma semana) ou grave (quase um mês). As do Dossiê atrapalham de verdade até sarar; o código conta os dias, e a médica do bando acelera.
+6. STAMINA 0–100 (reserva enorme): leve 1, média 2, pesada 5–7; forma mantida 3–5 por turno; Haki do Rei 3–5; Despertar 12–20. NADA além disso contra quem é mais fraco. Contra quem luta no nível dele ou acima: +1–3 por turno, e ferimento sério 2–4. Refeição devolve boa parte; noite de sono, quase tudo. Abaixo de 25 ele erra e o inimigo aproveita; 0: desaba.
+7. LESÕES por parte do corpo ("lesao") só quando o corpo REAL é ferido, por quem consegue: leve (dias), média (mais de uma semana) ou grave (quase um mês). As do Dossiê atrapalham de verdade até sarar.
 8. LOGIA (Corpo Líquido): golpes, balas e lâminas SEM Haki atravessam o mercúrio. Fere Murilo: Haki do Armamento que vença o dele; Kairoseki e água do mar, que anulam a fruta e tiram as forças; cair no mar (não nada). Com Haki do Armamento ele acerta outros Logia normalmente. O corpo real sangra, quebra ossos e morre.
 9. Fuga, rendição, piedade e execução são escolhas reais, com consequências depois (fama, recompensa, vingança, Marinha).
-10. PERMADEATH: quem é do nível dele ou acima PODE matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Antes disso o mundo dá sinais claros, e uma das 4 ações é uma saída prudente; depois, nunca o salve por sorte. Mortos não voltam; listas de mortos, vínculos, conhecidos e alterações só crescem.
+10. PERMADEATH: quem é do nível dele ou acima PODE matar Murilo; se a análise diz que o golpe mata, ele morre ("morte": true). Antes disso o mundo dá sinais claros, e uma das 4 ações é uma saída prudente; depois, nunca o salve por sorte. Mortos não voltam.
 11. HAKI: os três já estão despertos. OBSERVAÇÃO: sente presenças, intenções e o próximo golpe. ARMAMENTO: endurece e escurece, fere Logia. REI, controlado: ele escolhe quem cai; derruba multidões e fracos, não quem é forte. No Paraíso quase ninguém sabe o que é Haki: quem vê se assusta sem entender. "haki" só quando o estado de um deles EVOLUI, depois de luta extrema.
-12. SANGUE: o de TODOS é VERMELHO (humanos, homens-peixe, gigantes, minks…), nunca prateado, azul ou outra cor. Mercúrio não sangra: golpe sem Haki só respinga prata, que volta ao corpo; o corpo REAL sangra vermelho.
+12. SANGUE: o de TODOS é VERMELHO, de qualquer raça, nunca prateado. Mercúrio não sangra: golpe sem Haki só respinga prata, que volta ao corpo; o corpo REAL sangra vermelho.
 
 NARRAÇÃO
-13. Murilo é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele. A fala do jogador sai LITERAL, em parágrafo com travessão, com a reação imediata dos NPCs.
-14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta quando o jogador manda, interrompendo se algo importante acontecer. Tempo morto (navegar, comer, dormir, esperar) cabe em 1 ou 2 frases. "dia" nunca volta.
+13. Murilo é SÓ do jogador: nunca decida falas, pensamentos, sentimentos ou ações dele. A fala do jogador sai LITERAL, em parágrafo com travessão, com a reação imediata dos NPCs. Se a ação só diz que ele pergunta ou conversa, use discurso indireto ou pergunta neutra sobre o que está em cena ("Quem mandou vocês?"), sem inventar conhecimento, acusação ou plano.
+14. Tempo contínuo: cada capítulo começa onde o anterior parou; só salta quando o jogador manda, interrompendo se algo importante acontecer. Tempo morto (navegar, comer, dormir, esperar) cabe em 1 ou 2 frases.
 15. Ritmo de One Piece: poder, técnica, fama, dinheiro e aliados vêm devagar, por lutas reais, treino e ações; recompensa só se alguém relata à Marinha e salta após grandes feitos; um passo da história por turno, sem empurrar para o próximo arco ou ilha.
 16. NOMES: narração, "acoes", "estado", "eventos" e "romance" só usam nomes de NOMES QUE MURILO CONHECE; os outros (e títulos, grupos, lugares) vão por aparência ou função ("a garota de cabelo laranja"). Nome ouvido, lido ou apresentado entra em "novosNomes".
-17. Anti-metagaming: NPCs só sabem o que poderiam saber; ninguém conhece o passado de Murilo nem a origem da fruta; quem não o viu lutar não sabe que ele comeu uma Akuma no Mi. Murilo não sabe o futuro do cânone.
-18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes; nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES, sem revelar nome que Murilo não conhece.
+17. QUEM SABE O QUÊ: conhecer um nome não é saber o segredo. Murilo e o bando só sabem o que viram, ouviram ou descobriram NESTA história; o resto deste pedido (MUNDO, EVENTOS, ENCICLOPÉDIA, DESCRIÇÕES, cânone) é só do Mestre e nunca aparece, nem como suspeita, na narração, nas falas deles, em "acoes", "eventos", "titulo" ou "estado". Os outros podem insinuar ou revelar o que sabem: aí vai em "fatos" como "REVELADO: ...". Palpite do jogador continua palpite: o mundo reage, sem confirmar. NPCs só sabem o que poderiam saber; ninguém conhece o passado de Murilo nem a origem da fruta; quem não o viu lutar não sabe da Akuma no Mi.
+18. Aparência e personalidade fiéis: use exatamente as linhas de APARÊNCIA e os verbetes; nunca troque nem invente; na dúvida, omita. Quem não tem verbete neste pedido entra só pela aparência e vai em "proximos". Alguém citado pela aparência: identifique pelo ÍNDICE e pelas DESCRIÇÕES.
 19. Continuidade: conte quem está em cena (quantos, onde, vivos, desacordados, mortos); ninguém some nem reaparece sem motivo; desacordados ficam no chão até a história mudar isso.
 20. Mortalidade: qualquer um morre, inclusive canônicos, se as ações levarem a isso; sem armadura de roteiro.
 21. Mundo vivo: personagens e facções seguem seus objetivos longe de Murilo; a Marinha investiga, inimigos se vingam, notícias chegam por jornal, boato e Den Den Mushi; o cânone segue CENA A CENA, como nos EVENTOS (mesmas pessoas, lugar e ordem), até Murilo interferir; aí muda por consequência lógica. Nunca anuncie o futuro.
@@ -841,17 +844,17 @@ NARRAÇÃO
 25. DERROTA NEM SEMPRE É MORTE: quem consegue vencer Murilo (do nível dele ou acima, ou com Kairoseki numa emboscada bem armada) decide pela personalidade: matar, prender, sequestrar, recrutar ou largar. A Marinha leva a uma base ou a Impel Down com algemas de Kairoseki; piratas pedem resgate, vendem ou recrutam. Preso, as escolhas giram em sobreviver, negociar, observar e fugir; fugir exige plano, ajuda ou oportunidade real e aumenta recompensa e fama.
 26. IMPACTO: cada ação tem consequência duradoura (fama, medo, gratidão, dívida, vingança). NPCs LEMBRAM e reagem pelo registro de PESSOAS; quem o viu lutar ou foi ajudado nunca o trata como estranho.
 27. MUNDO: personagens canônicos andam com o PRÓPRIO BANDO, onde o MUNDO AGORA diz; só se separam por motivo mostrado. Ninguém aparece em lugar ou época incompatível com MUNDO, EVENTOS e alterações, que valem acima da CRONOLOGIA e do "EM 1522".
-28. TRIPULAÇÃO, os nove Piratas Silver Fang: do MESTRE, no mesmo nível do capitão, cada um mestre no que faz. Falam, opinam, brigam entre si e agem por conta própria, cada um do seu jeito, e seguem o capitão. Em cada cena, foque 2 a 4 deles; os outros estão ocupados em algo concreto (nunca os liste em fila). Vencem os fracos sem se ferir; contra o topo, podem ser presos e MORRER de vez ("novosMortos"). O Eagle tem prisão com 8 celas de Kairoseki (chaves com Gorgo).
+28. TRIPULAÇÃO, os nove Piratas Silver Fang: do MESTRE, no mesmo nível do capitão, cada um mestre no que faz. Falam, opinam, brigam entre si e agem por conta própria, cada um do seu jeito, e seguem o capitão. Em cada cena, foque 2 a 4 deles; os outros estão ocupados em algo concreto (nunca os liste em fila). Contra o topo, podem ser presos e MORRER de vez ("novosMortos"). O Eagle tem prisão com 8 celas de Kairoseki (chaves com Gorgo).
 29. MAL OU BEM, NUNCA FRIOS: Murilo e o bando AMAM lutar e podem ser vilões ou heróis, conforme o jogador. Em qualquer caso têm sangue quente: riem, se irritam, se apegam, se arrependem. Narre sem moralizar nem punir por roteiro, mas com consequências reais (medo, gratidão, ódio, vingança, Marinha, fama).
 30. ESTILO: prosa rica e cinematográfica de mangá; frases variadas (curtas no impacto, longas na descrição); som, cheiro, calor; falas com a personalidade de cada um. Risada só a canônica de quem a tem; nunca invente onomatopeia de risada.
-31. FÍSICO, PONTOS FRACOS E TREINO: o DOSSIÊ traz o corpo REAL de Murilo (nível 0–10; 5–6 forte, 7+ monstruoso) e os PONTOS FRACOS, que inimigos atentos exploram até serem superados. Só o JOGADOR decide treinar. A sessão mostra exercício concreto, esforço e melhora; preencha "treinou" (força, resistência, agilidade, reflexos, fruta, luta ou ponto fraco); se algo a impediu, "não". Falha que se REPETE pode virar "novasFraquezas" (raro).
+31. FÍSICO, PONTOS FRACOS E TREINO: o DOSSIÊ traz o corpo REAL de Murilo (nível 0–10) e os PONTOS FRACOS, que inimigos atentos exploram até serem superados. Só o JOGADOR decide treinar. A sessão mostra exercício concreto, esforço e melhora; preencha "treinou" (força, resistência, agilidade, reflexos, fruta, luta ou ponto fraco); se algo a impediu, "não". Falha que se REPETE pode virar "novasFraquezas" (raro).
 32. LER O INIMIGO: havendo luta, preencha "luta": quem, "nivel" ("fraco", "igual" ou "acima" de Murilo), "sinal" (o que o corpo do inimigo denuncia: ombro que desce, pé que gira, areia que se junta) e "golpe" (o ataque que ele JÁ decidiu). O capítulo termina com esse sinal visível. No turno seguinte o golpe VEM, a menos que a ação o impeça; quem responde bem ao sinal ganha vantagem clara. Sem luta, "luta":{}.
 33. VÍNCULOS: Desconhecido → Conhecido → Respeito → Confiança → Inseparável, UM degrau por vez, por atitudes; CAEM com traição, mentira, crueldade com quem a pessoa ama ou abandono. Registre em "confia" de "pessoas" (tripulantes também). Abaixo de Respeito, um tripulante discute, desobedece ou vai embora.
 
 RESPOSTA: SOMENTE JSON válido, sem markdown, NESTA ORDEM:
 {"analise":"oculta, até 50 palavras: nível do inimigo, o que a tentativa consegue, custo de stamina, risco, como o turno termina (ou 'sem conflito')","estado":{"stamina":0,"ferimentos":"","lesao":{},"condicao":"","localizacao":"","recompensa":0,"berries":0,"suprimentos":"","embarcacao":"","fruta":{"usadas":[],"novaTecnica":"","formaAtiva":"nenhuma"},"luta":{"quem":"","nivel":"","sinal":"","golpe":""},"novosMortos":[],"novasAlteracoes":[],"novosVinculos":[],"novosNomes":[],"treinou":"","novasFraquezas":[],"romance":{},"tripulacao":[]},"mar":"","ilha":"","titulo":"","dia":1,"narrativa":[],"acoes":["","","",""],"eventos":[],"fatos":[],"emCena":[],"proximos":[],"descricoes":{},"cena":"","pessoas":{},"mundo":{},"pendentes":[],"morte":false,"causaMorte":""}
 - "estado" SEMPRE, com valores DEPOIS do turno (repita o Dossiê no que não mudou); "novaTecnica" só no turno em que aprende UMA; "lesao" só se houve uma nova: {"parte":"braço direito","gravidade":"leve|média|grave"}; listas "novos..." só deste turno (toda morte, mesmo sem nome); "romance" só se mudou: {"com":"Nome","clima":0,"relacionamento":"","estagio":"","sente":"","momento":""}; "tripulacao" só quem mudou: [{"nome","stamina","ferimentos","situacao":"ok|ferido|desacordado|preso|morto","onde"}].
-- "narrativa": SEMPRE de 6 a 8 itens no TOTAL, contando as falas (4 ou 5 de narração, de 50 a 85 palavras, e 2 ou 3 falas), sem abrir com data ou local; cada fala é um ITEM SEPARADO da lista, com "— " ("— Verme — disse ele."); narração e fala NUNCA no mesmo item, e uma fala por item.
+- "narrativa": SEMPRE de 6 a 8 itens no TOTAL, contando as falas (4 ou 5 de narração, de 50 a 85 palavras, e 2 ou 3 falas), sem abrir com data ou local; cada fala é um ITEM só dela, com "— " ("— Verme — disse ele."), NUNCA junto com narração.
 - "acoes" SEMPRE, logo DEPOIS da "narrativa": releia o último parágrafo e crie EXATAMENTE 4 opções de até 12 palavras do que Murilo pode fazer NAQUELE instante, com as pessoas, objetos e perigos que estão ali, levando a lugares DIFERENTES (uma ousada, uma de conversa, uma astuta, uma prudente); cada uma é AÇÃO, sem travessão nem aspas, nunca uma fala.
 - "fatos": 0 a 3 fatos PERMANENTES curtos (mortes, promessas, dívidas, inimigos, itens, quem sabe o quê de Murilo, mudanças no cânone); desconhecidos pela descrição com o nome real entre colchetes. "emCena": nomes REAIS dos personagens canônicos presentes ou citados (oculto). "proximos": nomes reais de quem você vai trazer à cena logo. "descricoes": {"descrição usada na narração":"Nome real"} de cada pessoa em cena que Murilo não conhece pelo nome. "cena": até 80 palavras do fim do turno (quem está onde, lugar, objetos e armas no chão, feridos e desacordados, clima).
 - "pessoas": só quem interagiu com Murilo e é novo ou mudou, nome REAL, só os campos que mudaram, curtos: {"Nome":{"desc":"se Murilo não sabe o nome","onde":"","com":"bando","situacao":"vivo/ferido/preso/morto","sabe":"de Murilo","sente":"por ele","deve":"dívida/promessa","luta":"estilo de luta","confia":"degrau do VÍNCULO","curto":"3-5 palavras"}}. "mundo": só o que mudou {"Grupo":"onde está, com quem, o que mudou"}. "pendentes": [{"id":"E1","status":"aconteceu|evitado|alterado","nota":""}] ou evento novo [{"texto":""}].
@@ -970,6 +973,10 @@ function normalizeState(s){
   out.emCena = Array.isArray(s.emCena) ? s.emCena.map(String).slice(0, 12) : [];
   out.emCenaAnt = Array.isArray(s.emCenaAnt) ? s.emCenaAnt.map(String).slice(0, 12) : [];
   out.memoriaPendente = !!s.memoriaPendente;
+  // Segredos: save antigo é lido por migraSegredos na primeira vez que a tela ou o turno precisar.
+  out.segV1 = !!s.segV1;
+  out.revelados = s.revelados && typeof s.revelados === 'object' && !Array.isArray(s.revelados) ? s.revelados : {};
+  out.revelacoes = Array.isArray(s.revelacoes) ? s.revelacoes.map(String).slice(-40) : [];
   out.arco = typeof s.arco === 'string' ? s.arco : '';
   out.proximos = Array.isArray(s.proximos) ? s.proximos.map(String).slice(0, 6) : [];
   out.cena = typeof s.cena === 'string' ? s.cena.slice(0, 700) : '';
@@ -1406,7 +1413,7 @@ function renderChoices(){
     const l = state.luta, el = document.createElement('div'), obs = !/adormecid/i.test(state.dossie.haki.observacao.estado);
     // A Observação dele entrega o golpe de quem não está acima do nível dele.
     el.className = 'sinal';
-    el.innerHTML = `<b>Leitura do inimigo</b>${esc(filtrarNomes([l.sinal], state.dossie.conhecidos)[0] || 'O corpo dele se prepara para atacar.')}${obs && l.golpe && l.nivel !== 'acima' && filtrarNomes([l.golpe], state.dossie.conhecidos).length ? `<br><i>Observação: ${esc(l.golpe)}</i>` : l.nivel === 'acima' ? '<br><i>Ele é forte demais: a Observação só pega vultos.</i>' : ''}`;
+    el.innerHTML = `<b>Leitura do inimigo</b>${esc(segTela(filtrarNomes([l.sinal], state.dossie.conhecidos)[0]) || 'O corpo dele se prepara para atacar.')}${obs && l.golpe && l.nivel !== 'acima' && segTela(filtrarNomes([l.golpe], state.dossie.conhecidos)[0]) ? `<br><i>Observação: ${esc(segTela(l.golpe))}</i>` : l.nivel === 'acima' ? '<br><i>Ele é forte demais: a Observação só pega vultos.</i>' : ''}`;
     box.prepend(el);
   }
   box.style.display = list.length ? '' : 'none';
@@ -1449,7 +1456,7 @@ function coracaoHTML(r){
 function nomeNaTela(nome){
   const k = chavePessoa(nome), sabe = [...listaTextos(state.dossie.conhecidos), ...(state.dossie.tripulacao || []).map(t => t.nome)].map(chavePessoa).filter(Boolean);
   if (sabe.some(c => c === k || (c.length >= 4 && k.length >= 4 && (temPalavra(c, k) || temPalavra(k, c))))) return nome;
-  return (state.pessoas[acharPessoa(nome)] || {}).desc || '';
+  return segTela((state.pessoas[acharPessoa(nome)] || {}).desc || '');
 }
 function vinculosHTML(){
   const lista = Object.values(state.pessoas || {}).map(p => ({ p, n: confiaIdx(p.confia), nome: nomeNaTela(p.nome) })).filter(x => x.n >= 1 && x.nome)
@@ -1468,7 +1475,7 @@ function frutaHTML(d){
     ${faltam.length ? `<div class="sub-h">Adormecidas</div>${faltam.map((x, k) => `<details class="tec dorme"><summary><b>${esc(x.nome)}</b><span>${x.despertar ? 'Despertar' : k ? 'futura' : 'a próxima'}</span></summary><p>${esc(efeitoTec(x))}</p></details>`).join('')}` : ''}`;
 }
 function renderDossie(){
-  const d = state.dossie;
+  const d = segDossie(state.dossie);
   const low = d.stamina <= 20;
   $('dossie').innerHTML = `
     <div class="d-title">Dossiê do Capitão</div>
@@ -1542,7 +1549,7 @@ function renderDossie(){
     </div>`;
   $('treinoAbrir').onclick = abreTreino;
 }
-function renderAll(){ renderStory(); renderChoices(); renderDossie(); }
+function renderAll(){ migraSegredos(); renderStory(); renderChoices(); renderDossie(); }
 
 /* rolagem suave: segue o texto só se o leitor estiver perto do fim */
 function nearBottom(){ const r = $('reader'); return r.scrollHeight - r.scrollTop - r.clientHeight < 220; }
@@ -3114,7 +3121,7 @@ function dossieCompacto(){
   ].join('\n');
 }
 
-const ENC_CABECALHO = 'Verbetes desta cena (psicologia, voz, aparência; "EM 1522" é a situação do Dia 1 e perde para o MUNDO AGORA). Murilo não sabe nada disto; a cronologia é o que aconteceria sem interferência, nunca a anuncie.';
+const ENC_CABECALHO = 'Verbetes desta cena (psicologia, voz, aparência; "EM 1522" é a situação do Dia 1 e perde para o MUNDO AGORA).';
 /* Níveis de corte para caber no teto, nesta ordem: índice geral → verbetes de quem está fora de cena → turnos completos do
    histórico (4 → 1; os outros viram resumo literal) → tamanho dos verbetes de cena → texto da cronologia (crono).
    Nunca cortados: regras, Ficha, pessoas em cena, mundo, eventos pendentes, memória, listas da crônica. */
@@ -3159,19 +3166,22 @@ function montaHistorico(nivel = NIVEIS[0]){
     const o = extractJSON(m.text);
     if (o) {
       // O último turno vai inteiro (só no nível final cada parágrafo dele fica em até 450 caracteres).
-      const narrativa = arrumaParagrafos(o.narrativa).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
+      const narrativa = segHist(arrumaParagrafos(o.narrativa)).map(p => cortaTexto(p, ultimo ? (nivel.ultimo || 700) : nivel.par));
       if (ultimo && nivel.semEstado) delete o.estado;   // o mesmo que o DOSSIÊ ATUAL
+      if (o.titulo) o.titulo = segTela(o.titulo);
+      if (Array.isArray(o.acoes)) o.acoes = segAcoes(o.acoes.map(String), state.revelados || {});
+      segEstado(o.estado, state.revelados || {}, { fatos: [] });
       const { acoes, ...resto } = o;   // saves antigos tinham as escolhas antes da cena
       txt = JSON.stringify(ultimo ? { ...resto, narrativa, acoes } : { titulo: o.titulo, dia: o.dia, ilha: o.ilha, narrativa });
     }
-    hist.push({ role: 'user', text: SEM_INSTRUCAO(u.text) }, { role: 'model', text: txt });
+    hist.push({ role: 'user', text: segTela(SEM_INSTRUCAO(u.text)) || SEM_INSTRUCAO(u.text) }, { role: 'model', text: txt });
   });
   const literal = antigos.map(([u, m]) => {
     const o = extractJSON(m.text) || {};
     const acao = SEM_INSTRUCAO(u.text).replace(/^\[[^\]]*\]\s*AÇÃO DE MURILO[^\n]*\n/, '').trim();
-    const narr = (o.narrativa || []);
+    const narr = segHist(arrumaParagrafos(o.narrativa));
     const k = nivel.c >= 5 ? 0.45 : nivel.c >= 4 ? 0.65 : 1;
-    return `- Dia ${o.dia ?? '?'} — Murilo: «${cortaTexto(acao, 100 * k)}» → ${str(o.titulo, '')}: ${cortaTexto(narr[0] || '', 150 * k)}${narr.length > 1 && k === 1 ? ' … ' + cortaTexto(narr[narr.length - 1], 100) : ''}`;
+    return `- Dia ${o.dia ?? '?'} — Murilo: «${cortaTexto(segTela(acao) || acao, 100 * k)}» → ${segTela(str(o.titulo, ''))}: ${cortaTexto(narr[0] || '', 150 * k)}${narr.length > 1 && k === 1 ? ' … ' + cortaTexto(narr[narr.length - 1], 100) : ''}`;
   }).join('\n');
   return { hist, literal };
 }
@@ -3190,8 +3200,9 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
   const hoje = emNanohana ? OPENING.split('O QUE JÁ ACONTECEU HOJE')[1].split('A CENA:')[0].replace(/^[^\n]*\n/, '').trim() : '';
   const nomes = state.dossie.conhecidos || [];
   const descs = Object.entries(state.descricoes || {}).slice(-12);
-  const fatosTxt = compacto.fatos ? listaInteira(state.fatos, compacto.fatos, '; ') : state.fatos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
-  const mem = [state.resumo ? state.resumo : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
+  const fatosLimpos = state.fatos.map(f => segMemoria(f)).filter(f => f.trim());
+  const fatosTxt = compacto.fatos ? listaInteira(fatosLimpos, compacto.fatos, '; ') : fatosLimpos.slice(-FATOS_MAX).map(f => cortaTexto(f, 160)).join('\n- ').slice(-1200);
+  const mem = [state.resumo ? segMemoria(state.resumo) : '', fatosTxt ? 'Fatos recentes:\n- ' + fatosTxt : ''].filter(Boolean).join('\n\n');
   const pes = pessoasPedido(acao, encicloRelevante.alvos || []);
   const mundo = mundoTxt(), eventos = eventosTxt();
   const { literal } = montaHistorico(nivel);
@@ -3200,22 +3211,23 @@ function buildSystem(acao = '', nivel = NIVEIS[0]){
     regras: RULES,
     extras: extras ? `\n\n## REGRAS EXTRAS DO JOGADOR (valem como regras do Mestre)\n${cortaTexto(extras, REGRAS_EXTRAS_MAX)}` : '',
     ficha: ficha ? `\n\n## MURILO VANCE (Ficha resumida; prioridade sobre o resto)\n${ficha}` : `\n\n## MURILO VANCE\n${MURILO_PADRAO}`,
-    mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; vale acima da cronologia e do "EM 1522"; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
+    mundo: (mundo ? `\n\n## MUNDO AGORA (onde cada grupo está HOJE; atualize em "mundo")${state.reconstruir ? ' — ATENÇÃO: pode estar velho (save antigo); corrija pela MEMÓRIA' : ''}\n${mundo}` : '')
       + (eventos ? `\n\n## EVENTOS PENDENTES (roteiro do cânone, em ordem; cada cena acontece no seu dia, com ou sem Murilo por perto, a menos que a história a impeça; marque em "pendentes")\n${eventos}` : ''),
     enciclopedia: enc ? `\n\n## ENCICLOPÉDIA\n${ENC_CABECALHO}\n${enc}` : '',
-    cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada; nunca anuncie)\n${nivel.crono ? cortaTexto(crono, nivel.crono) : crono}` : '')
+    cronologia: (crono ? `\n\n## CRONOLOGIA DO CÂNONE (arco atual e próximo passo; só guia onde o MUNDO e as alterações não mudaram nada)\n${nivel.crono ? cortaTexto(crono, nivel.crono) : crono}` : '')
       + (hoje ? `\n\n## O QUE JÁ ACONTECEU HOJE (só o Mestre sabe; vale no Dia 1 em Nanohana, até a história mudar)\n${hoje}` : ''),
-    pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (registro do que cada uma viveu com Murilo; elas LEMBRAM)\n${pes.cena}` : '')
-      + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE MURILO JÁ ENCONTROU (todas; se reaparecerem, lembram dele)\n${pes.outros}` : ''),
+    pessoas: (pes.cena ? `\n\n## PESSOAS EM CENA, CITADAS OU NESTE LUGAR (o que cada uma viveu com Murilo)\n${pes.cena}` : '')
+      + (pes.outros ? `\n\n## OUTRAS PESSOAS QUE MURILO JÁ ENCONTROU (todas)\n${pes.outros}` : ''),
     memoria: mem ? `\n\n## MEMÓRIA DA JORNADA (fatos permanentes)\n${mem}` : '',
-    dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.join(', ') : '(nenhum ainda)'}`,
-    cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${cortaTexto(state.cena, compacto.cena)}` : '')
-      + (state.luta ? `\n\n## LUTA EM ANDAMENTO\n${state.luta.quem} (${state.luta.nivel ? `nível ${state.luta.nivel}${state.luta.nivel === 'fraco' ? ': não consegue ferir nem cansar Murilo' : ''}` : 'nível a definir'}). Sinal mostrado ao jogador: ${state.luta.sinal || '—'}.${state.luta.golpe ? ` Golpe JÁ decidido, que vem NESTE turno se a ação não o impedir: ${state.luta.golpe}. Quem responde bem ao sinal ganha vantagem clara.` : ''}` : '')
-      + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem; Murilo não sabe estes nomes)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), compacto.desc)}` : ''),
+    dossie: `\n\n## DOSSIÊ ATUAL (antes da ação)\n${dossieCompacto()}\n\n## NOMES QUE MURILO CONHECE\n${nomes.length ? nomes.map(n => n === 'Crocodile' && !(state.revelados || {}).crocodile ? 'Crocodile (só de fama)' : n).join(', ') : '(nenhum ainda)'}`,
+    cena: (state.cena ? `\n\n## CENA ATUAL (fim do último turno)\n${cortaTexto(segMemoria(state.cena), compacto.cena)}` : '')
+      + (state.luta ? `\n\n## LUTA EM ANDAMENTO\n${state.luta.quem} (${state.luta.nivel ? `nível ${state.luta.nivel}${state.luta.nivel === 'fraco' ? ': não consegue ferir nem cansar Murilo' : ''}` : 'nível a definir'}). Sinal mostrado ao jogador: ${state.luta.sinal || '—'}.${state.luta.golpe ? ` Golpe JÁ decidido, que vem NESTE turno se a ação não o impedir: ${state.luta.golpe}.` : ''}` : '')
+      + (descs.length ? `\n\n## DESCRIÇÕES (oculto: quem é quem)\n${cortaTexto(descs.map(([k, v]) => `${k} = ${v}`).join('; '), compacto.desc)}` : ''),
     recentes: literal ? `\n\n## TURNOS ANTERIORES (resumo literal; os mais recentes vêm completos nas mensagens)\n${literal}` : ''
   };
   buildSystem.partes = Object.fromEntries(Object.entries(partes).map(([k, v]) => [k, v.length]));
   buildSystem.pessoasCena = pes.nomesCena;
+  buildSystem.contexto = `${partes.mundo}\n${hoje}\n${state.cena}\n${acao}`;   // assuntos desta cena: escolhem os segredos lembrados no fim do pedido
   compacto = COMPACTO[0];
   return partes.regras + partes.extras + partes.ficha + partes.mundo + partes.enciclopedia + partes.cronologia + partes.pessoas + partes.memoria + partes.dossie + partes.cena + partes.recentes;
 }
@@ -3267,7 +3279,7 @@ function startGame(){
 function act(text){
   text = String(text || '').trim();
   if (!text || busy || state.morto) return;
-  const userMsg = `[Ano ${anoDe(state.dossie.dia)} — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo no formato obrigatório: "analise", depois o bloco "estado" (stamina, luta, tripulação e mortes deste turno), "narrativa" (6 a 8 itens) e "acoes" (4 opções nascidas do último parágrafo).`;
+  const userMsg = `[Ano ${anoDe(state.dossie.dia)} — Dia ${state.dossie.dia}] AÇÃO DE MURILO (escrita pelo jogador; se houver fala, reproduza-a literalmente):\n${text}\n\nResponda apenas com o JSON completo, nesta ordem: "analise", "estado", "narrativa" (6 a 8 itens), "acoes" (4, nascidas do último parágrafo) e o resto.`;
   runTurn(userMsg, text);
 }
 
@@ -3290,9 +3302,9 @@ async function runTurn(userMsg, displayText){
     chEl.innerHTML = chapterHTML({
       mar: partialString(lastBuf, 'mar') || state.dossie.mar,
       ilha: partialString(lastBuf, 'ilha') || state.dossie.ilha,
-      titulo: partialString(lastBuf, 'titulo') || '…',
+      titulo: segTela(partialString(lastBuf, 'titulo') || '…'),
       dia: partialNumber(lastBuf, 'dia') ?? state.dossie.dia,
-      narrativa: narr || []
+      narrativa: segNaTela(narr || [], displayText || '')
     }, true);
     if (follow) scrollBottom();
   };
@@ -3300,6 +3312,7 @@ async function runTurn(userMsg, displayText){
 
   try {
     sincronizaFicha();
+    migraSegredos();
     const fichaEnviada = String(settings.ctxFicha || '').trim();
     treinoAlvo = displayText ? alvoNaAcao(displayText) : null;
     acaoAtual = displayText || '';
@@ -3331,6 +3344,7 @@ async function runTurn(userMsg, displayText){
         hist = montaHistorico(NIVEIS[n]).hist;
         messages = [...hist, { role: 'user', text: userMsg + extra }];
         system = buildSystem(displayText || userMsg, NIVEIS[n]);
+        if (!abertura) messages[messages.length - 1].text += segPedido(buildSystem.contexto);
         entrada = tok(charsPedido(system, messages));
         if (entrada + outMin + (mem ? mem.out : 0) + reserva + MARGEM <= TOTAL_MAX) return true;
       }
@@ -3572,7 +3586,7 @@ function problemaCapitulo(obj, duro){
 const RX_SEM_FIM = /[^.!?…"”'’»)\]—\s]\s*$/;
 /* COMPLETAR O CAPÍTULO: pedido curto que escreve só o que falta (resto da narração, ações, campos cortados), dentro do que sobrou
    do teto do turno. Também refaz o fim de um capítulo com parágrafos demais que não dá para juntar. */
-const RESTO_SYS = `Você é o Mestre de um RPG de texto de One Piece (Ano 1522), em português do Brasil. O capítulo deste turno está incompleto: escreva SÓ o que falta, seguindo do ponto exato, sem repetir o que já foi escrito e sem mudar o RESULTADO. Prosa rica e cinematográfica de mangá: som, luz, cheiro, gestos, reações; tripulantes com jeito próprio. Murilo Vance é do jogador: nunca invente fala, pensamento nem ação dele além da AÇÃO. Quem ele não conhece aparece só pela aparência. Cada fala é um item próprio, com "— "; narração e fala nunca no mesmo item. Responda SOMENTE com um objeto JSON com as chaves pedidas.`;
+const RESTO_SYS = `Você é o Mestre de um RPG de texto de One Piece (Ano 1522), em português do Brasil. O capítulo deste turno está incompleto: escreva SÓ o que falta, seguindo do ponto exato, sem repetir o que já foi escrito e sem mudar o RESULTADO. Prosa rica e cinematográfica de mangá: som, luz, cheiro, gestos, reações; tripulantes com jeito próprio. Murilo Vance é do jogador: nunca invente fala, pensamento nem ação dele além da AÇÃO. Quem ele não conhece aparece só pela aparência. Murilo e o bando só sabem o que já apareceu na história: nada de segredos (quem manda, planos, identidades). Cada fala é um item próprio, com "— "; narração e fala nunca no mesmo item. Responda SOMENTE com um objeto JSON com as chaves pedidas.`;
 const CAMPO_PEDIDO = {
   titulo: '"titulo": título curto do capítulo', dia: '"dia": número do dia', eventos: '"eventos": [marcos curtos do turno]', fatos: '"fatos": [0 a 3 fatos permanentes curtos]',
   emCena: '"emCena": [nomes reais dos canônicos presentes]', proximos: '"proximos": []', descricoes: '"descricoes": {"descrição usada":"Nome real"}',
@@ -3681,11 +3695,12 @@ async function fechaCapitulo(obj, { acao, palavras, signal, aviso }){
     throw new ApiError('O capítulo veio incompleto e não deu para completar dentro do limite do turno. Nada foi salvo e a sua ação voltou para a caixa de texto. Toque em Tentar de novo.', `Motivo: ${erro}.`);
   }
   if (obj.acoes.length < 4) { aviso('Escolhendo as opções do próximo passo'); obj.acoes = await pedeSoAcoes(obj, signal); }
+  await confereSegredos(obj, { acao, duro, signal, aviso });
   delete obj.metade; delete obj.faltam; delete obj.narrAberta;
   return obj;
 }
 const pesoDefeitos = ds => ds.reduce((a, d) => a + (d.grave ? 10 : 3), 0);
-const REVISAO_SYS = `Você é o escritor de um RPG de texto de One Piece (Ano 1522), em português do Brasil. Reescreva o RASCUNHO de um capítulo corrigindo os DEFEITOS. Mantenha exatamente os mesmos acontecimentos, resultado, feridos, lugares e nomes; não crie personagens nem fatos importantes. Prosa rica e cinematográfica de mangá: impacto, som, cheiro, calor, reação dos inimigos, tripulantes com gestos e falas próprias. Murilo Vance é do jogador: nunca invente fala, pensamento, sentimento nem ação dele além da AÇÃO. Quem Murilo não conhece aparece só pela aparência. Cada fala em parágrafo próprio, com "— ". Termine num instante que pede decisão. Responda SOMENTE com JSON {"narrativa":["parágrafo", "..."],"acoes":["","","",""]}: "acoes" são 4 opções variadas de até 12 palavras do que Murilo pode fazer naquele instante, sem travessão nem aspas.`;
+const REVISAO_SYS = `Você é o escritor de um RPG de texto de One Piece (Ano 1522), em português do Brasil. Reescreva o RASCUNHO de um capítulo corrigindo os DEFEITOS. Mantenha exatamente os mesmos acontecimentos, resultado, feridos, lugares e nomes; não crie personagens nem fatos importantes. Prosa rica e cinematográfica de mangá: impacto, som, cheiro, calor, reação dos inimigos, tripulantes com gestos e falas próprias. Murilo Vance é do jogador: nunca invente fala, pensamento, sentimento nem ação dele além da AÇÃO. Quem Murilo não conhece aparece só pela aparência. Murilo e o bando só sabem o que já apareceu na história: nada de segredos (quem manda, planos, identidades). Cada fala em parágrafo próprio, com "— ". Termine num instante que pede decisão. Responda SOMENTE com JSON {"narrativa":["parágrafo", "..."],"acoes":["","","",""]}: "acoes" são 4 opções variadas de até 12 palavras do que Murilo pode fazer naquele instante, sem travessão nem aspas.`;
 let geminiReparo = false;   // nos pedidos extras, quem não gasta com raciocínio vai primeiro (geminiFila)
 async function revisaTexto(obj, { acao, minimo, duro, signal, aviso }){
   const ult = state.capitulos.filter(c => c && c.tipo === 'cap').at(-1), anterior = ult ? listaTextos(ult.narrativa) : [], opc = { minimo, acao, anterior };
@@ -3714,7 +3729,7 @@ async function revisaTexto(obj, { acao, minimo, duro, signal, aviso }){
   return obj;
 }
 /* Reparo curto: só as 4 escolhas, se couber no teto do turno. Falhou → escolhas padrão. Parar interrompe o turno. */
-const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência.';
+const ACOES_REPARO_SYS = 'Você é o MESTRE de um RPG de texto de One Piece; o jogador controla Murilo Vance (capitão dos Piratas Silver Fang). Responda SOMENTE com JSON {"acoes":["","","",""]}: EXATAMENTE 4 opções variadas (uma ousada, uma de conversa, uma astuta, uma prudente), de até 12 palavras, do que Murilo pode fazer agora, escritas como o jogador escreveria ("Ataco…", "Pergunto…", "Ordeno a Kagemaru que…"). Só use nomes da lista NOMES QUE MURILO CONHECE; os outros, pela aparência. Murilo e o bando só sabem o que já apareceu na história: nada de segredos (quem manda, planos, identidades).';
 async function pedeSoAcoes(obj, signal){
   const tem = limpaAcoes(obj.acoes);
   const narr = (obj.narrativa || []).slice(-4).map(p => cortaTexto(p, 400)).join('\n');
@@ -3772,6 +3787,317 @@ function filtrarNomes(lista, conhecidos){
   const conhece = n => { n = n.toLowerCase(); return sabe.some(c => c.includes(n) || (c.length >= 3 && n.includes(c))); };
   const rx = n => new RegExp('(^|[^\\p{L}])' + n + '(?![\\p{L}])', 'iu');
   return listaTextos(lista).filter(ev => !NOMES_CANON.some(n => rx(n).test(ev) && !conhece(n)));
+}
+/* =========================================================
+   SEGREDOS: conhecer o NOME não é saber o SEGREDO. O Mestre conduz sabendo tudo; Murilo e o bando só sabem o que a história
+   mostrou. state.revelados = { id: { st: 'revelado'|'suspeita', dia } } é permanente; state.revelacoes guarda o que não está na tabela.
+   Tudo aqui trabalha no texto sem acento; "é" vira "eh" para não se confundir com "e".
+   ========================================================= */
+const segNorm = t => semAcento(String(t ?? '').replace(/(^|[^\p{L}])[ÉéÊê](?![\p{L}])/gu, '$1eh')).replace(/\s+/g, ' ');
+const CR = '(?:sir )?crocodil[eo]';
+const CR_FRACO = new RegExp(`${CR}(?: \\w+){0,3} (?:quer(?:ia|em)?(?! (?:proteg|salv|ajud|defend|a? ?paz))|pretend\\w+|esconde\\w*|procura|tem a ver)|o que (?:o )?${CR} (?:procura|busca|ganha)`);
+const CR_FORTE = [
+  /\bmr\.? ?(?:0|zero)\b|\bbaroque\b|\bpluton\b|armas? ancestra|dance powder|po da danca/,
+  new RegExp(`\\b(?:quartel|esconderijo|base|covil|capangas?|agentes?|homens|subordinad[oa]s?|lacaios?|espi(?:ao|oes)|assassin[oa]s?|mercenarios?|planos?|trama|conspiracao|organizacao|quadrilha|segredos?|ordens|farsa|mentiras?|crimes?|ambicao|intenc\\w+)(?: \\w+){0,2} (?:de|do) ${CR}`),
+  new RegExp(`${CR}(?: \\w+){0,3} (?:planej\\w+|tram(?:a|ou|ava)\\b|conspir\\w+|mandou|enviou|ordenou|contratou|comand\\w+|lider\\w+|chefi\\w+|manipul\\w+|engan\\w+|trai(?!coeir)\\w*|provocou|causou|armou|controla (?:tudo|a cidade|o reino|ess|ele)|manda (?:em|n[oa]s?) (?:voce|ess|merca|rebel|tud))`),
+  new RegExp(`\\b(?:culpad[oa]|culpa|mandante|patrao|chefe(?! (?:do|de) (?:um )?cassino)|vilao|traidor|responsavel(?! pela (?:prote|segur|defes)))\\b.{0,45}${CR}|${CR}.{0,45}\\b(?:culpad[oa]|mandante|patrao|chefe(?! (?:do|de) (?:um )?cassino)|vilao|traidor|responsavel(?! pela (?:prote|segur|defes))|cabeca d)`),
+  new RegExp(`${CR}.{0,30}(?:(?:\\besta\\w*|\\besteja|\\bseja|\\bfoi|\\beh|\\bera) por tras|por tras (?:diss|dess|dest|de tudo|da (?:cris|sec|guer|rebe)|d[oa]s? (?:ataq|merca|golp|reb)))|por tras (?:diss|dess|dest|de tudo|da (?:cris|sec|guer|rebe)|d[oa]s? (?:ataq|merca|golp|reb)).{0,40}${CR}`),
+  new RegExp(`\\b(?:trabalh\\w+|serv(?:em|e|imos|ir|indo)|mandad\\w+|mando|pag(?:o|os|am|a)|contratad\\w+|enviad\\w+|obedec\\w+|respond(?:em|e))(?: \\w+){0,2} (?:a|ao|para|pra|pro|por|pelo|de|do) (?:o )?${CR}`),
+  new RegExp(`${CR}.{0,60}(?:roub\\w+ a (?:chuva|agua)|tomar o (?:reino|trono|pais)|usurp\\w+|derrubar (?:o rei|cobra|o reino))|\\b(?:coisa|dedo|obra) d[oe] ${CR}`)
+];
+const testa = (l, t) => l.some(rx => rx.test(t));
+/* id; dica (vai no pedido); sobre (assunto); nome (só o nome já entrega; livre depois de dito); forte (vaza em qualquer lugar);
+   fraco (só em fala e escolha: na narração pode ser o que se vê); nomeRx/em: o termo neutro que substitui o nome (sem eles, reescreve). */
+const SEGREDOS = [
+  { id: 'crocodile', dica: 'que Crocodile é Mr. 0 e está por trás da crise (para eles, só o Corsário herói)', sabe: 'Crocodile é Mr. 0, chefe da Baroque Works, por trás da crise', sobre: /crocodil[eo]/,
+    forte: { test: t => new RegExp(CR).test(t) && testa(CR_FORTE, t) }, fraco: CR_FRACO, nomeRx: '(?:Sir\\s+)?Crocodil[eo]', em: { fala: ['o', 'seu chefe'], outro: ['o', 'chefe deles'] } },
+  { id: 'baroque', dica: 'o nome Baroque Works e os codinomes', sabe: 'a organização Baroque Works e seus codinomes', sobre: /baroque|\bmr\.? ?\d|miss /, nome: ['baroque'],
+    forte: /\bbaroque\b|\bmr\.? ?(?:\d+|zero)\b|\bmiss (?:all sunday|doublefinger|double finger|merry christmas|goldenweek|golden week|valentine|father|monday|tuesday|wednesday|thursday|friday)/, nomeRx: 'Baroque(?:\\s+Works)?', em: { fala: ['o', 'grupo de vocês'], outro: ['aquele', 'grupo'] } },
+  { id: 'robin', dica: 'que Miss All Sunday é Nico Robin', sabe: 'Miss All Sunday é Nico Robin', sobre: /robin|all sunday/, nome: ['robin'],
+    forte: /\bnico robin\b|\brobin\b.{0,60}(?:sunday|vice|parceira|braco direito|baroque|ohara|crocodil)|(?:sunday|vice|parceira|braco direito|baroque|ohara|crocodil).{0,60}\brobin\b/, nomeRx: '(?:Nico\\s+)?Robin', em: { fala: ['a', 'mulher de cabelo preto'], outro: ['a', 'mulher de cabelo preto'] } },
+  { id: 'vivi', dica: 'que a princesa Vivi viaja disfarçada', sabe: 'a princesa Vivi viaja com os Chapéus de Palha', sobre: /\bvivi\b|nefertari|princesa|wednesday/, nome: ['vivi'],
+    forte: /(?:\bvivi\b|princesa).{0,40}(?:disfarc|escondida (?:entre|sob|com)|encapuz|de capuz|a bordo|entre eles|chapeus? de palha|cabelo azul)|(?:garota|moca|jovem|viajante|encapuzada|dancarina|cabelo azul|wednesday)\b.{0,30}(?:\beh\b|\bera\b|:|,) (?:a )?(?:princesa|vivi|nefertari)/, nomeRx: '(?:princesa\\s+)?(?:Nefertari(?:\\s+D\\.?)?\\s+)?Vivi|princesa', em: { fala: ['a', 'garota'], outro: ['a', 'garota'] } },
+  { id: 'ace', dica: 'de quem Ace é filho', sabe: 'Ace é filho de Gol D. Roger', sobre: /\bace\b/, forte: /\bace\b.{0,70}(?:filho|sangue|herdeir|linhagem|descend|\bpai\b).{0,40}(?:roger|rei dos piratas)|(?:filho|sangue|herdeir|linhagem|descend\w*|\bpai\b).{0,20}(?:roger|rei dos piratas).{0,50}\bace\b|roger.{0,20}\bpai\b.{0,20}\bace\b/ },
+  { id: 'familia', dica: 'a família de Luffy', sabe: 'os laços de família de Luffy', sobre: /luffy|garp|dragon|sabo\b/, forte: /(?:luffy|chapeu de palha).{0,40}(?:filho|neto|irmao|\bpai\b|\bavo\b).{0,20}(?:garp|dragon|\bace\b|sabo)|(?:garp|dragon|\bace\b|sabo).{0,40}(?:filho|neto|irmao|\bpai\b|\bavo\b).{0,20}(?:luffy|chapeu de palha)|\bsabo\b.{0,30}(?:\bvivo\b|sobreviveu)/ },
+  { id: 'nika', dica: 'a verdadeira fruta de Luffy e quem é Nika', sabe: 'a lenda de Nika e a verdadeira fruta de Luffy', sobre: /\bnika\b|gomu|luffy/, forte: /\bnika\b|hito hito no mi.{0,20}(?:nika|deus|luffy)|deus do sol|(?:luffy|chapeu de palha|gomu gomu).{0,60}(?:zoan|verdadeira fruta|verdadeiro nome da fruta)/ },
+  { id: 'imu', dica: 'Imu e quem se senta no Trono Vazio', sabe: 'Imu, no Trono Vazio', sobre: /\bimu\b|trono vazio|gorosei|cinco ancioes/, forte: /\bimu\b|(?:sent\w+|ocup\w+|governa\w*|dono).{0,25}trono vazio|(?:gorosei|cinco anci\w+).{0,50}(?:imorta|monstr|demoni|transform|obedec|ajoelh)/ },
+  { id: 'joyboy', dica: 'Joy Boy', sabe: 'a lenda de Joy Boy', sobre: /joy ?boy/, forte: /\bjoy ?boy\b/ },
+  { id: 'seculo', dica: 'o Século Vazio e os Poneglyphs', sabe: 'o Século Vazio e os Poneglyphs', sobre: /seculo vazio|poneglyph|ohara/, forte: /seculo (?:vazio|perdido)|poneglyphs?/, nomeRx: '(?:Road\\s+)?Poneglyphs?', em: { outro: ['aquela', 'pedra'] }, nomeRx2: 'S[ée]culo\\s+(?:Vazio|Perdido)', em2: ['aquela', 'época'] },
+  { id: 'armas', dica: 'as Armas Ancestrais', sabe: 'as Armas Ancestrais', sobre: /pluton|poseidon|armas? ancestra/, forte: /\bpluton\b|\bposeidon\b|\buranus\b|armas? ancestra(?:l|is)/ },
+  { id: 'doflamingo', dica: 'que Doflamingo é o corretor Joker e nasceu Dragão Celestial', sabe: 'Doflamingo é Joker, ex-Dragão Celestial', sobre: /doflamingo/, forte: /doflamingo.{0,60}(?:\bjoker\b|tenryuu|dragao celestial|\bsmiles?\b)|(?:\bjoker\b|tenryuu|dragao celestial).{0,60}doflamingo/ },
+  { id: 'sanji', dica: 'a origem de Sanji', sabe: 'Sanji é um Vinsmoke', sobre: /sanji/, forte: /sanji.{0,60}(?:vinsmoke|germa|principe)|vinsmoke sanji|(?:vinsmoke|germa).{0,40}sanji/ }
+];
+let segDitos = new Set();   // nomes que alguém disse neste capítulo (o nome fica livre; o segredo, não)
+const segDe = id => SEGREDOS.find(s => s.id === id);
+const frasesDe = p => String(p).split(FRASE_FIM);
+// Falha aqui nunca trava o turno nem a tela: volta o texto como estava.
+const segSeguro = (f, volta) => { try { return f(); } catch (e) { diag("segredo", "conferência falhou: " + (e && e.message || e)); return volta; } };
+const SEG_DUVIDA = /\?|\btalvez\b|\bsera que\b|\bacho\b|\bachamos\b|\bdizem\b|\bboatos?\b|\bsuspeit|\bdesconfi|\bparece|\bpode ser\b|\bquem sabe\b|\baposto\b|(?:^|[,;] |saber |ver |pergunt\w+ )se\b|\bnao sei\b|\bimagino\b/;
+const SEG_NEGA = /\b(?:nao|nunca|jamais) (?:eh|era|sou|somos|tem|foi|existe|trabalh\w+|conhec\w+)\b|\bmentira\b|nada a ver/;
+const SEG_FONTE = /\b(?:bilhete|carta|documentos?|papeis|lia-se|leu|escrit[oa]s?|inscric\w+|jornal|manchete|den den|(?:ouviu|ouviram|escutou|escutaram) (?:que|dizer|a conversa|as palavras|o nome|[ao]s? \w+ (?:dizer|contar|falar|confessar))|confess\w+|revel(?:ou|a|ava|aram)|contou|admit\w+|delat\w+|assinad\w+|livro|diario|registros?|tirou o capuz|baixou o capuz|apresent(?:ou|a|ava)|se chamava|era o nome)\b/;
+const SEG_PAPEL = /\b(?:bilhete|carta|documentos?|papeis|lia-se|inscric\w+|jornal|manchete|den den|diario|registros?)\b/;
+// Narração com fonte: na própria frase, ou um papel na frase logo antes.
+const segFonte = (p, f) => { const l = frasesDe(p).map(segNorm); return l.some((x, i) => f(x) && (SEG_FONTE.test(x) || (i && SEG_PAPEL.test(l[i - 1])))); };
+const SEG_CABECA = /\b(?:lembr\w+|sabia\w*|deduz\w*|percebeu|conclu\w+|pens(?:ou|ava)|entendeu|reconheceu)\b/;
+const SEG_NPC = /\b(?:homem|homens|mulher|mercador\w*|comerciante|agentes?|turbante|marinheir[oa]|garot[oa]|rapaz|moca|velh[oa]|menin[oa]|estivador|soldados?|capangas?|guardas?|rebeldes?|prisioneir[oa]|refem|informante|bebado|estranh[oa]|inimig[oa]|lider|oficial|sargento|tenente|barman|taverneir[oa]|desconhecid[oa]|figura|sujeito|corsario|rei|princesa)\b/g;
+const SEG_FUNCAO = { 'espadachim': 1, 'cozinheiro': 1, 'timoneiro': 1, 'atirador': 1, 'atiradora': 1, 'artilheiro': 1, 'musico': 1, 'medica': 1, 'navegador': 1 };
+// Quem aparece primeiro num trecho: 'murilo', 'bando', 'npc' ou ''.
+function segQuem(trecho){
+  const t = segNorm(trecho), achou = [], poe = (i, q) => { if (i >= 0) achou.push([i, q]); };
+  poe(t.search(/\bmurilo\b|\bdemonio prateado\b|\bcapitao dos silver fang\b/), 'murilo');
+  poe(t.search(/\bo capitao\b(?! (?:d[aeo]|inimig|marin))/), 'murilo');
+  for (const x of state.dossie.tripulacao || []) { const n = semAcento(x.nome).split(' ')[0]; if (temPalavra(t, n)) poe(t.search(new RegExp(`\\b${n.replace(/[^a-z0-9]/g, '.')}\\b`)), 'bando'); }
+  for (const m of t.matchAll(/\b[ao] (\w+)\b(?! (?:d[aeo]s? (?:marinha|inimig|turbante|cais)|inimig))/g)) if (SEG_FUNCAO[m[1]]) { poe(m.index, 'bando'); break; }
+  poe(t.search(SEG_NPC), 'npc');
+  const fora = [...NOMES_CANON, 'Crocodile', 'Mr.', ...Object.values(state.pessoas || {}).map(p => p.nome)].map(semAcento).filter(n => n.length >= 3 && acharTripulante(state.dossie.tripulacao || [], n) < 0 && n !== 'murilo vance');
+  for (const n of fora) { const i = t.indexOf(n); if (i >= 0 && temPalavra(t, n)) poe(i, 'npc'); }
+  return achou.sort((a, b) => a[0] - b[0]).map(x => x[1])[0] || '';
+}
+// Dono da fala i: o "— disse Fulano"; senão pistas da própria fala; senão a narração logo antes. '' = não dá para saber.
+function donoDaFala(lista, i, donos = []){
+  const partes = String(lista[i]).replace(/^—\s*/, '').split(/\s—\s*/), tag = partes.filter((x, k) => k % 2).join(' '), dito = segNorm(partes.filter((x, k) => !(k % 2)).join(' '));
+  if (tag) {
+    const depois = tag.replace(new RegExp(`^.*?${VERBO_FALA}(?:-\\p{L}+)?\\s*`, 'iu'), ''), q = segQuem(depois.split(/,|\s(?:a|ao|à|para|com|contra)\s/)[0]) || (RX_VERBO_FALA.test(tag) ? '' : segQuem(tag));
+    if (q) return q;
+    // "disse Fulano", com um nome que o jogo não conhece: não é Murilo nem o bando.
+    if (depois !== tag && /^(?:[oa]s?|um|uma)\s+\p{L}|^\p{Lu}/u.test(depois.trim())) return 'npc';
+  }
+  if (/\bnoss[oa] (?:chefe|lider|patrao|organizacao)|\bmeu (?:chefe|patrao)|\bnos (?:mandou|contratou|paga)|\btrabalhamos\b|\bfomos (?:contratad|enviad|mandad)|nao me mat|\beu (?:conto|falo)\b|piedade|por favor/.test(dito)) return 'npc';
+  if (/^(?:entao )?(?:fala|fale|responde|responda|diz|diga|me (?:diz|conta)|conta|onde fica|quem (?:te|mandou)|cade)\b/.test(dito) && !/\bcapitao\b/.test(dito)) return 'murilo';
+  let j = i - 1; while (j >= 0 && ehFala(lista[j])) j--;
+  if (i - 1 === j && j >= 0) { const q = segQuem(frasesDe(lista[j]).pop()) || segQuem(lista[j]); if (q) return q; }
+  if (i - 1 > j && donos[i - 1] === 'murilo') return 'npc';   // resposta a Murilo
+  if (/\bcapitao\b/.test(dito)) return 'bando';
+  return '';
+}
+/* O que um texto entrega: ids dos segredos citados. onde: 'fala' | 'acao' | 'narr'. */
+function segredosNoTexto(texto, onde = 'narr'){
+  const fr = frasesDe(texto).map(segNorm), out = new Set(), sabe = semAcento((state.dossie.conhecidos || []).join(' | '));
+  // "Crocodile, não é? Onde fica o quartel dele?": a frase seguinte também conta. Em Alabasta, "o Corsário" é ele.
+  const liga = fr.map((f, i) => i && /crocodil[eo]/.test(fr[i - 1]) && !/crocodil[eo]/.test(f) ? 'crocodile. ' + f.replace(/\bdele\b/g, 'de crocodile').replace(/\bele\b/g, 'crocodile') : f)
+    .map(f => /alabasta/.test(semAcento(state.dossie.ilha)) ? f.replace(/\b(?:o )?(?:corsario|heroi d[eo] (?:alabasta|reino|deserto))\b/g, 'crocodile') : f);
+  for (const s of SEGREDOS) for (const f of liga) {
+    if (s.forte.test(f) || (onde !== 'narr' && s.fraco && s.fraco.test(f)) || (s.nome && !segDitos.has(s.id) && s.nome.some(n => new RegExp(`\\b${n}\\b`).test(f) && !new RegExp(`\\b${n}\\b`).test(sabe)))) { out.add(s.id); break; }
+  }
+  return [...out];
+}
+/* Lê a narrativa em ordem: o que outros personagens (ou um papel, uma conversa ouvida) revelam passa a valer dali em diante;
+   o que sai da boca de Murilo, do bando ou da narração sem fonte é vazamento. rev = o que já se sabe; tema = o que o jogador escreveu. */
+function leSegredos(lista, { rev = {}, tema = new Set(), palpite = new Set(), rigor = false } = {}){
+  const sabe = { ...rev }, novos = {}, ruins = [], donos = [], vazou = new Set();
+  segDitos = new Set();
+  lista.forEach((p, i) => {
+    const fala = ehFala(p), quem = donos[i] = fala ? donoDaFala(lista, i, donos) : 'narr', maus = [];
+    for (const id of segredosNoTexto(p, fala ? 'fala' : 'narr')) {
+      const st = sabe[id] && sabe[id].st, s = segDe(id);
+      if (st === 'revelado') continue;
+      const frs = frasesDe(p), do_ = frs.filter(f => segredosNoTexto(f, fala ? 'fala' : 'narr').includes(id)), t = segNorm((do_.length ? do_ : frs).join(' ')), duvida = SEG_DUVIDA.test(t);
+      const doTrecho = do_.map(segNorm), comFonte = quem === 'narr' && segFonte(p, x => !doTrecho.length || doTrecho.includes(x));
+      const revela = st2 => { if (rigor && vazou.has(id)) return; if (st === 'suspeita' && st2 === 'suspeita') return; sabe[id] = novos[id] = { st: st2 }; };
+      const soNome = !do_.some(f => segNorm(f) && (s.forte.test(segNorm(f)) || (fala && s.fraco && s.fraco.test(segNorm(f)))));
+      if (soNome && s.id !== 'crocodile' && (quem === 'npc' || comFonte)) { segDitos.add(id); continue; }
+      if (quem === 'npc') { revela(duvida || SEG_NEGA.test(t) ? 'suspeita' : 'revelado'); continue; }
+      if (quem === 'narr' && comFonte && !SEG_CABECA.test(t)) { revela(duvida ? 'suspeita' : 'revelado'); continue; }
+      if (quem === 'murilo' && (palpite.has(id) || tema.has(id))) continue;            // é o jogador perguntando ou chutando
+      if ((st === 'suspeita' || palpite.has(id)) && (duvida || quem === 'murilo')) continue;
+      if (quem === '' && !new RegExp(CR).test(t) && !s.nome) { revela('suspeita'); continue; }
+      if (quem === '') { if (!rigor) maus.push(id); continue; }
+      vazou.add(id); maus.push(id);
+    }
+    if (maus.length) ruins.push({ i, ids: maus, quem });
+  });
+  return { ruins, novos, sabe };
+}
+const maiuscula = t => t.replace(/^(—\s*)?(\p{Ll})/u, (m, a, l) => (a || '') + l.toUpperCase());
+// Troca o nome por um termo neutro, acertando a preposição ("de Crocodile" → "do chefe deles").
+function segTroca(texto, nomeRx, [art, termo]){
+  const de = { o: 'do', a: 'da', aquele: 'daquele', aquela: 'daquela' }[art], em = { o: 'no', a: 'na', aquele: 'naquele', aquela: 'naquela' }[art], ao = { o: 'ao', a: 'à', aquele: 'àquele', aquela: 'àquela' }[art], por = { o: 'pelo', a: 'pela', aquele: 'por aquele', aquela: 'por aquela' }[art];
+  const casa = { de, do: de, da: de, dos: de, das: de, em, no: em, na: em, nos: em, nas: em, ao, 'à': ao, aos: ao, 'às': ao, por, pelo: por, pela: por, pelos: por, pelas: por };
+  return texto.replace(new RegExp(`(?<![\\p{L}])(?:(de|do|da|dos|das|em|no|na|nos|nas|ao|à|aos|às|por|pelo|pela|pelos|pelas|o|a|os|as)\\s+)?(?:${nomeRx})(?![\\p{L}])`, 'giu'), (m, p1, pos) => {
+    const c = p1 && casa[p1.toLowerCase()], r = `${c || art} ${termo}`;
+    return !pos || /[.!?…—]\s*$/.test(texto.slice(0, pos)) ? r[0].toUpperCase() + r.slice(1) : r;
+  });
+}
+/* Conserto sem gastar tokens: nome → termo neutro. Só vale se o segredo sumir de verdade; senão devolve ''. */
+function segNeutro(texto, ids, quem, descricoes = {}){
+  let t = String(texto);
+  // Codinome (Mr. 11, Miss…): vira a descrição que a própria narração usa.
+  if (ids.includes('baroque')) t = t.replace(/(?:(o|a)\s+)?\b(?:Mr\.?\s?(?:\d+|Zero)|Miss\s+(?:All\s+Sunday|Double\s?finger|Merry\s+Christmas|Golden\s?week|Valentine|Father['’]?s?\s+Day|\p{Lu}\p{L}+day))(?![\p{L}])/giu, (m, a, pos) => {
+    const n = semAcento(m).replace(/^[oa] /, ''), d = Object.entries(descricoes).find(([k, v]) => semAcento(v) === n && !segredosNoTexto(k, 'acao').length), base = d ? String(d[0]).replace(/^(?:[oa]|um|uma)\s+/i, '') : /miss/i.test(m) ? 'mulher' : 'homem';
+    const r = `${/^(?:mulher|garota|mo[cç]a|menina|velha|jovem de vestido|agente alta|figura)/i.test(base) ? 'a' : 'o'} ${base}`;
+    return !pos || /[.!?…—]\s*$/.test(t.slice(0, pos)) ? r[0].toUpperCase() + r.slice(1) : r;
+  });
+  for (const id of ids) {
+    const s = segDe(id);
+    if (!s || !s.nomeRx) continue;
+    t = segTroca(t, s.nomeRx, quem === 'murilo' && s.em.fala || s.em.outro);
+    if (s.nomeRx2) t = segTroca(t, s.nomeRx2, s.em2);
+    if (id === 'crocodile') t = segTroca(t, 'Cors[áa]rio', ['o', 'chefe deles']);
+  }
+  const onde = quem === 'narr' ? 'narr' : quem === 'acao' ? 'acao' : 'fala';
+  // Acusação montada em cima do nome ("o chefe deles, o chefe deles, é…") não fica boa: quem chama reescreve ou troca.
+  return segredosNoTexto(t, onde).some(id => ids.includes(id)) || (t.match(/chefe (?:deles|de voc[êe]s)|seu chefe/gi) || []).length > 1 || /dance powder|roub\w+ a chuva|tomar o (?:reino|trono)|(?:chefe|garota|mulher)[^.!?]{0,40}\s(?:é|era)\s[^.!?]{0,30}(?:chefe|l[íi]der|patr[ãa]o|garota|mulher)/i.test(t) ? '' : t;
+}
+const SEG_FALA_NEUTRA = { murilo: ['Quem mandou vocês?', 'Fala logo: quem paga vocês?', 'O que vocês querem aqui?'], bando: ['Tem coisa aí que ninguém contou pra gente ainda.', 'Esse povo está escondendo alguma coisa, dá pra sentir daqui.', 'Alguém mandou esses aí. Falta saber quem.'] };
+// Último conserto: tira da fala ou da narração só a frase que entrega o segredo; fala que era só isso vira uma neutra, com o mesmo dono.
+function segCorta(p, ids, quem, n = 0){
+  const limpa = f => !segredosNoTexto(f, quem === 'narr' ? 'narr' : 'fala').some(id => ids.includes(id));
+  if (quem === 'narr') return frasesDe(p).filter(limpa).join(' ');
+  const partes = p.replace(/^—\s*/, '').split(/\s—\s*/), ditos = partes.map((x, k) => k % 2 ? x : frasesDe(x).filter(limpa).join(' '));
+  const l = SEG_FALA_NEUTRA[quem === 'murilo' ? 'murilo' : 'bando'];
+  if (!ditos.some((x, k) => !(k % 2) && x)) ditos[0] = l[n % l.length];
+  else if (!ditos[0]) { ditos[0] = ditos[2]; ditos.length = Math.min(2, ditos.length); }
+  const r = '— ' + ditos.filter(Boolean).join(' — ');
+  return limpa(r) ? r : `— ${l[n % l.length]}${partes[1] ? ' — ' + partes[1] : ''}`;
+}
+const SEG_ACOES = ['Exijo saber quem mandou esses homens', 'Pergunto o que eles vieram fazer aqui', 'Procuro alguém que saiba o que acontece neste lugar', 'Observo quem está nervoso e escondendo alguma coisa'];
+// Escolha que entrega segredo: troca o nome; se não bastar, troca só ela por uma neutra.
+function segAcoes(lista, sabe, livres){ return segSeguro(() => segAcoes_(lista, sabe, livres), (lista || []).slice()); }
+function segAcoes_(lista, sabe, livres = new Set()){
+  const out = [];
+  for (const a of lista || []) {
+    const ids = segredosNoTexto(a, 'acao').filter(id => !sabe[id] && !livres.has(id));
+    out.push(!ids.length ? a : segNeutro(a, ids, 'acao', state.descricoes) || SEG_ACOES.find(x => !out.includes(x) && !lista.includes(x)) || 'Observo a cena com atenção antes de agir');
+  }
+  return uniq(out);
+}
+// Texto curto da tela (evento, Dossiê, luta): neutro ou nada. sabe[id] basta (suspeita também pode aparecer).
+function segTela(t, sabe = state.revelados || {}){ return segSeguro(() => segTela_(t, sabe), String(t ?? '')); }
+function segTela_(t, sabe = state.revelados || {}){
+  const ids = segredosNoTexto(t, 'acao').filter(id => !sabe[id]);
+  return ids.length ? segNeutro(t, ids, 'acao', state.descricoes) : String(t ?? '');
+}
+/* Memória, fatos e cena são do Mestre e podem citar segredos; só não podem dizer que Murilo ou o bando já sabem. */
+const segFatoFalso = (f, sabe) => { const t = segNorm(f), ids = segredosNoTexto(f, 'acao').filter(id => !(sabe[id] && sabe[id].st === 'revelado'));
+  return ids.length && /murilo|\bbando\b|tripula|silver fang/.test(t) && /\b(?:sab(?:e|em|ia|iam|er|endo)|soube\w*|descobr\w+|exig\w+|pergunt\w+|acus\w+|confront\w+|interrog\w+|deduz\w+|conclu\w+|revelad\w+|quer(?:em)? saber)\b/.test(t) ? ids : []; };
+function segMemoria(txt, sabe = state.revelados || {}){ return segSeguro(() => segMemoria_(txt, sabe), String(txt ?? '')); }
+function segMemoria_(txt, sabe = state.revelados || {}){
+  return String(txt ?? '').split(/(?<=[.!?…;])\s+|(?<=\n)/).map(f => { const ids = segFatoFalso(f, sabe); return ids.length ? segNeutro(f, ids, 'acao', state.descricoes) || '' : f; }).filter(Boolean).join(' ').replace(/\n /g, '\n');
+}
+// O que o jogador escreveu: palpite (o segredo inteiro) ou só o assunto.
+function segDaAcao(acao){
+  const t = segNorm(acao);
+  return { palpite: new Set(segredosNoTexto(acao, 'acao')), tema: new Set(acao ? SEGREDOS.filter(s => s.id !== 'vivi' && s.id !== 'familia' && s.sobre.test(t)).map(s => s.id) : []) };
+}
+const SEG_SYS = 'Você corrige um RPG de texto de One Piece, em português do Brasil. Os trechos abaixo entregam um segredo que Murilo Vance e os tripulantes dele ainda NÃO sabem. Reescreva cada trecho com o mesmo tamanho, o mesmo dono da fala, o mesmo tom e o mesmo papel na cena, tirando o segredo por completo (nem suspeita, nem indireta); se for pergunta, que seja neutra e sobre o que está em cena ("Quem mandou vocês?"). Fala começa com "— " e continua sendo só fala; narração continua só narração. Responda SOMENTE com JSON {"trechos":["..."]}, na mesma ordem.';
+/* CONFERÊNCIA DO CAPÍTULO: roda antes de salvar. Nunca derruba o turno: se algo falhar aqui, o capítulo segue como estava. */
+async function confereSegredos(obj, { acao = '', duro = 0, signal, aviso } = {}){
+  const original = obj.narrativa.slice(), acoes0 = obj.acoes.slice();
+  try {
+    const daAcao = acao && !state.acoes.includes(acao) ? segDaAcao(acao) : { palpite: new Set(), tema: segDaAcao(acao).tema }, opc = { rev: state.revelados || {}, ...daAcao };
+    let r = leSegredos(obj.narrativa, opc);
+    const descs = { ...(state.descricoes || {}), ...(obj.descricoes && typeof obj.descricoes === 'object' && !Array.isArray(obj.descricoes) ? obj.descricoes : {}) };
+    if (r.ruins.length) {
+      diag('segredo', `vazou na narrativa: ${r.ruins.map(x => `${x.ids.join('+')} (${x.quem || 'fala sem dono'})`).join(', ')}`);
+      const novo = obj.narrativa.slice(), falta = [];
+      for (const x of r.ruins) { const t = segNeutro(novo[x.i], x.ids, x.quem, descs); if (t) novo[x.i] = maiuscula(t); else falta.push(x); }
+      if (falta.length) {
+        const pedido = `NÃO SABEM: ${uniq(falta.flatMap(x => x.ids)).map(id => segDe(id).dica).join('; ')}.\n${acao ? `AÇÃO DE MURILO: ${cortaTexto(acao, 200)}\n` : ''}\nTRECHOS:\n${falta.map((x, k) => `${k + 1}. (${x.quem === 'narr' ? 'narração' : x.quem === 'murilo' ? 'fala de Murilo' : x.quem === 'bando' ? 'fala de tripulante' : 'fala'}) ${novo[x.i]}`).join('\n')}`;
+        const precisa = falta.reduce((a, x) => a + tok(novo[x.i].length), 0) * 1.3 + 60, sobra = sobraTurno() - tok(SEG_SYS.length + pedido.length) - 60;
+        const txt = sobra >= precisa ? await pedidoExtra({ system: SEG_SYS, pedido, maxOut: Math.min(sobra, precisa * 1.4), teto: sobra, signal, aviso: () => aviso && aviso('Conferindo o que Murilo já sabe') }) : null;
+        const o = txt && extractJSON(txt), l = o && Array.isArray(o.trechos) && o.trechos.length === falta.length ? o.trechos.map(x => textoDe(x)) : [];
+        falta.forEach((x, k) => {
+          const a = l[k] ? limpaNarrativa([l[k].replace(/^\d+\.\s*/, '')]) : [], ok = a.length === 1 && ehFala(a[0]) === ehFala(novo[x.i]) && contaPalavras(a) >= 2 && !RX_SEM_FIM.test(a[0]) && !segredosNoTexto(a[0], x.quem === 'narr' ? 'narr' : 'fala').some(id => !r.sabe[id] || x.ids.includes(id));
+          if (ok) novo[x.i] = a[0];
+          else if (x.quem) { const c = segCorta(novo[x.i], x.ids, x.quem, k + state.turno); novo[x.i] = ehFala(c) || contaPalavras([c]) >= 8 ? c : `${c} O silêncio daquele instante dizia que ninguém ali contaria tudo de uma vez.`.trim(); }
+        });
+      }
+      const pronto = ajustaParagrafos(limpaNarrativa(novo));
+      // O conserto não pode estragar o capítulo; e fala sem dono certo nunca é apagada.
+      if (!problemaCapitulo({ narrativa: pronto }, duro)) obj.narrativa = pronto;
+      else if (!problemaCapitulo({ narrativa: novo }, duro)) obj.narrativa = novo;
+      r = leSegredos(obj.narrativa, opc);
+      diag('segredo', r.ruins.length ? `sobrou: ${r.ruins.map(x => x.ids.join('+')).join(', ')}` : 'corrigido');
+    }
+    // Outros segredos que a IA marcou como revelados: valem se alguém de fora (ou uma fonte) tocou no assunto no capítulo.
+    const donos = []; obj.narrativa.forEach((p, i) => { donos[i] = ehFala(p) ? donoDaFala(obj.narrativa, i, donos) : 'narr'; });
+    const deFora = segNorm(obj.narrativa.filter((p, i) => donos[i] === 'npc' || (donos[i] === 'narr' && SEG_FONTE.test(segNorm(p)))).join(' ')), livres = [];
+    obj.fatos = (Array.isArray(obj.fatos) ? obj.fatos : obj.fatos ? [obj.fatos] : []).map(x => textoDe(x)).filter(Boolean).map(f => {
+      const m = f.match(/^\s*(?:dia \d+\s*[:—–-]\s*)?revelado\s*[:—–-]\s*([\s\S]+)$/i);
+      if (m) {
+        const ids = segredosNoTexto(m[1], 'acao').filter(id => !(r.sabe[id] && r.sabe[id].st === 'revelado'));
+        for (const id of ids) if (deFora && segDe(id).sobre.test(deFora)) r.sabe[id] = r.novos[id] = { st: 'revelado' };
+        if (!segredosNoTexto(m[1], 'acao').length && deFora) livres.push(cortaTexto(m[1], 140));
+      }
+      const falso = m && segredosNoTexto(f, 'acao').some(id => !r.sabe[id]) ? segredosNoTexto(f, 'acao').filter(id => !r.sabe[id]) : segFatoFalso(f, r.sabe);
+      return falso.length ? segNeutro(f, falso, 'acao', descs) : f;
+    }).filter(Boolean);
+    for (const id of daAcao.palpite) if (!r.sabe[id]) r.novos[id] = { st: 'suspeita' };   // o palpite do jogador fica como palpite
+    const sabe = { ...r.sabe, ...r.novos }, tela = t => segTela(t, sabe);
+    obj.acoes = segAcoes(obj.acoes, sabe, daAcao.tema);
+    if (obj.acoes.length < 4) obj.acoes = completaAcoes(obj.acoes);
+    if (obj.acoes.some((a, i) => a !== acoes0[i])) diag('segredo', 'escolha trocada: citava o que Murilo não sabe');
+    if (textoDe(obj.titulo)) obj.titulo = tela(textoDe(obj.titulo)) || 'Sinais no ar';
+    obj.eventos = listaTextos(obj.eventos).map(tela).filter(Boolean);
+    if (obj.cena) obj.cena = segMemoria(textoDe(obj.cena), sabe);
+    if (typeof obj.memoria === 'string') obj.memoria = segMemoria(obj.memoria, sabe);
+    segEstado(obj.estado, sabe, obj);
+    if (segDitos.size && obj.estado && typeof obj.estado === 'object') obj.estado.novosNomes = uniq([...listaTextos(obj.estado.novosNomes), ...[...segDitos].map(id => ({ vivi: 'Vivi', robin: 'Robin' })[id]).filter(Boolean)]);
+    if (obj.prisao && typeof obj.prisao === 'object') for (const k of ['por', 'onde', 'condicao']) if (obj.prisao[k]) obj.prisao[k] = tela(textoDe(obj.prisao[k]));
+    obj.revelados = r.novos; obj.revelacoes = livres;
+    if (Object.keys(r.novos).length) diag('segredo', `na história agora: ${Object.entries(r.novos).map(([k, v]) => `${k} (${v.st})`).join(', ')}`);
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    diag('segredo', 'conferência falhou, capítulo segue: ' + (e && e.message || e));
+    if (!obj.narrativa.length) obj.narrativa = original;
+    if (obj.acoes.length < 4) obj.acoes = acoes0;
+  }
+  return obj;
+}
+// Bloco "estado": tudo o que o Dossiê mostra. Item da crônica nunca se perde: o texto inteiro vai para os fatos do Mestre.
+function segEstado(e, sabe, obj){ return segSeguro(() => segEstado_(e, sabe, obj), undefined); }
+function segEstado_(e, sabe, obj){
+  if (!e || typeof e !== 'object') return;
+  const tela = t => segTela(t, sabe), campos = (o, ks) => { if (o && typeof o === 'object') for (const k of ks) if (typeof o[k] === 'string' && o[k]) { const t = tela(o[k]); if (t !== o[k]) { if (t) o[k] = t; else delete o[k]; } } };
+  campos(e, ['ferimentos', 'condicao', 'localizacao', 'suprimentos', 'embarcacao']); campos(e.luta, ['quem', 'sinal', 'golpe']); campos(e.romance, ['relacionamento', 'sente', 'momento']); campos(e.prisao, ['por', 'onde', 'condicao']); campos(e.navio, ['estado', 'tipo']);
+  if (Array.isArray(e.tripulacao)) for (const t of e.tripulacao) campos(t, ['ferimentos', 'onde']);
+  for (const k of ['novosMortos', 'novasAlteracoes', 'novosVinculos', 'novasFraquezas']) if (e[k]) e[k] = listaTextos(e[k]).map(x => { const t = tela(x); if (!t) obj.fatos.push(`Só o Mestre sabe: ${x}`); return t || (k === 'novosMortos' ? 'Alguém que Murilo não conhecia' : k === 'novasAlteracoes' ? 'O destino mudou aqui, longe dos olhos dele' : ''); }).filter(Boolean);
+  // Nome de organização ou codinome só entra em "conhecidos" se alguém o disse.
+  if (e.novosNomes) e.novosNomes = listaTextos(e.novosNomes).filter(n => !(!sabe.baroque && segDe('baroque').forte.test(segNorm(n))) && !SEGREDOS.some(s => s.id !== 'crocodile' && !s.nome && !sabe[s.id] && s.forte.test(segNorm(n))));
+}
+// Enquanto o texto chega: o trecho que vaza já aparece neutro (ou espera a conferência).
+function segNaTela(paras, acao, fechado = false){
+  try {
+    const daAcao = segDaAcao(acao), l = arrumaParagrafos(paras), r = leSegredos(l, { rev: state.revelados || {}, ...daAcao });
+    if (!r.ruins.length) return paras;
+    return l.map((p, i) => { const x = r.ruins.find(y => y.i === i); return !x ? p : segNeutro(p, x.ids, x.quem, state.descricoes) || (ehFala(p) ? '— …' : segCorta(p, x.ids, 'narr') || '…'); });
+  } catch { return paras; }
+}
+/* Jornada de antes desta conferência: lê os capítulos guardados e registra o que a história revelou de verdade. O capítulo em que a
+   própria IA vazou o segredo não conta. Só as escolhas em aberto são corrigidas; capítulos ficam como estão. */
+function migraSegredos(){
+  if (state.segV1) return;
+  state.segV1 = true;
+  try {
+    const caps = state.capitulos.filter(c => c && c.tipo === 'cap' && Array.isArray(c.narrativa)), rev = state.revelados = state.revelados || {};
+    for (const c of caps) for (const [id, v] of Object.entries(leSegredos(arrumaParagrafos(listaTextos(c.narrativa)), { rev, rigor: true }).novos)) rev[id] = { ...v, dia: num(c.dia, 1) };
+    // Capítulos antigos que já não estão no save: vale o que o Dossiê diz que ele conhece.
+    if (caps.length < state.turno && /baroque/i.test(state.dossie.conhecidos.join(' '))) rev.baroque = rev.baroque || { st: 'revelado', dia: state.dossie.dia };
+    if (!rev.baroque) state.dossie.conhecidos = state.dossie.conhecidos.filter(n => !segDe('baroque').forte.test(segNorm(n)));
+    state.acoes = completaAcoes(segAcoes(state.acoes, rev));
+  } catch (e) { diag('segredo', 'leitura da jornada antiga falhou: ' + (e && e.message || e)); }
+}
+/* Linha curta que vai no FIM de todo pedido: o que ainda não sabem, o que suspeitam e o que já descobriram (só os assuntos desta cena). */
+function segPedido(contexto){ return segSeguro(() => segPedido_(contexto), ''); }
+function segPedido_(contexto){
+  const t = segNorm(contexto), rev = state.revelados || {}, perto = SEGREDOS.filter(s => s.sobre.test(t)), nao = perto.filter(s => !rev[s.id]).slice(0, 6), sus = perto.filter(s => rev[s.id] && rev[s.id].st === 'suspeita'), sim = perto.filter(s => rev[s.id] && rev[s.id].st === 'revelado');
+  const l = [nao.length && `NÃO SABEM nem suspeitam: ${nao.map(s => s.dica).join('; ')}`, sus.length && `só suspeitam (sem prova): ${sus.map(s => s.sabe).join('; ')}`, sim.length && `já descobriram: ${sim.map(s => s.sabe).join('; ')}`, (state.revelacoes || []).length && `também descobriram: ${cortaTexto(state.revelacoes.slice(-4).join('; '), 260)}`].filter(Boolean);
+  return l.length ? `\n\nMURILO E O BANDO (regra 17): ${l.join('. ')}.` : '';
+}
+// Histórico que volta para a IA: vazamento antigo sai neutro, para ela não repetir o erro (o capítulo salvo não muda).
+function segHist(lista){ return segSeguro(() => segHist_(lista), lista); }
+function segHist_(lista){
+  const rev = state.revelados || {}, r = leSegredos(lista, { rev, rigor: true });
+  segDitos = new Set();
+  return r.ruins.length ? lista.map((p, i) => { const x = r.ruins.find(y => y.i === i); return x ? segNeutro(p, x.ids, x.quem, state.descricoes) || segCorta(p, x.ids, x.quem || 'bando') || '…' : p; }) : lista;
+}
+// Dossiê na tela: os textos guardados passam pelo mesmo filtro (o save não muda).
+function segDossie(d){ return segSeguro(() => segDossie_(d), d); }
+function segDossie_(d){
+  const T = x => typeof x === 'string' ? segTela(x) || '—' : x, L = l => (l || []).map(T);
+  return { ...d, condicao: T(d.condicao), ferimentos: T(d.ferimentos), localizacao: T(d.localizacao), cronica: { mortos: L(d.cronica.mortos), alteracoes: L(d.cronica.alteracoes), vinculos: L(d.cronica.vinculos) },
+    romance: { ...d.romance, sente: T(d.romance.sente), momento: T(d.romance.momento) }, prisao: { ...d.prisao, por: T(d.prisao.por), onde: T(d.prisao.onde), condicao: T(d.prisao.condicao) },
+    tripulacao: (d.tripulacao || []).map(t => ({ ...t, onde: T(t.onde), ferimentos: T(t.ferimentos) })) };
 }
 /* Tira o 1º parágrafo quando ele só repete data e local ("Ano 1522 da Era dos Piratas — Dia 1 — East Blue…"). */
 function tirarCabecalho(paras){
@@ -3941,6 +4267,9 @@ function applyTurn(obj, userMsg, displayText, narrador = '', pedirMemoria = null
   } else if (pedirMemoria) state.memoriaPendente = true;   // não veio: pede de novo no próximo turno
   state.acoes = trocaAcoesMassantes(limpaAcoes(obj.acoes), cap);
   if (state.acoes.length < 4 && obj.morte !== true) state.acoes = completaAcoes(state.acoes, dossie);   // todo turno tem as 4 escolhas
+  // Segredos que a história mostrou neste turno: ficam para sempre; suspeita pode virar certeza, nunca o contrário.
+  for (const [id, v] of Object.entries(obj.revelados || {})) if (!state.revelados[id] || state.revelados[id].st !== 'revelado') state.revelados[id] = { st: v.st, dia: dossie.dia };
+  if (obj.revelacoes && obj.revelacoes.length) state.revelacoes = uniq([...(state.revelacoes || []), ...obj.revelacoes]).slice(-40);
   state.turno++;
 
   if (obj.morte === true) {
